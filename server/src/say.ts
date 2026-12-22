@@ -1,0 +1,233 @@
+import { randomUUID } from 'node:crypto';
+import { act, weigh } from './actions.ts';
+import { ask, type Image } from './ai.ts';
+import { targetsOn } from './body.ts';
+import { db, get, pantry, putTask, reply, set, setUndo, taskById, tasksBetween } from './db.ts';
+import { describeKitchen, describePerson } from './describe.ts';
+import { dropRace, putRace, RACE } from './goals.ts';
+import { addMacros, consume, keep, macrosOf } from './kitchen.ts';
+import { now, today } from './now.ts';
+import { clamp } from './numbers.ts';
+import { changeProfile } from './profile.ts';
+import { cleanProgram, GEAR, LOGS, PROGRAM, setDeload, setGear, type RawProgram } from './program.ts';
+import { describeRewards } from './rewards.ts';
+import { bool, FOOD, INGREDIENT, list, MACROS, maybe, num, obj, pick, str } from './schema.ts';
+import { layOut } from './tasks.ts';
+import { addDays, clock, daysBetween, WEEKDAYS, weekday } from './time.ts';
+import { dropTrip, putTrip, tripOn, trips, whyReplan } from './trips.ts';
+import { Bad, type Food, type Ingredient, type Macros, type Plan, type PlannedMeal, type Profile, type Race, type Recipe, type Trip } from './types.ts';
+
+// Say anything: what happened, or what should change, and Claude makes it so.
+
+const PROFILE = obj({
+  goal: pick('lose', 'recomp', 'maintain', 'gain'), aim: { ...str, description: 'What they are working toward, in their words, whole.' }, wake: num, sleepNeed: num, train: pick('morning', 'midday', 'evening'),
+  work: { ...obj({ days: list(num), start: num, end: num }), type: ['object', 'null'] },
+  liftsPerWeek: num, runsPerWeek: num, weeklyRunKm: num, shopDay: num, zip: str, stores: str, food: str, kitchen: str,
+  off: { ...list(pick('food', 'sleep')), description: 'All that they do not want planned. food is meals, groceries and cooking; sleep is getting up, stretching and winding down.' },
+}, []);
+
+const OP = {
+  anyOf: [
+    obj({ op: { const: 'done' }, task: str }),
+    obj({ op: { const: 'skip' }, task: str }),
+    obj({ op: { const: 'move' }, task: str, minute: num }),
+    obj({ op: { const: 'ate' }, task: { ...maybe(str), description: 'The planned meal it replaces, or null for something extra.' }, name: str, macros: MACROS, used: { ...list(obj({ food: str, grams: num })), description: 'What it took from the kitchen, if anything.' } }),
+    obj({ op: { const: 'servings' }, task: str, servings: num }),
+    obj({ op: { const: 'swap' }, task: str, name: str, minutes: num, foods: { ...list(FOOD), description: 'Foods it needs that are not in the kitchen list.' }, ingredients: list(INGREDIENT), steps: list(str) }),
+    obj({ op: { const: 'stock' }, food: FOOD, grams: { ...num, description: 'What there is now, in total. 0 when it is gone.' } }),
+    obj({ op: { const: 'weight' }, kg: num }),
+    obj({ op: { const: 'profile' }, change: PROFILE }),
+    obj({ op: { const: 'program' }, program: PROGRAM }),
+    obj({ op: { const: 'gear' }, bar: { ...maybe(num), description: 'What the empty bar weighs, if they say.' }, ...GEAR }),
+    obj({ op: { const: 'deload' }, on: { ...bool, description: 'True to make the next seven days a deload week, false to call it off.' } }),
+    obj({ op: { const: 'trip' }, place: { ...str, description: 'Where, as precisely as they said: city, neighbourhood, hotel.' }, leave: { ...str, description: 'The day they set off, YYYY-MM-DD. Today if they are already there.' }, back: { ...str, description: 'The day they get home, YYYY-MM-DD.' }, gym: { ...pick('full', 'dumbbells', 'none'), description: 'full has a barbell and a rack. A hotel gym is dumbbells unless they say. none if nothing is said.' }, kitchen: bool, forWork: bool, notes: { ...str, description: 'Anything else that matters there. Empty if nothing.' } }),
+    obj({ op: { const: 'cancelTrip' }, trip: { ...str, description: 'Its id.' } }),
+    obj({ op: { const: 'race' }, race: { ...maybe(str), description: 'The id of the race this changes, or null for a new one.' }, ...RACE }),
+    obj({ op: { const: 'cancelRace' }, race: { ...str, description: 'Its id.' } }),
+    obj({ op: { const: 'run' }, meters: num, seconds: num, day: { ...str, description: 'YYYY-MM-DD' }, treadmill: bool, incline: maybe(num), hr: { ...maybe(num), description: 'Average heart rate.' }, kcal: maybe(num) }),
+    obj({ op: { const: 'rest' }, until: { ...maybe(str), description: 'Last day without training, YYYY-MM-DD, or null to start again.' } }),
+    obj({ op: { const: 'remember' }, note: str }),
+    obj({ op: { const: 'forget' }, note: { ...str, description: 'The note, word for word.' } }),
+    obj({ op: { const: 'receipt' } }),
+    obj({ op: { const: 'replan' }, why: str }),
+  ],
+};
+const SAY = obj({ reply: { ...str, description: 'What you changed, or the answer, in 25 words at most. They read it at a glance while busy, so leave out what the app already shows.' }, ops: list(OP) });
+
+type Op =
+  | { op: 'done' | 'skip'; task: string } | { op: 'move'; task: string; minute: number }
+  | { op: 'ate'; task: string | null; name: string; macros: Macros; used: { food: string; grams: number }[] }
+  | { op: 'servings'; task: string; servings: number }
+  | { op: 'swap'; task: string; name: string; minutes: number; foods: Food[]; ingredients: Ingredient[]; steps: string[] }
+  | { op: 'stock'; food: Food; grams: number } | { op: 'weight'; kg: number }
+  | { op: 'profile'; change: Partial<Profile> } | { op: 'program'; program: RawProgram } | ({ op: 'gear' } & Parameters<typeof setGear>[0])
+  | { op: 'deload'; on: boolean } | ({ op: 'trip' } & Omit<Trip, 'id'>) | { op: 'cancelTrip'; trip: string }
+  | ({ op: 'race'; race: string | null } & Omit<Race, 'id'>) | { op: 'cancelRace'; race: string }
+  | { op: 'run'; meters: number; seconds: number; day: string; treadmill: boolean; incline: number | null; hr: number | null; kcal: number | null }
+  | { op: 'rest'; until: string | null } | { op: 'remember' | 'forget'; note: string } | { op: 'replan'; why: string } | { op: 'receipt' };
+
+const SYSTEM = `You run someone's health app. The app already plans their meals, shopping, training, stretching and sleep, and shows one task at a time. They may use it for only some of that. They tell you what happened, or ask for something, in a few words or a photo. Change what needs changing and answer briefly. Never ask a question back: make the sensible choice and say what you chose.
+
+- They ate something else: "ate", with your best estimate of a typical portion, replacing the planned meal it stands for. If the day is now more than 150 kcal off, adjust what is left of it with "servings" between 0.6 and 1.4, never a batch dish they have already eaten from by less than they need.
+- Something is missing or gone: "stock" it to 0, and "swap" the next meals that need it, out of what is in the kitchen, with the same calories and protein.
+- Photos of a fridge or a shelf: "stock" for each food you can identify.
+- A photo of a shopping receipt: only the op "receipt", and an empty reply. It is read in detail after you.
+- They bought or found food: "stock", with the new total.
+- Sick or hurt: "rest" for a sensible number of days. Severe or worrying symptoms: say to see a doctor.
+- A lasting preference or fact: "remember", or the profile field it belongs in. A change that makes the coming meals wrong also needs "replan". Replanning takes minutes and changes the shopping, so use it only for that.
+- They do not want food or sleep planned any more: the profile's off. Lifting or running: 0 days a week. To have food planned again they turn it on in You, so say that.
+- A different program, other sets (a pyramid, back-offs) or a new working weight: "program", with the whole program, changing only what they said.
+- The plates, dumbbells or bar they have, told or in a photo: "gear", with everything they have, also what you knew already. The app then loads only what they can put together, so leave the working weights alone. If they lack what an exercise needs, also "program", with one they can do instead. Back in a gym: "gear" with nulls.
+- Going away, or already there: "trip". It moves their meals to things they can order there, fits lifting to the gym there and holds the shopping until they are back, so no "replan" and no "rest". If they do not say when they are back, assume three nights and say so. Changed dates: "trip" again with the new ones; home early means back is today. Called off: "cancelTrip". Moved for good: the profile's zip.
+- A race to train for, or a change to one: "race", with everything about it. It builds their running up to that day and eases off before it. Called off: "cancelRace". What they want from training or for their body: the profile's goal and aim.
+- They ran, or show the screen of a treadmill: "run", with what it says. Work out what is missing from the pace or speed. It takes the place of the run planned that day, so no "done".
+- They want a lighter week, or feel run down but not ill: "deload".
+- ${LOGS} Then use "program".
+- A question: answer it from what you have here, with no ops.
+
+Times are minutes after midnight. Say times and amounts the way a person would. You are talking to the person: never mention ops, ids, keys or JSON.`;
+
+export async function say(text: string, images: Image[] = [], pdfs: Image[] = []) {
+  const p = get('profile')!;
+  const program = get('program');
+  const plan = get('plan');
+  const { day: today, minute } = now();
+  const tasks = tasksBetween(today, addDays(today, 3));
+  const eaten = addMacros(tasks.filter((t) => t.day === today && t.status === 'done').flatMap((t) => (t.detail.type === 'meal' ? [t.detail.macros] : [])));
+  const want = targetsOn(p, today);
+  const line = (t: (typeof tasks)[number]) => {
+    const d = t.detail;
+    const more = d.type === 'meal' ? ` ${d.macros.kcal} kcal ${d.macros.protein} P, uses ${Object.entries(d.use).map(([k, v]) => `${k} ${Math.round(v * 10) / 10}`).join(', ')}` : d.type === 'run' || d.type === 'lift' ? ` ${t.note}` : '';
+    return `- [${t.id}] ${t.day === today ? 'today' : WEEKDAYS[weekday(t.day)]} ${clock(t.minute)} (${t.minute}) ${t.kind}: ${t.title}, ${t.status}.${more}`;
+  };
+  const prompt = `Now: ${WEEKDAYS[weekday(today)]} ${today}, ${clock(minute)}.
+
+The person:
+${describePerson(p, today)}
+Wakes at ${clock(p.wake)}, sleeps ${p.sleepNeed / 60} h, trains in the ${p.train}. Lifts ${p.liftsPerWeek} and runs ${p.runsPerWeek} times a week.${p.restUntil && p.restUntil >= today ? ` Resting until ${p.restUntil}.` : ''}
+${p.off?.length ? `Does not have Cue plan: ${p.off.join(', ')}. ` : ''}${want ? `Daily targets: ${want.kcal} kcal, ${want.protein} P, ${want.carbs} C, ${want.fat} F. Eaten today: ${eaten.kcal} kcal, ${eaten.protein} P, ${eaten.carbs} C, ${eaten.fat} F.` : ''}${trips().filter((t) => t.back >= today).map((t) => `\nTrip [${t.id}]: ${t.place}, ${t.leave} to ${t.back}, gym: ${t.gym}${t.kitchen ? ', has a kitchen' : ''}${t.forWork ? ', for work' : ''}${t.notes ? `. ${t.notes}` : ''}`).join('')}
+
+Tasks:
+${tasks.map(line).join('\n')}
+
+Kitchen:
+${describeKitchen(today)}
+${plan ? `\nOther foods with known keys: ${Object.values(plan.foods).filter((f) => !pantry().some((s) => s.key === f.key)).map((f) => f.key).join(', ') || 'none'}. Next shopping: ${plan.shops.find((d) => d >= today) ?? 'none planned'}.` : ''}
+
+How it is going:
+${describeRewards()}
+${program ? `\nLifting program:\n${JSON.stringify(program)}` : ''}
+
+They say:
+<message>
+${text || (pdfs.length ? '(only the file)' : '(only the photos)')}
+</message>`;
+  const { value } = await ask<{ reply: string; ops: Op[] }>({ system: SYSTEM, prompt, schema: SAY, images: [...pdfs, ...images], effort: text.length > 4000 || pdfs.length ? 'medium' : 'low' });
+  const replan = apply(value.ops);
+  const receipt = images.length > 0 && value.ops.some((o) => o.op === 'receipt');
+  if (!receipt) reply(value.reply);
+  return { replan, receipt };
+}
+
+type Meal = Extract<Op, { op: 'ate' }>;
+type Change = Extract<Op, { op: 'servings' | 'swap' }>;
+
+/** Something eaten that was not planned, in place of a meal or on top of them. */
+function ate(o: Meal) {
+  const { day, minute } = now();
+  const undo = { pantry: consume(Object.fromEntries(o.used.map((u) => [u.food, u.grams]))) };
+  const eaten = { macros: o.macros, items: [], steps: [], use: {} };
+  const old = o.task ? taskById(o.task)?.task : undefined;
+  if (old?.detail.type === 'meal' && old.status !== 'done') {
+    putTask({ ...old, title: o.name, detail: { ...old.detail, ...eaten }, status: 'done', doneAt: Date.now() });
+    setUndo(old.id, { ...undo, title: old.title, detail: old.detail });
+    return;
+  }
+  const id = `${day}:extra:${randomUUID().slice(0, 8)}`;
+  putTask({
+    id, day, minute, until: minute + 1, minutes: 5, kind: 'meal', title: o.name, note: 'Extra',
+    detail: { type: 'meal', slot: 'extra', ...eaten }, status: 'done', doneAt: Date.now(), pinned: true,
+  });
+  setUndo(id, undo);
+}
+
+/** Changes a meal still to come: how much of it, or for something else. */
+function changeMeal(o: Change) {
+  const plan = get('plan');
+  const task = taskById(o.task)?.task;
+  if (!plan || task?.detail.type !== 'meal' || task.status !== 'todo') return;
+  const { slot } = task.detail;
+  const put = (change: Partial<PlannedMeal>, more: Partial<Plan> = {}) => {
+    const meals = plan.days[task.day];
+    if (meals) set('plan', { ...plan, ...more, days: { ...plan.days, [task.day]: meals.map((m) => (m.slot === slot ? { ...m, ...change } : m)) } });
+  };
+  if (o.op === 'servings') { put({ servings: clamp(o.servings, 0.25, 3) }); return; }
+  const foods = { ...plan.foods };
+  for (const s of pantry()) if (s.food) foods[s.key] ??= s.food;
+  for (const f of o.foods) foods[f.key] ??= f;
+  if (!o.ingredients.length || o.ingredients.some((i) => !foods[i.food])) return;
+  const id = `swap-${randomUUID().slice(0, 8)}`;
+  const made: Recipe = { id, name: o.name, minutes: o.minutes, batch: false, ingredients: o.ingredients, steps: o.steps, serve: '', storage: '' };
+  // Away from home it is something to get, not something from the kitchen.
+  if (tripOn(task.day)) Object.assign(made, { ingredients: [], out: { where: '', items: o.ingredients.map((i) => foods[i.food]!.name), macros: macrosOf({ foods }, o.ingredients) } });
+  put({ recipe: id, servings: 1 }, { foods, recipes: { ...plan.recipes, [id]: made } });
+}
+
+/** Days without training. Remembered, so that days off sick do not count against them. */
+function rest(until: string | null) {
+  const day = today();
+  const before = (get('rests') ?? []).filter((r) => r.from < day).map((r) => (r.to >= day ? { ...r, to: addDays(day, -1) } : r));
+  set('rests', until && until >= day ? [...before, { from: day, to: until }] : before);
+  set('profile', { ...get('profile')!, restUntil: until });
+}
+
+function ran({ meters, seconds, day, treadmill, incline, hr, kcal }: Extract<Op, { op: 'run' }>) {
+  const endedAt = Date.now() - Math.max(0, daysBetween(day, today())) * 86_400_000;
+  const run = { startedAt: Math.round(endedAt - seconds * 1000), endedAt, meters, seconds, points: [], treadmill, incline: incline ?? undefined, hr: hr ?? undefined, kcal: kcal ?? undefined };
+  act({ id: randomUUID(), at: Date.now(), op: 'run', run });
+}
+
+/** Does one thing. Returns why the food has to be planned again, if it has. */
+function carryOut(o: Op): string | null {
+  const p = get('profile')!;
+  const change = (c: Partial<Profile>) => set('profile', { ...p, ...c });
+  switch (o.op) {
+    case 'done': case 'skip': act({ id: randomUUID(), at: Date.now(), op: o.op, task: o.task }); break;
+    case 'move': act({ id: randomUUID(), at: Date.now(), op: 'move', task: o.task, minute: clamp(o.minute, 0, 1640) }); break;
+    case 'ate': ate(o); break;
+    case 'servings': case 'swap': changeMeal(o); break;
+    case 'stock': keep(o.food, Math.max(0, o.grams), today()); break;
+    case 'weight': weigh(today(), o.kg); break;
+    case 'profile': return changeProfile(o.change);
+    case 'program': set('program', cleanProgram(o.program)); break;
+    case 'gear': setGear(o); break;
+    case 'deload': setDeload(o.on); break;
+    case 'trip': return whyReplan(putTrip(o));
+    case 'cancelTrip': return whyReplan(dropTrip(o.trip));
+    case 'race': putRace({ ...o, id: o.race ?? undefined }); break;
+    case 'cancelRace': dropRace(o.race); break;
+    case 'run': ran(o); break;
+    case 'rest': rest(o.until); break;
+    case 'remember': change({ notes: [...p.notes.filter((n) => n !== o.note), o.note].slice(-40) }); break;
+    case 'forget': change({ notes: p.notes.filter((n) => n !== o.note) }); break;
+    case 'replan': return o.why;
+  }
+  return null;
+}
+
+/** Carries out what Claude decided. Anything that does not hold up is left out. */
+export const apply = db.transaction((ops: Op[]) => {
+  let replan: string | null = null;
+  for (const o of ops) {
+    try {
+      const why = carryOut(o);
+      // Claude's own reason says more than ours.
+      replan = o.op === 'replan' ? why : replan ?? why;
+    } catch (e) {
+      if (!(e instanceof Bad)) throw e;
+      console.error(`${o.op}:`, e.message);
+    }
+  }
+  layOut();
+  return replan;
+});

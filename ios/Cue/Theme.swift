@@ -1,0 +1,426 @@
+import SwiftUI
+
+extension Store {
+    var wake: Int { snapshot?.wake ?? snapshot?.profile?.wake ?? 390 }
+    var bed: Int { snapshot?.bed ?? wake + 945 }
+    /// The hour being looked at, which is now unless the sun has been moved.
+    var sky: Sky { Sky(minute: glance ?? now.minute, wake: wake, bed: bed) }
+    var accent: Color { Color(sky.accent) }
+    /// The accent with white on it. After dark it is light enough to read as text, which is too light for that.
+    var fill: Color { sky.isDark ? accent.mix(with: .black, by: 0.24) : accent }
+}
+
+// MARK: - Surfaces
+
+/// What a group of rows sits on: lighter than what is behind it, by day and by night.
+struct CardFill: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View { scheme == .dark ? Color.white.opacity(0.11) : Color.white.opacity(0.84) }
+}
+
+extension View {
+    func card(_ radius: CGFloat = 26) -> some View {
+        background { CardFill().clipShape(.rect(cornerRadius: radius)) }
+    }
+
+    /// Around what a sheet holds, clear of its grabber.
+    func sheetMargins(bottom: CGFloat = 0) -> some View { padding(EdgeInsets(top: 34, leading: 20, bottom: bottom, trailing: 20)) }
+
+    /// The buttons along the bottom, level with each other on every page.
+    func atFoot() -> some View { padding(.horizontal, 20).padding(.bottom, 8) }
+
+    /// What every sheet has: a handle to pull it down by, and the same light as the page beneath, so
+    /// it is part of the app and not a grey panel over it. Only a form has buttons to close it too.
+    func sheetSurface(_ sky: Sky) -> some View {
+        tint(Color(sky.accent))
+            .inked()
+            .presentationDragIndicator(.visible)
+            .presentationBackground {
+                ZStack {
+                    Color(sky.ground)
+                    LinearGradient(colors: [Color(sky.horizon).opacity(sky.isDark ? 0.5 : 0.42), .clear], startPoint: .top, endPoint: .center)
+                }
+            }
+    }
+
+    /// Lets a page run out before it reaches what floats over its edges, rather than showing
+    /// through it. Goes on the scroll view, before the bars. Nothing goes at the top until it is scrolled,
+    /// and then only by the clock: what is in a bar there, of this height, is glass for the page to pass under.
+    func runsOut(top: Bool = false, bar: CGFloat = 0, isScrolled: Binding<Bool> = .constant(false)) -> some View { modifier(RunsOut(top: top, bar: bar, isScrolled: isScrolled)) }
+}
+
+private struct RunsOut: ViewModifier {
+    let top: Bool
+    let bar: CGFloat
+    /// For what else changes once the page has moved.
+    @Binding var isScrolled: Bool
+    /// Eased at both ends, so that there is no line where it starts.
+    private static let fade = (0...8).map { i in
+        let x = Double(i) / 8
+        return Gradient.Stop(color: .black.opacity(x * x * (3 - 2 * x)), location: x)
+    }
+    @State private var edges = Edges()
+
+    private struct Edges: Equatable { var top: CGFloat = 0; var bottom: CGFloat = 0; var isScrolled = false }
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Edges.self) { g in
+                Edges(top: g.contentInsets.top, bottom: g.contentInsets.bottom, isScrolled: g.contentOffset.y + g.contentInsets.top > 8)
+            } action: { _, new in edges = new; if isScrolled != new.isScrolled { isScrolled = new.isScrolled } }
+            .scrollEdgeEffectHidden(true, for: top ? .all : .bottom)
+            .mask {
+                VStack(spacing: 0) {
+                    if top && edges.isScrolled {
+                        Color.clear.frame(height: max(0, edges.top - bar - 14))
+                        LinearGradient(stops: Self.fade, startPoint: .top, endPoint: .bottom).frame(height: 40)
+                    }
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.26)).frame(height: edges.bottom + 34)
+                }
+                .ignoresSafeArea()
+            }
+    }
+}
+
+// MARK: - Type
+
+// Three sizes: 34 for the one thing a page is about, 17 to read, 15 for what supports it.
+// A page with a number to read from arm's length has that instead of the 15.
+
+/// The large one. It follows the text size the phone is set to, up to where a title would stop fitting.
+private struct Display: ViewModifier {
+    @ScaledMetric(relativeTo: .largeTitle) private var scaled: CGFloat = 34
+
+    func body(content: Content) -> some View {
+        let size = min(scaled, 48)
+        content.font(.system(size: size, weight: .bold)).tracking(-size * 0.014).lineHeight(.multiple(factor: 1.06)).textRenderer(Tails(room: size * 0.3))
+    }
+}
+
+/// Lines this close would cut the tails off the letters of the last one, so there is room to draw them in.
+private struct Tails: TextRenderer {
+    let room: CGFloat
+    var displayPadding: EdgeInsets { .init(top: 0, leading: 0, bottom: room, trailing: 0) }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout { context.draw(line) }
+    }
+}
+
+/// Numbers read from arm's length: weights, clocks, distance.
+private struct Numeral: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    let weight: Font.Weight
+
+    init(_ size: CGFloat, _ weight: Font.Weight) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
+    }
+}
+
+extension View {
+    func display() -> some View { modifier(Display()) }
+    /// The line below a title. Further from it than the title's own lines are from each other.
+    func underTitle() -> some View { padding(.top, 9) }
+    func numeral(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> some View { modifier(Numeral(size, weight)) }
+    /// A number among words: what a row or a column comes to.
+    func figure() -> some View { font(.system(.body, design: .rounded, weight: .bold)).monospacedDigit() }
+}
+
+// MARK: - Words
+
+extension ShapeStyle where Self == Color {
+    /// What supports the main line, on a card. Straight on the sky, everything is `primary`: there, size and weight tell lines apart.
+    static var quiet: Color { .primary.opacity(0.64) }
+}
+
+extension View {
+    /// What `primary`, `secondary` and `tertiary` are on this page: one colour, let through less each time.
+    func inked() -> some View { foregroundStyle(Color.primary, Color.quiet, Color.primary.opacity(0.32)) }
+}
+
+/// Words that may wrap. The lines come out about as long as each other, so none is left with one word.
+/// Beside other things, give it the room with `frame(maxWidth: .infinity)`; next to a `Spacer` it gives room away.
+struct Prose: View {
+    let text: String
+
+    init(_ text: String) { self.text = Format.glued(text) }
+
+    var body: some View { Balanced { Text(text) } }
+}
+
+extension View {
+    /// What could go in a field while it is empty. The field's own prompt can't be balanced, so this is set behind it.
+    func example(_ text: String, in field: String) -> some View {
+        accessibilityHint(field.isEmpty ? text : "")
+            .background(alignment: .topLeading) {
+                if field.isEmpty { Prose(text).foregroundStyle(Color.primary.opacity(0.5)).accessibilityHidden(true) }
+            }
+    }
+}
+
+/// Finds the narrowest width that takes no more lines than the full one.
+private struct Balanced: Layout {
+    typealias Cache = [CGFloat: CGSize]
+
+    func makeCache(subviews: Subviews) -> Cache { [:] }
+    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = [:] }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        fit(proposal.width, subviews[0], &cache)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGFloat? {
+        guard guide == .firstTextBaseline || guide == .lastTextBaseline else { return nil }
+        return bounds.minY + subviews[0].dimensions(in: ProposedViewSize(bounds.size))[guide]
+    }
+
+    private func fit(_ width: CGFloat?, _ text: LayoutSubview, _ cache: inout Cache) -> CGSize {
+        let whole = text.sizeThatFits(.unspecified)
+        guard let width, width.isFinite, whole.width > width else { return whole }
+        // A stack asking how small it can get.
+        guard width > 1 else { return text.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        if let known = cache[width] { return known }
+        let full = text.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        // Every line but the last is nearly full, so the answer is never under half.
+        var low = width / 2, high = width
+        while high - low > 2 {
+            let middle = (low + high) / 2
+            if text.sizeThatFits(ProposedViewSize(width: middle, height: nil)).height > full.height + 1 { low = middle } else { high = middle }
+        }
+        let size = CGSize(width: high.rounded(.up), height: full.height)
+        cache[width] = size
+        return size
+    }
+}
+
+/// Which step it is, level with its first line in a `firstLine` row.
+struct StepNumber: View {
+    let number: Int
+
+    init(_ number: Int) { self.number = number }
+
+    var body: some View {
+        Text("\(number)").font(.system(.subheadline, design: .rounded, weight: .bold)).monospacedDigit().foregroundStyle(.tint)
+            .frame(width: 28, height: 28).background(.tint.opacity(0.13), in: .circle)
+    }
+}
+
+/// The heading over a card. The same size, inset and gap wherever there is one.
+struct Heading: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.headline).foregroundStyle(.primary).textCase(nil)
+            .padding(.horizontal, 8).padding(.bottom, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    /// A list that looks like the pages made of cards: 16 between cards, 28 above a heading.
+    /// `isHeaded` when it opens with a heading, which brings its own space.
+    func cardList(isHeaded: Bool = false) -> some View {
+        listSectionSpacing(16)
+            .contentMargins(.top, isHeaded ? 0 : 12, for: .scrollContent)
+            .environment(\.defaultMinListHeaderHeight, 0)
+            .scrollContentBackground(.hidden)
+            // A page that is opened from another is white by itself.
+            .containerBackground(.clear, for: .navigation)
+    }
+
+    /// The heading of a list's section, set as `Heading` is on a page.
+    func inList() -> some View { padding(.top, 12).listRowInsets(EdgeInsets()) }
+}
+
+/// A symbol in the bar at the top, which does not follow the night by itself.
+struct BarSymbol: View {
+    let name: String
+    @Environment(Store.self) private var store
+
+    init(_ name: String) { self.name = name }
+
+    var body: some View { Image(systemName: name).foregroundStyle(store.sky.isDark ? .white : .black) }
+}
+
+// MARK: - Rows
+
+extension VerticalAlignment {
+    private enum FirstLine: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[VerticalAlignment.center] }
+    }
+
+    /// Puts the middle of a symbol, checkbox or number level with the middle of the row's first
+    /// line, however many lines follow. The text that is the first line says so with `isFirstLine`.
+    static let firstLine = VerticalAlignment(FirstLine.self)
+}
+
+/// The middle of a capital letter, which is what a symbol beside it looks level with.
+private struct IsFirstLine: ViewModifier {
+    @ScaledMetric private var middle: CGFloat
+
+    init(_ size: CGFloat, _ style: Font.TextStyle) { _middle = ScaledMetric(wrappedValue: size * 0.352, relativeTo: style) }
+
+    func body(content: Content) -> some View {
+        content.alignmentGuide(.firstLine) { [middle] d in d[.firstTextBaseline] - middle }
+    }
+}
+
+extension View {
+    /// `size` is the point size of `style` at the standard text size.
+    func isFirstLine(_ size: CGFloat = 17, _ style: Font.TextStyle = .body) -> some View { modifier(IsFirstLine(size, style)) }
+}
+
+// MARK: - Buttons
+
+/// The one thing to press. In the colour of the hour when it is time, clear when it can wait.
+struct PrimaryButtonStyle: ButtonStyle {
+    var isSolid = true
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle(isSolid ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .contentShape(.capsule)
+            .modifier(Solid(isSolid: isSolid))
+            .opacity(isEnabled ? 1 : 0.4)
+    }
+
+    private struct Solid: ViewModifier {
+        let isSolid: Bool
+        @Environment(Store.self) private var store
+
+        func body(content: Content) -> some View {
+            content.glassEffect(isSolid ? .regular.tint(store.fill).interactive() : .regular.interactive(), in: .capsule)
+        }
+    }
+}
+
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
+    static func primary(isSolid: Bool) -> PrimaryButtonStyle { PrimaryButtonStyle(isSolid: isSolid) }
+}
+
+/// A round glass button with one symbol.
+struct RoundButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 56
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.34, weight: .medium))
+                .frame(width: size, height: size)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A circle that fills when the thing beside it is done.
+struct Tick: View {
+    let isOn: Bool
+    var symbol = "checkmark.circle.fill"
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        Image(systemName: isOn ? symbol : "circle")
+            .font(.system(size: 24, weight: isOn ? .medium : .light))
+            .symbolRenderingMode(isOn ? .palette : .monochrome)
+            .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.tertiary), store.fill)
+            .contentTransition(.symbolEffect(.replace))
+    }
+}
+
+/// Beside a number that beats every one before it.
+struct RecordMark: View {
+    var body: some View { Image(systemName: "medal.fill").imageScale(.small).foregroundStyle(.tint).accessibilityLabel("Record") }
+}
+
+// MARK: - Sheets
+
+private struct Over<Item: Identifiable, Page: View>: ViewModifier {
+    @Binding var item: Item?
+    @ViewBuilder let page: (Item) -> Page
+    @Environment(Store.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $item) { page($0).showsProblems().sheetSurface(store.sky) }
+            .onChange(of: item != nil) { _, isOpen in store.isAsking = isOpen }
+    }
+}
+
+private struct Opened: Identifiable { let id = 0 }
+
+extension View {
+    /// Opens a page over a sheet, which then leaves it to the page to say what went wrong.
+    func over<Item: Identifiable>(_ item: Binding<Item?>, @ViewBuilder page: @escaping (Item) -> some View) -> some View { modifier(Over(item: item, page: page)) }
+
+    func over(_ isOpen: Binding<Bool>, @ViewBuilder page: @escaping () -> some View) -> some View {
+        over(Binding(get: { isOpen.wrappedValue ? Opened() : nil }, set: { isOpen.wrappedValue = $0 != nil })) { _ in page() }
+    }
+}
+
+/// A form in a sheet of its own: a cross to leave it as it was, and a tick to save.
+struct SheetForm<Content: View>: View {
+    let title: String
+    let canSave: Bool
+    let save: () -> Void
+    @ViewBuilder let content: Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form { Group { content }.listRowBackground(CardFill()) }
+                .cardList()
+                .scrollDismissesKeyboard(.interactively)
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { BarSymbol("xmark") }.accessibilityLabel("Close") }
+                    ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark", action: save).disabled(!canSave) }
+                }
+        }
+    }
+}
+
+// MARK: - Problems
+
+private struct Problems: ViewModifier {
+    let isActive: Bool
+    @Environment(Store.self) private var store
+
+    func body(content: Content) -> some View {
+        content.alert("That didn’t work", isPresented: Binding(get: { isActive && store.problem != nil }, set: { if !$0 { store.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.problem ?? "")
+        }
+    }
+}
+
+extension View {
+    /// Says what went wrong. An alert from below a sheet closes the sheet, so whatever is on top shows it.
+    func showsProblems(_ isActive: Bool = true) -> some View { modifier(Problems(isActive: isActive)) }
+}

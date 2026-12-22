@@ -1,0 +1,15 @@
+{
+  "compatibility_date": "2026-12-01",
+  "name": "cue",
+  "preview_urls": false,
+  "workers_dev": false,
+  "assets": {
+    "directory": "public",
+  },
+  "routes": [
+    {
+      "pattern": "cuefor.me",
+      "custom_domain": true,
+    },
+  ],
+}

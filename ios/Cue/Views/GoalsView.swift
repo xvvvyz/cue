@@ -1,0 +1,218 @@
+import Charts
+import SwiftUI
+
+extension Snapshot {
+    /// What they are working toward, as it is now.
+    var goals: Goals? {
+        profile.map { Goals(goal: $0.goal, races: races ?? [], liftsPerWeek: $0.liftsPerWeek, runsPerWeek: $0.runsPerWeek) }
+    }
+}
+
+/// What the plan is for, and what it comes to. A change here changes the days ahead.
+struct GoalsView: View {
+    @Environment(Store.self) private var store
+    @State private var topic: Topic?
+
+    var body: some View {
+        List {
+            if let goals = store.snapshot?.goals {
+                GoalCards(goals: goals, parts: store.plans(.food) ? Set(Part.allCases) : [.lift, .run], imperial: store.isImperial, today: store.now.day) { new in Task { await store.ask("goals", new) } }
+            }
+            Section {
+                Button("Say it instead", systemImage: "mic") { topic = .goals }.foregroundStyle(.tint)
+            }
+            .listRowBackground(CardFill())
+        }
+        .cardList()
+        .navigationTitle("Goals")
+        .asks($topic)
+    }
+}
+
+/// The races, then how the body should change and the days there are for it. Sections of a list:
+/// setup shows them to be put right, and `GoalsView` whenever something changes.
+struct GoalCards: View {
+    let goals: Goals
+    /// What there is to set. How the body should change is up to the food.
+    let parts: Set<Part>
+    let imperial: Bool
+    let today: String
+    let change: (Goals) -> Void
+    @State private var editing: Race?
+
+    private func bind<T: Equatable>(_ key: WritableKeyPath<Goals, T>) -> Binding<T> {
+        Binding(get: { goals[keyPath: key] }, set: { value in var new = goals; new[keyPath: key] = value; if new != goals { change(new) } })
+    }
+
+    var body: some View {
+        Group {
+            ForEach(goals.races) { race in
+                Section {
+                    Button { editing = race } label: { RaceCard(race: race, imperial: imperial, today: today) }.buttonStyle(.plain)
+                }
+            }
+            Section {
+                if parts.contains(.food) {
+                    Picker("Body", selection: bind(\.goal)) {
+                        Text("Lose fat").tag("lose"); Text("Lean and stronger").tag("recomp"); Text("Stay as I am").tag("maintain"); Text("Gain muscle").tag("gain")
+                    }
+                }
+                if parts.contains(.lift) { Picker("Lift", selection: bind(\.liftsPerWeek)) { days(6) } }
+                if parts.contains(.run) { Picker("Run", selection: bind(\.runsPerWeek)) { days(7) } }
+            }
+            if parts.contains(.run) {
+                Section {
+                    Button(goals.races.isEmpty ? "Train for a race" : "Add another race", systemImage: "flag.checkered") { editing = blank }.foregroundStyle(.tint)
+                }
+            }
+        }
+        .listRowBackground(CardFill())
+        .over($editing) { race in
+            let isNew = !goals.races.contains { $0.id == race.id }
+            RaceForm(race: race, imperial: imperial, isNew: isNew) { new in
+                var all = goals
+                all.races.removeAll { $0.id == race.id }
+                if let new { all.races.append(new) }
+                all.races.sort { $0.day < $1.day }
+                change(all)
+            }
+        }
+    }
+
+    private func days(_ most: Int) -> some View {
+        ForEach(0...most, id: \.self) { n in Text(n == 0 ? "Not now" : Format.count(n, "day") + " a week").tag(n) }
+    }
+
+    private var blank: Race {
+        let day = Calendar.current.date(byAdding: .month, value: 3, to: .now) ?? .now
+        return Race(id: UUID().uuidString, name: "", day: Moment.name(day), start: 480, meters: 0, target: nil, sure: true)
+    }
+}
+
+/// How far off it is, and the long run growing up to it.
+private struct RaceCard: View {
+    let race: Race
+    let imperial: Bool
+    let today: String
+
+    private var unit: String { Format.unit(imperial) }
+    private func date(_ day: String) -> String { Moment.date(day: day, minute: 720)?.formatted(.dateTime.month(.abbreviated).day()) ?? day }
+
+    /// "Long runs, 4 to 9.5 mi"
+    private func longRuns(_ weeks: [Race.Week]) -> String {
+        let long = weeks.dropLast().map { ($0.long / Format.unitMeters(imperial) * 10).rounded() / 10 }.filter { $0 > 0 }
+        guard let first = long.first, let most = long.max() else { return "" }
+        return "Long runs, \(first < most ? "\(Format.number(first)) to " : "")\(Format.number(most)) \(unit)"
+    }
+
+    var body: some View {
+        let days = max(0, Moment.days(from: today, to: race.day)), weeks = Int((Double(days) / 7).rounded())
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Prose(race.name).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                Chevron()
+            }
+            Amount("\(days < 14 ? days : weeks)", days >= 14 ? "weeks to go" : days == 1 ? "day to go" : "days to go").padding(.top, 4)
+            if let weeks = race.weeks, weeks.count > 2 {
+                Chart {
+                    ForEach(Array(weeks.enumerated()), id: \.offset) { i, w in
+                        let isRace = i == weeks.count - 1
+                        BarMark(x: .value("Week", w.to), y: .value("Longest run", (isRace ? race.meters : w.long) / Format.unitMeters(imperial)), width: .ratio(0.62))
+                            .cornerRadius(3)
+                            .foregroundStyle(.tint.opacity(isRace ? 1 : 0.32))
+                    }
+                }
+                .chartXAxis(.hidden).chartYAxis(.hidden)
+                .frame(height: 84)
+                .padding(.top, 14)
+                .accessibilityHidden(true)
+                HStack {
+                    Text(longRuns(weeks))
+                    Spacer()
+                    Text(date(race.day))
+                }
+                .font(.subheadline).foregroundStyle(.quiet).padding(.top, 6)
+            } else {
+                Text("\(date(race.day)), \(Format.length(race.meters, imperial: imperial))").font(.subheadline).foregroundStyle(.quiet).padding(.top, 2)
+            }
+            if let line = race.line { Prose(line).padding(.top, 14) }
+            if !race.sure {
+                Text("Set the exact day").font(.headline).foregroundStyle(.tint).padding(.top, 14)
+            }
+        }
+        .padding(.vertical, 8)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - One race
+
+private struct RaceForm: View {
+    @State var race: Race
+    let imperial: Bool
+    let isNew: Bool
+    /// The race as it should be, or none to take it out.
+    let done: (Race?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var distance = ""
+
+    private static let known: [(String, Double)] = [("5K", 5000), ("10K", 10_000), ("Half marathon", 21_097.5), ("Marathon", 42_195)]
+    private var unit: String { Format.unit(imperial) }
+
+    private var day: Binding<Date> {
+        Binding(get: { Moment.date(day: race.day, minute: 720) ?? .now }, set: { race.day = Moment.name($0); race.sure = true })
+    }
+
+    var body: some View {
+        SheetForm(title: isNew ? "New race" : "Race", canSave: race.meters >= 400, save: save) {
+            Section {
+                TextField("Name, if it has one", text: $race.name).font(.body.weight(.medium))
+                NumberField("Distance", $distance, unit)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(Self.known, id: \.0) { name, meters in
+                            let isOn = abs(race.meters - meters) < 20
+                            Button(name) {
+                                if race.name.isEmpty || Self.known.contains(where: { $0.0 == race.name }) { race.name = name }
+                                race.meters = meters
+                                showDistance()
+                            }
+                            .font(.subheadline.weight(.semibold)).buttonStyle(.plain)
+                            .padding(.horizontal, 14).frame(height: 36)
+                            .background(isOn ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.primary.opacity(0.07)), in: .capsule)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .scrollIndicators(.hidden)
+                .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
+            }
+            Section {
+                DatePicker("Race day", selection: day, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                DatePicker("Start", selection: $race.start.clock, displayedComponents: .hourAndMinute)
+                LabeledContent("Goal time") { ClockField(prompt: "Optional", seconds: $race.target) }
+                if let target = race.target, race.meters > 0 {
+                    LabeledContent("Pace") { Text(Format.rate(target / race.meters, imperial: imperial)).monospacedDigit() }
+                }
+            }
+            if !isNew {
+                Section { Button("Delete race", role: .destructive) { done(nil); dismiss() }.foregroundStyle(.red) }
+            }
+        }
+        .onAppear { if race.meters > 0 { showDistance() } }
+        .onChange(of: distance) {
+            let typed = Format.typed(distance) * Format.unitMeters(imperial)
+            // What is shown is rounded, so only what was typed counts.
+            if abs(typed - race.meters) > 10 { race.meters = typed }
+        }
+    }
+
+    private func save() {
+        if race.name.trimmingCharacters(in: .whitespaces).isEmpty { race.name = "\(distance) \(imperial ? "mile" : "km") race" }
+        done(race)
+        dismiss()
+    }
+
+    private func showDistance() { distance = Format.number((race.meters / Format.unitMeters(imperial) * 100).rounded() / 100) }
+}

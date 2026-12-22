@@ -1,0 +1,35 @@
+# Publishes the server to ghcr.io, for `docker compose pull`. Building it runs its
+# tests, so what does not pass is not published.
+name: Server
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: server
+  cancel-in-progress: true
+permissions:
+  contents: read
+  packages: write
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runs-on: ubuntu-24.04 }
+          - { arch: arm64, runs-on: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker login ghcr.io -u ${{ github.actor }} --password-stdin <<< "${{ github.token }}"
+      - run: docker build -t $IMAGE:${{ matrix.arch }} --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} server
+      # The registry drops an upload now and then.
+      - run: for i in 1 2 3; do docker push $IMAGE:${{ matrix.arch }} && exit; sleep 10; done; exit 1
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - run: docker login ghcr.io -u ${{ github.actor }} --password-stdin <<< "${{ github.token }}"
+      - run: docker buildx imagetools create -t $IMAGE:latest $IMAGE:amd64 $IMAGE:arm64

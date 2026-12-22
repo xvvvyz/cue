@@ -1,0 +1,102 @@
+import Foundation
+
+/// How things are said: times, distances, weights and days.
+enum Format {
+    /// 435 as "7:15 AM", in the way the phone is set.
+    static func clock(_ minute: Int) -> String {
+        guard let date = Moment.date(day: "2001-01-01", minute: minute % 1440) else { return "" }
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+
+    static func duration(_ minutes: Double) -> String {
+        let m = Int(minutes.rounded())
+        return m < 60 ? "\(m)m" : m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h \(m % 60)m"
+    }
+
+    /// Seconds as "4:05" or "1:02:09".
+    static func timer(_ seconds: Double) -> String {
+        let s = Int(max(0, seconds).rounded(.down))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    static func number(_ n: Double) -> String {
+        n == n.rounded() ? String(Int(n)) : String(format: "%g", (n * 100).rounded() / 100)
+    }
+
+    /// "1 day", "3 days"
+    static func count(_ n: Int, _ one: String) -> String { "\(n) \(one)\(n == 1 ? "" : "s")" }
+
+    static func unitMeters(_ imperial: Bool) -> Double { imperial ? 1609.344 : 1000 }
+
+    static func distance(_ meters: Double, imperial: Bool, places: Int = 2) -> String {
+        String(format: "%.\(places)f", meters / unitMeters(imperial))
+    }
+
+    static func unit(_ imperial: Bool) -> String { imperial ? "mi" : "km" }
+
+    /// "3.12 mi"
+    static func length(_ meters: Double, imperial: Bool, places: Int = 2) -> String {
+        "\(distance(meters, imperial: imperial, places: places)) \(unit(imperial))"
+    }
+
+    static func climb(_ meters: Double, imperial: Bool) -> String {
+        imperial ? "\(Int((meters * 3.28084).rounded())) ft" : "\(Int(meters.rounded())) m"
+    }
+
+    /// Seconds a mile or kilometre as "8:42".
+    static func pace(_ secondsPerMeter: Double?, imperial: Bool) -> String {
+        guard let p = secondsPerMeter, p.isFinite, p > 0, p * unitMeters(imperial) < 3600 else { return "–:––" }
+        return timer((p * unitMeters(imperial)).rounded())
+    }
+
+    /// "8:42 /mi"
+    static func rate(_ secondsPerMeter: Double?, imperial: Bool) -> String { "\(pace(secondsPerMeter, imperial: imperial)) /\(unit(imperial))" }
+
+    /// How many of the unit there are in a kilogram.
+    static func perKilo(_ imperial: Bool) -> Double { imperial ? 2.2046226 : 1 }
+
+    static func weight(_ kg: Double, imperial: Bool) -> String {
+        "\(number((kg * perKilo(imperial) * 10).rounded() / 10)) \(imperial ? "lb" : "kg")"
+    }
+}
+
+extension Format {
+    /// Text from the server says "10:15 PM". This puts it the way the phone is set.
+    static func times(_ text: String) -> String {
+        text.replacing(#/\b(\d{1,2})(?::(\d\d))? (AM|PM)\b/#) { m in
+            clock((Int(m.1) ?? 0) % 12 * 60 + (m.2.flatMap { Int($0) } ?? 0) + (m.3 == "PM" ? 720 : 0))
+        }
+    }
+
+    /// Keeps a number on the same line as what it counts, as in "24 oz" or "10:15 PM", and sets apostrophes as they are in print.
+    static func glued(_ text: String) -> String {
+        text.replacing(#/(\d) (?=[A-Za-z])/#) { "\($0.1)\u{A0}" }.replacing(" · ", with: "\u{A0}· ")
+            .replacing(#/(\p{L})'(?=\p{L})/#) { "\($0.1)’" }
+    }
+
+    /// "Today", "Tomorrow", "Thursday", then "Mon, Jan 4".
+    static func day(_ day: String, today: String) -> String {
+        guard let date = Moment.date(day: day, minute: 720) else { return day }
+        switch Moment.days(from: today, to: day) {
+        case 0: return "Today"
+        case 1: return "Tomorrow"
+        case -1: return "Yesterday"
+        case -6...6: return date.formatted(.dateTime.weekday(.wide))
+        default: return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        }
+    }
+}
+
+// MARK: - Reading what was typed
+
+extension Format {
+    /// A number typed with a point or a comma. Nothing yet is zero.
+    static func typed(_ text: String) -> Double { Double(text.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+
+    /// Digits as they are typed, read as a clock: 2847 is 28:47.
+    static func seconds(digits: String) -> Double? {
+        let d = digits.filter(\.isNumber).suffix(6)
+        guard let n = Int(d), n > 0 else { return nil }
+        return Double(n / 10_000 * 3600 + n / 100 % 100 * 60 + n % 100)
+    }
+}

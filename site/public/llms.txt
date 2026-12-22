@@ -1,0 +1,17 @@
+# Cue
+
+> Cue tells you the one thing to do now, to eat, train and sleep well. It is a server you host and an iPhone app.
+
+You set it up once in plain words. From then on it plans meals to hit your macros, writes the shopping list with exact products from your store, and says when to shop, cook, lift, run, stretch and go to bed. It keeps track by what you finish, so there is nothing to log.
+
+- Food: a week of meals from few ingredients. Photos of the kitchen and of receipts keep the stock up to date.
+- Training: your own lifting program or StrongLifts 5×5, with warm-ups, plates, rests and deloads, and GPS runs with splits and intervals, placed around each other.
+- Goals: say them in plain words, such as a race, and the plan is built for them.
+- Health data: Apple Health, optional.
+
+Needs an iPhone on iOS 26, a computer that can run Docker or Bun, and a Claude token or Anthropic API key. Your data stays in a SQLite database on your server; what planning needs is sent to Claude.
+
+## Docs
+
+- [README](https://github.com/xvvvyz/cue#readme): how to set up and update the server
+- [Privacy](https://cuefor.me/privacy): where the data is, and what Claude sees

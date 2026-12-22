@@ -1,0 +1,95 @@
+import { query } from '@anthropic-ai/claude-agent-sdk';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DATA_DIR } from './db.ts';
+
+// Claude, on the subscription the token in CLAUDE_CODE_OAUTH_TOKEN belongs to.
+// It has the web and nothing else: no files, no shell, no settings of the host.
+
+const MODEL = process.env.CUE_MODEL ?? 'claude-opus-5-6';
+const HOME = join(DATA_DIR, 'claude');
+mkdirSync(HOME, { recursive: true });
+
+/** A photo, or a PDF. */
+export type Image = { media: string; data: string };
+type Ask = {
+  system: string;
+  prompt: string;
+  schema: Record<string, unknown>;
+  images?: Image[];
+  web?: boolean;
+  effort?: 'low' | 'medium' | 'high';
+  timeoutMs?: number;
+  /** Continues an earlier exchange. */
+  resume?: string;
+  /** Each web search as it starts. */
+  onSearch?: (query: string) => void;
+  /** The answer so far, while it is written. */
+  onWrite?: (json: string) => void;
+};
+
+export class ClaudeError extends Error {}
+
+export async function ask<T>({ system, prompt, schema, images = [], web, effort = 'medium', timeoutMs = 180_000, resume, onSearch, onWrite }: Ask): Promise<{ value: T; session: string }> {
+  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN && !process.env.ANTHROPIC_API_KEY) throw new ClaudeError('Claude isn’t connected. Set CLAUDE_CODE_OAUTH_TOKEN on the server.');
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  const tools = web ? ['WebSearch', 'WebFetch'] : [];
+  async function* once() {
+    yield {
+      type: 'user' as const,
+      parent_tool_use_id: null,
+      message: {
+        role: 'user' as const,
+        content: [
+          ...images.map((i) => i.media === 'application/pdf'
+            ? { type: 'document' as const, source: { type: 'base64' as const, media_type: 'application/pdf' as const, data: i.data } }
+            : { type: 'image' as const, source: { type: 'base64' as const, media_type: i.media as 'image/jpeg', data: i.data } }),
+          { type: 'text' as const, text: prompt },
+        ],
+      },
+    };
+  }
+  let written: string | null = null;
+  try {
+    for await (const m of query({
+      prompt: once(),
+      options: {
+        model: MODEL, systemPrompt: system, effort, tools, allowedTools: tools, permissionMode: 'dontAsk',
+        settingSources: [], maxTurns: web ? 60 : 8, outputFormat: { type: 'json_schema', schema }, abortController: abort, cwd: HOME, resume, includePartialMessages: !!onWrite,
+        env: {
+          PATH: process.env.PATH, HOME, CLAUDE_CONFIG_DIR: HOME, TZ: process.env.TZ,
+          CLAUDE_CODE_OAUTH_TOKEN: process.env.CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', CLAUDE_AGENT_SDK_CLIENT_APP: 'cue',
+        },
+      },
+    })) {
+      if (m.type === 'assistant') for (const b of m.message.content) {
+        if (b.type === 'tool_use' && b.name === 'WebSearch') onSearch?.(String((b.input as { query?: string }).query ?? ''));
+      }
+      if (m.type === 'stream_event') {
+        const e = m.event;
+        if (e.type === 'content_block_start') written = e.content_block.type === 'tool_use' && e.content_block.name === 'StructuredOutput' ? '' : null;
+        else if (e.type === 'content_block_delta' && e.delta.type === 'input_json_delta' && written !== null) onWrite?.(written += e.delta.partial_json);
+      }
+      if (m.type !== 'result') continue;
+      if (m.subtype === 'success' && !m.is_error && m.structured_output) return { value: m.structured_output as T, session: m.session_id };
+      const text = m.subtype === 'success' ? m.result : m.errors?.join(' ') || m.subtype;
+      throw new ClaudeError(explain(text));
+    }
+    throw new ClaudeError('Claude stopped without an answer.');
+  } catch (e) {
+    if (abort.signal.aborted) throw new ClaudeError('Claude took too long. Try again.');
+    if (e instanceof ClaudeError) throw e;
+    throw new ClaudeError(explain(String((e as Error).message ?? e)));
+  } finally {
+    clearTimeout(timer);
+    abort.abort();
+  }
+}
+
+function explain(text: string) {
+  if (/limit/i.test(text) && /(usage|rate|hit|reached|session|week)/i.test(text)) return `Claude’s limit is reached. ${text}`.slice(0, 200);
+  if (/401|authenticat|oauth|token/i.test(text)) return 'Claude refused the sign-in token. It may have expired.';
+  return text.slice(0, 200) || 'Claude could not answer.';
+}
