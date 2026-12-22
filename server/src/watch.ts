@@ -1,0 +1,65 @@
+import { db, patchHealth, putTask, putWeight, putWorkout, setUndo, taskById, tz, weighIns } from './db.ts';
+import { isWeight, weigh } from './actions.ts';
+import { knownRun } from './runs.ts';
+import { dayOf, today as dayNow } from './now.ts';
+import { layOut } from './tasks.ts';
+import { addDays, civil } from './time.ts';
+import { Bad } from './types.ts';
+
+// What a watch records, by way of Apple Health, which the phone reads and sends.
+
+/** A night on record completes going to bed and getting up. */
+export function logSleep(day: string, bedAt: number, wokeAt: number) {
+  for (const [id, at] of [[`${addDays(day, -1)}:sleep`, bedAt], [`${day}:wake`, wokeAt]] as const) {
+    const t = taskById(id)?.task;
+    if (t?.status === 'todo') putTask({ ...t, status: 'done', doneAt: at });
+  }
+}
+
+export type WatchRun = { id: string; startedAt: number; endedAt: number; meters: number; seconds: number; hr?: number; kcal?: number; climb?: number };
+
+/** A run recorded on the watch completes the day's run. Once: taken back, it stays back. */
+export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, climb }: WatchRun) {
+  if (!(endedAt > startedAt + 5 * 60_000)) return;
+  const day = dayOf(startedAt);
+  // Recorded by Cue too, or by two apps.
+  if (knownRun(day, { startedAt, endedAt, seconds, hr, kcal })) return;
+  if (!db.query('INSERT OR IGNORE INTO applied VALUES (?, ?)').run(id, Date.now()).changes) return;
+  const task = taskById(`${day}:run`)?.task;
+  const type = task?.detail.type === 'run' ? task.detail.run : 'easy';
+  putWorkout({ id, day, kind: 'run', name: task?.title ?? 'Run', startedAt, endedAt, data: { startedAt, endedAt, meters, seconds, points: [], run: type, hr, kcal, climb } });
+  if (task?.status === 'todo') { putTask({ ...task, status: 'done', doneAt: endedAt }); setUndo(task.id, { workout: id }); }
+}
+
+export type AppleHealth = {
+  nights: { bedAt: number; wokeAt: number; minutes: number; hrv?: number }[];
+  days: { day: string; restingHr?: number; steps?: number }[];
+  weights: { at: number; kg: number }[];
+  runs: WatchRun[];
+};
+
+/** The last month of Apple Health, or a year before that. The phone may send all of it again, so nothing here may depend on it being new. */
+export const logApple = db.transaction((a: AppleHealth) => {
+  if (![a?.nights, a?.days, a?.weights, a?.runs].every(Array.isArray)) throw new Bad('Expected Apple Health.');
+  const today = dayNow();
+  for (const n of a.nights) {
+    const { date: day } = civil(n.wokeAt, tz());
+    // Before 4 am the night may not be over.
+    if (day > today) continue;
+    patchHealth(day, { sleepMinutes: n.minutes, bedAt: n.bedAt, wokeAt: n.wokeAt, hrv: n.hrv });
+    logSleep(day, n.bedAt, n.wokeAt);
+  }
+  for (const { day, restingHr, steps } of a.days) {
+    if (day <= today) patchHealth(day, { ...(restingHr && { restingHr }), ...(steps && { steps }) });
+  }
+  const weighed = new Set(weighIns('').map((w) => w.day));
+  for (const w of a.weights) {
+    const day = dayOf(w.at);
+    if (weighed.has(day) || !isWeight(w.kg)) continue;
+    // One from long ago is only for the record: it does not say what they weigh now.
+    if (day > addDays(today, -40)) weigh(day, w.kg); else putWeight(day, w.kg);
+    weighed.add(day);
+  }
+  for (const r of a.runs) logRun({ ...r, id: `apple:${r.id}` });
+  layOut();
+});

@@ -1,0 +1,24 @@
+import Foundation
+
+extension RunDetail {
+    /// How it reads as lines: one line for a steady run, and repeats folded for intervals.
+    func lines(imperial: Bool) -> [Item] {
+        guard steps.count > 1 else {
+            return [Item(name: steps.first?.label ?? "Run", amount: Format.length(meters, imperial: imperial, places: run == "race" ? 2 : 1))]
+        }
+        func amount(_ s: Step) -> String {
+            guard let seconds = s.seconds else { return Format.length(s.meters ?? 0, imperial: imperial, places: 1) }
+            return seconds < 90 && Int(seconds) % 60 != 0 ? "\(Int(seconds)) s" : "\(Format.number(seconds / 60)) min"
+        }
+        let hard = steps.filter { $0.kind == "hard" }
+        var out = steps.filter { ["warm", "steady"].contains($0.kind) }.map { Item(name: $0.label, amount: amount($0)) }
+        if let first = hard.first {
+            // "Hard 1 of 4" is four times hard.
+            let name = first.label.replacing(#/ \d+ of \d+$/#, with: "")
+            out.append(Item(name: hard.count > 1 ? "\(hard.count) × \(name.lowercased())" : name, amount: amount(first)))
+            if let rest = steps.first(where: { $0.kind == "easy" }) { out.append(Item(name: "Easy between", amount: amount(rest))) }
+        }
+        if let cool = steps.last(where: { $0.kind == "cool" }) { out.append(Item(name: "Cool down", amount: amount(cool))) }
+        return out
+    }
+}

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>co.xvyz.cue.refresh</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>co.xvyz.cue</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>cue</string>
+			</array>
+		</dict>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>comgooglemaps</string>
+		<string>waze</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>To read what is in your fridge, on a receipt or on a treadmill’s screen.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>To plan around how you slept and recovered, and count your weight, steps and watch runs without you logging them.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>To save the runs, lifts and weigh-ins you do in Cue.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>To measure the distance, pace and route of your runs.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To write down what you say, so you don’t have to type.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>To write down what you say, so you don’t have to type.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>fetch</string>
+		<string>location</string>
+	</array>
+</dict>
+</plist>

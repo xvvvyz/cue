@@ -1,0 +1,149 @@
+import SwiftUI
+
+/// The page of setup with things to pick, most of which the phone may know already.
+struct AboutPage: View {
+    @Binding var form: SetupForm
+
+    var body: some View {
+        Form {
+            Group {
+                if form.has(.food) { Section { BodyFields(form: $form) } header: { title } }
+                Section {
+                    DatePicker("Wake up", selection: $form.wake.clock, displayedComponents: .hourAndMinute)
+                    if form.trains { TrainPicker(time: $form.train) }
+                    if form.has(.food) { ZipField(zip: $form.zip) } else if form.trains { UnitsPicker(units: $form.units) }
+                } header: { if !form.has(.food) { title } }
+            }
+            .listRowBackground(CardFill())
+            // Level with the bars above, the button below and the pages that follow.
+            .listSectionMargins(.horizontal, 20)
+        }
+        .cardList(isHeaded: true)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var title: some View {
+        Text("About you").display().foregroundStyle(.primary).textCase(nil)
+            .padding(.top, 24).padding(.bottom, 20).listRowInsets(EdgeInsets())
+    }
+}
+
+private struct UnitsPicker: View {
+    @Binding var units: String
+    var body: some View { Picker("Units", selection: $units) { Text("Pounds, miles").tag("imperial"); Text("Kilos, kilometers").tag("metric") } }
+}
+
+private struct ZipField: View {
+    @Binding var zip: String
+    var body: some View {
+        LabeledContent("ZIP code") {
+            TextField("For your grocery store", text: $zip).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+/// What calories are worked out from. The rows of a section.
+private struct BodyFields: View {
+    @Binding var form: SetupForm
+    @State private var weight = ""
+    @State private var isAsking = false
+    @Environment(Store.self) private var store
+
+    private var imperial: Bool { form.units == "imperial" }
+    private static let thisYear = Calendar.current.component(.year, from: .now)
+
+    var body: some View {
+        if AppleHealth.isAvailable, !AppleHealth.shared.isOn { fill("Fill in from Apple Health", "heart", useHealth) }
+        Picker("Sex", selection: $form.sex) { Text("Male").tag("male"); Text("Female").tag("female") }
+        Picker("Born", selection: $form.birthYear) {
+            ForEach((Self.thisYear - 95...Self.thisYear - 14).reversed(), id: \.self) { Text(String($0)).tag($0) }
+        }
+        UnitsPicker(units: $form.units)
+        Picker("Height", selection: Binding(get: { Int((form.heightCm / (imperial ? 2.54 : 1)).rounded()) }, set: { form.heightCm = Double($0) * (imperial ? 2.54 : 1) })) {
+            ForEach(imperial ? 48...84 : 120...215, id: \.self) { Text(imperial ? "\($0 / 12)′ \($0 % 12)″" : "\($0) cm").tag($0) }
+        }
+        NumberField("Weight", $weight, imperial ? "lb" : "kg")
+            .onAppear(perform: showWeight)
+            .onChange(of: weight) { read() }
+            .onChange(of: form.units) { read() }
+        // What Cue plans is counted already.
+        if !(form.has(.lift) && form.has(.run)) {
+            Picker(form.trains ? "Other exercise" : "Exercise", selection: $form.exerciseDays) {
+                ForEach(0...7, id: \.self) { Text($0 == 0 ? "None" : Format.count($0, "day") + " a week").tag($0) }
+            }
+        }
+    }
+
+    private func fill(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action).foregroundStyle(.tint).disabled(isAsking)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    /// Puts in what is known and leaves the rest as it was.
+    private func take(birthYear: Int?, heightCm: Double?, weightKg: Double?) {
+        if let birthYear { form.birthYear = min(max(birthYear, Self.thisYear - 95), Self.thisYear - 14) }
+        if let heightCm { form.heightCm = min(max(heightCm, 122), 213) }
+        if let weightKg { form.weightKg = weightKg; showWeight() }
+    }
+
+    /// One permission, for the form now and the watch from here on.
+    private func useHealth() {
+        isAsking = true
+        Task {
+            do {
+                try await AppleHealth.shared.turnOn(aboutThem: true)
+                let person = await AppleHealth.shared.person()
+                if let sex = person.sex { form.sex = sex }
+                take(birthYear: person.birthYear, heightCm: person.heightCm, weightKg: person.weightKg)
+            } catch { store.problem = error.localizedDescription }
+            isAsking = false
+        }
+    }
+
+    private func showWeight() {
+        if form.weightKg > 0 { weight = Format.number(((form.weightKg * Format.perKilo(imperial)) * 10).rounded() / 10) }
+    }
+
+    private func read() {
+        form.weightKg = Format.typed(weight) / Format.perKilo(imperial)
+    }
+}
+
+/// What setup would have asked, for someone who has Cue plan their food only now.
+struct FoodStart: View {
+    @State private var form: SetupForm
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    init(profile: Profile) {
+        var form = SetupForm()
+        form.parts = Part.allCases.filter { $0 == .food || profile.plans($0) }
+        form.sex = profile.sex ?? form.sex
+        form.birthYear = profile.birthYear ?? form.birthYear
+        form.heightCm = profile.heightCm ?? form.heightCm
+        form.weightKg = profile.weightKg
+        form.units = profile.units
+        form.zip = profile.zip
+        form.food = profile.food
+        form.exerciseDays = profile.exerciseDays ?? 0
+        _form = State(initialValue: form)
+    }
+
+    var body: some View {
+        SheetForm(title: "Plan my food", canSave: form.isReady, save: save) {
+            Section {
+                TextField("", text: $form.food, axis: .vertical).lineLimit(3...8).accessibilityLabel("What do you eat?").example(SetupForm.foodExample, in: form.food)
+            } header: { Heading("What do you eat?").inList() }
+            Section { BodyFields(form: $form) }
+            Section { ZipField(zip: $form.zip) }
+        }
+    }
+
+    private func save() {
+        struct Start: Encodable { let off: [Part], sex: String, birthYear: Int, heightCm: Double, weightKg: Double, units: String, zip: String, food: String, exerciseDays: Int }
+        Task {
+            let off = (store.snapshot?.profile?.off ?? []).filter { $0 != .food }
+            if await store.ask("profile", Start(off: off, sex: form.sex, birthYear: form.birthYear, heightCm: form.heightCm, weightKg: form.weightKg, units: form.units, zip: form.zip, food: form.food, exerciseDays: form.exerciseDays)) { dismiss() }
+        }
+    }
+}

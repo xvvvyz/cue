@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cue: one thing at a time</title>
+<meta name="description" content="Cue tells you what to do now, to eat, train and sleep well.">
+<meta name="theme-color" content="#a81c4e">
+<link rel="canonical" href="https://cuefor.me/">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/icon.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/touch.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cue">
+<meta property="og:title" content="One thing at a time">
+<meta property="og:description" content="Cue tells you what to do now, to eat, train and sleep well.">
+<meta property="og:url" content="https://cuefor.me/">
+<meta property="og:image" content="https://cuefor.me/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cue: one thing at a time, over a rising sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Cue",
+  "description": "Plans your meals, shopping, workouts, runs and sleep, and tells you the one thing to do now. A server you host and an iPhone app.",
+  "url": "https://cuefor.me/",
+  "image": "https://cuefor.me/card.jpg",
+  "applicationCategory": "HealthApplication",
+  "operatingSystem": "iOS 26",
+  "sameAs": "https://github.com/xvvvyz/cue",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
+<style>
+  /* One screen: the sun comes up from the bottom edge, and all the light on the page is from it.
+     Sizes are in svh, what is free of the browser’s bars; the colour goes on under them. */
+  @property --set { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+  /* The sky from the horizon up, and the sun. These are the colours it all ends on. */
+  @property --low { syntax: "<color>"; inherits: true; initial-value: #ffc674; }
+  @property --glow { syntax: "<color>"; inherits: true; initial-value: #ffb765; }
+  @property --warm { syntax: "<color>"; inherits: true; initial-value: #ff9a52; }
+  @property --mid { syntax: "<color>"; inherits: true; initial-value: #f7583f; }
+  @property --high { syntax: "<color>"; inherits: true; initial-value: #d42c4b; }
+  @property --top { syntax: "<color>"; inherits: true; initial-value: #a81c4e; }
+  @property --sun-top { syntax: "<color>"; inherits: true; initial-value: #fffaf0; }
+  @property --sun-low { syntax: "<color>"; inherits: true; initial-value: #ffe3a6; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  html { background: var(--glow); animation: dawn 4.5s linear; -webkit-text-size-adjust: 100%; }
+
+  .page {
+    --sun: min(37svh, 46vw);
+    position: fixed; inset: 0; height: 100lvh; overflow: clip;
+    color: #fff; -webkit-font-smoothing: antialiased;
+    font: 500 21px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, sans-serif;
+    background: radial-gradient(ellipse max(100svh, 78vw) 100svh at 50% calc(100svh + var(--set)) in oklab,
+      var(--low), var(--glow) 18%, var(--warm) 34%, var(--mid) 52%, var(--high) 74%, var(--top));
+    animation: glow 4.5s cubic-bezier(.33, .12, .2, 1);
+  }
+  /* The sun. */
+  .page::before {
+    content: ""; position: absolute; left: 50%; top: calc(100svh - var(--sun)); translate: -50%;
+    width: calc(2 * var(--sun)); aspect-ratio: 1; border-radius: 50%;
+    background: linear-gradient(var(--sun-top), var(--sun-low) 26%, transparent 50%);
+    animation: up 3.9s .6s cubic-bezier(.33, .12, .2, 1) backwards;
+  }
+  @keyframes up { from { transform: translateY(var(--sun)); } }
+  @keyframes glow { from { --set: 40%; } }
+  /* The light comes before the sun does, and gets to the top of the sky last. */
+  @keyframes dawn {
+    0% { --low: #33204f; --glow: #291b48; --warm: #1f1740; --mid: #171337; --high: #100e2c; --top: #0b0a22; --sun-top: #ff6a3c; --sun-low: #ff5238; }
+    22% { --low: #b8485a; --glow: #93395e; --warm: #672c5c; --mid: #412252; --high: #251843; --top: #161032; --sun-top: #ff7440; --sun-low: #ff5a3a; }
+    45% { --low: #ff8a4c; --glow: #f8704a; --warm: #e04e4e; --mid: #a83358; --high: #662254; --top: #381746; --sun-top: #ffa45c; --sun-low: #ff8148; }
+    70% { animation-timing-function: ease-out; --low: #ffb263; --glow: #ff9f57; --warm: #ff804b; --mid: #ea4a46; --high: #b0284f; --top: #75194d; --sun-top: #ffe0b0; --sun-low: #ffbf78; }
+  }
+
+  /* Safari gives the status bar the colour of what is fixed under it, and looks only when that
+     appears. So two take turns until the sky is done, with one always there. */
+  .edge { display: none; position: fixed; inset: 0 0 auto; height: 6px; background: var(--top); animation: turn .3s step-end 16; }
+  .edge + .edge { visibility: hidden; animation-delay: -.15s; animation-iteration-count: 17; }
+  @keyframes turn { 0% { visibility: visible; } 60% { visibility: hidden; } }
+
+  header, main, .get { position: relative; z-index: 1; }
+  header { height: 64px; display: flex; align-items: center; gap: 11px; padding: 28px 32px 0; font-weight: 600; }
+  header img { border-radius: 22.5%; }
+  header a { margin-left: auto; color: #fff; text-decoration: none; }
+  header a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  header a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 4px; }
+
+  main { height: calc(100svh - 64px - var(--sun)); display: grid; place-content: center; text-align: center; padding: 0 24px; }
+  h1 { font-size: clamp(44px, min(14.4vw, 15svh), 136px); line-height: .98; letter-spacing: -.035em; font-weight: 700; }
+  p { margin: 1.2em auto 0; max-width: 21em; text-wrap: balance; }
+
+  /* Where the sun will be. */
+  .get { height: var(--sun); display: grid; place-content: center; }
+  .get a { padding: 14px 28px; border-radius: 99px; background: #8c1539; color: #fff; font-weight: 600; text-decoration: none; transition: background .2s; }
+  .get a:hover { background: #a81c4e; }
+  .get a:focus-visible { outline: 3px solid #8c1539; outline-offset: 4px; }
+
+  @media (max-width: 760px) and (orientation: portrait) {
+    .page { --sun: min(34svh, 60vw); }
+    /* Into the colour that is behind Safari’s bar. */
+    .page::after { content: ""; position: absolute; inset: calc(100svh - 110px) 0 0; background: linear-gradient(transparent, var(--glow) 110px); }
+    .edge { display: block; }
+    header { padding-inline: 24px; }
+    p, .get { font-size: 19px; }
+    p { max-width: 17em; }
+  }
+  @media (max-height: 460px) {
+    h1 br { display: none; }
+    p { margin-top: .6em; max-width: none; }
+    .get a { padding-block: 10px; }
+  }
+  /* Zoomed in so far that it cannot fit, it scrolls after all. */
+  @media (max-height: 320px) {
+    .page { position: relative; height: auto; min-height: 100svh; }
+    .page::before { top: auto; bottom: calc(-1 * var(--sun)); }
+    main { height: auto; padding-block: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
+</style>
+
+<div class="page">
+<header><img src="/icon.png" width="36" height="36" alt="">Cue<a href="/privacy">Privacy</a></header>
+<main>
+  <h1>One thing<br> at a time</h1>
+  <p>Cue tells you what to do now, to eat, train and sleep well.</p>
+</main>
+<div class="get"><a href="https://github.com/xvvvyz/cue">Get it on GitHub</a></div>
+</div>
+<div class="edge"></div>
+<div class="edge"></div>
+</html>
