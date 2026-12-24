@@ -237,6 +237,7 @@ struct Track {
     #expect(Format.timer(3729) == "1:02:09" && Format.timer(65) == "1:05")
     #expect(Format.pace(0.325, imperial: true) == "8:43")
     #expect(Format.pace(nil, imperial: false) == "–:––")
+    #expect(Format.dates("2027-01-10", "2027-01-10") == Format.date("2027-01-10") && !Format.dates("2026-12-31", "2027-01-02").contains("202"))
     #expect(Format.number(187.5) == "187.5" && Format.number(45) == "45")
     #expect(Format.weight(79.4, imperial: true) == "175 lb")
 }

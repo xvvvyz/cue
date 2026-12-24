@@ -200,7 +200,7 @@ async function planFood(shop: string, reason = '') {
 
   const prompt = `${describePerson(p, today)}
 
-Targets for every day: ${want.kcal} kcal, ${want.protein} g protein, ${want.carbs} g carbohydrate, ${want.fat} g fat.${more.length ? ` On ${more.length === dates.length ? 'all of them' : more.join(', ')}, ${wantOn(more[0]!).kcal} kcal and ${wantOn(more[0]!).carbs} g carbohydrate instead: a bigger snack or side, not other recipes.` : ''} Calories within 4%, protein at or above.${describeNeeds(p, today)}
+Targets for every day: ${want.kcal} kcal, ${want.protein} g protein, ${want.carbs} g carbohydrate, ${want.fat} g fat.${more.length ? ` On ${more.join(', ')}, ${wantOn(more[0]!).kcal} kcal and ${wantOn(more[0]!).carbs} g carbohydrate instead: a bigger snack or side, not other recipes.` : ''} Calories within 4%, protein at or above.${describeNeeds(p, today)}
 
 Plan these dates:
 ${lines.join('\n')}

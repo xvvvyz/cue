@@ -79,6 +79,14 @@ extension Format {
     /// "Jan 4"
     static func date(_ day: String) -> String { Moment.date(day: day, minute: 720)?.formatted(.dateTime.month(.abbreviated).day()).replacing(" ", with: "\u{a0}") ?? day }
 
+    /// "Jan 10 – 12" or "Dec 31 – Jan 2".
+    static func dates(_ from: String, _ to: String) -> String {
+        guard from < to, let a = Moment.date(day: from, minute: 720), let b = Moment.date(day: to, minute: 720) else { return date(from) }
+        // Over New Year's it would say the years, too.
+        guard from.prefix(4) == to.prefix(4) else { return "\(date(from))\u{2009}–\u{2009}\(date(to))" }
+        return (a..<b).formatted(.interval.month(.abbreviated).day()).replacing(" ", with: "\u{a0}")
+    }
+
     /// "Today", "Tomorrow", "Thursday", then "Mon, Jan 4".
     static func day(_ day: String, today: String) -> String {
         guard let date = Moment.date(day: day, minute: 720) else { return day }
