@@ -410,8 +410,10 @@ final class Store {
     private func message(_ error: Error) -> String {
         if case APIError.refused(let text) = error { return text }
         if case APIError.failed(let text) = error { return text }
-        return String(localized: "Can’t reach your server. Is it on, and are you on its network?")
+        return Self.unreachable
     }
+
+    static var unreachable: String { String(localized: "Can’t reach your server. Is it on, and are you on its network?") }
 
     // MARK: HTTP
 

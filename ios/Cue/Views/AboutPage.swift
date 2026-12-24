@@ -59,7 +59,7 @@ private struct BodyFields: View {
     @State private var isAsking = false
     @Environment(Store.self) private var store
 
-    private var imperial: Bool { form.units == "imperial" }
+    private var imperial: Bool { form.isImperial }
     private static let thisYear = Calendar.current.component(.year, from: .now)
 
     var body: some View {

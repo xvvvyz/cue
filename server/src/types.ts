@@ -120,7 +120,7 @@ export type Prep = {
 };
 
 /** A farmers market, for the ones who like to go. Everything is at the store as well. */
-export type Market = { name: string; address: string; /** "Saturday, 9 AM to 1 PM" */ when: string };
+type Market = { name: string; address: string; /** "Saturday, 9 AM to 1 PM" */ when: string };
 
 export type Plan = {
   start: string;

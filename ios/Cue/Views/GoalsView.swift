@@ -12,11 +12,14 @@ extension Snapshot {
 struct GoalsView: View {
     @Environment(Store.self) private var store
     @State private var topic: Topic?
+    @State private var editing: Race?
+
+    private func change(_ new: Goals) { Task { await store.ask("goals", new) } }
 
     var body: some View {
         List {
             if let goals = store.snapshot?.goals {
-                GoalCards(goals: goals, parts: store.plans(.food) ? Set(Part.allCases) : [.lift, .run], imperial: store.isImperial, today: store.now.day) { new in Task { await store.ask("goals", new) } }
+                GoalCards(goals: goals, parts: store.plans(.food) ? Set(Part.allCases) : [.lift, .run], imperial: store.isImperial, today: store.now.day, change: change, editing: $editing)
             }
             Section {
                 Button("Put it in your own words", systemImage: "bubble.left") { topic = .goals }.foregroundStyle(.tint)
@@ -26,6 +29,7 @@ struct GoalsView: View {
         .cardList()
         .navigationTitle("Goals")
         .asks($topic)
+        .edits($editing, in: store.snapshot?.goals, imperial: store.isImperial, change: change)
     }
 }
 
@@ -38,7 +42,8 @@ struct GoalCards: View {
     let imperial: Bool
     let today: String
     let change: (Goals) -> Void
-    @State private var editing: Race?
+    /// The race to open. The page around it does, with `edits`: from here each section would open one of its own.
+    @Binding var editing: Race?
 
     static let aims: [(goal: String, name: LocalizedStringResource)] = [("lose", "Lose fat"), ("recomp", "Lean and stronger"), ("maintain", "Stay as I am"), ("gain", "Gain muscle")]
 
@@ -69,16 +74,6 @@ struct GoalCards: View {
             }
         }
         .listRowBackground(CardFill())
-        .over($editing) { race in
-            let isNew = !goals.races.contains { $0.id == race.id }
-            RaceForm(race: race, imperial: imperial, isNew: isNew) { new in
-                var all = goals
-                all.races.removeAll { $0.id == race.id }
-                if let new { all.races.append(new) }
-                all.races.sort { $0.day < $1.day }
-                change(all)
-            }
-        }
     }
 
     private func days(_ most: Int) -> some View {
@@ -88,6 +83,21 @@ struct GoalCards: View {
     private var blank: Race {
         let day = Calendar.current.date(byAdding: .month, value: 3, to: .now) ?? .now
         return Race(id: UUID().uuidString, name: "", day: Moment.name(day), start: 480, meters: 0, target: nil, sure: true)
+    }
+}
+
+extension View {
+    /// Opens a race of these goals, or a new one, to be put right.
+    func edits(_ race: Binding<Race?>, in goals: Goals?, imperial: Bool, change: @escaping (Goals) -> Void) -> some View {
+        over(race) { race in
+            RaceForm(race: race, imperial: imperial, isNew: goals?.races.contains { $0.id == race.id } != true) { new in
+                guard var all = goals else { return }
+                all.races.removeAll { $0.id == race.id }
+                if let new { all.races.append(new) }
+                all.races.sort { $0.day < $1.day }
+                change(all)
+            }
+        }
     }
 }
 
@@ -191,8 +201,8 @@ private struct RaceForm: View {
                 .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
             }
             Section {
-                DatePicker("Race day", selection: day, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
-                DatePicker(LocalizedStringResource("race.start", defaultValue: "Start"), selection: $race.start.clock, displayedComponents: .hourAndMinute)
+                DateRow(name: "Race day", date: day, range: Calendar.current.startOfDay(for: .now)...Date.distantFuture)
+                DateRow(name: LocalizedStringResource("race.start", defaultValue: "Start"), date: $race.start.clock, isTime: true)
                 LabeledContent("Goal time") { ClockField(prompt: "Optional", seconds: $race.target) }
                 if let target = race.target, race.meters > 0 {
                     LabeledContent("Pace") { Text(Format.rate(target / race.meters, imperial: imperial)).monospacedDigit() }

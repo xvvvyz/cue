@@ -15,6 +15,8 @@ struct SetupView: View {
     @State private var isTelling = false
     @State private var dictation = Dictation()
     @FocusState private var isFocused: Bool
+    /// The race that is open, from what it came to.
+    @State private var editing: Race?
 
     private enum Page { case parts, aim, about, train, eat, week, review }
 
@@ -79,7 +81,7 @@ struct SetupView: View {
             .atFoot()
         }
         .onChange(of: form) { form.save() }
-        .asking("Cue plans with Claude", "What you tell and show Cue, and any health data you allow, goes to your own server. It sends what a plan needs to Claude, an AI made by Anthropic.\n\nCue isn’t medical advice. Ask your doctor before big changes to how you eat or train.", isPresented: $isTelling, Choice("Agree") { UserDefaults.standard.set(true, forKey: Self.agreed); forward() }, Choice("Cancel", .plain))
+        .asking("Cue plans with Claude", "What you tell and show Cue, and any health data you allow, goes to your own server. It sends what a plan needs to Claude, an AI made by Anthropic.\n\nCue isn’t medical advice. Ask your doctor before big changes to how you eat or train.", isPresented: $isTelling, Choice("Agree") { UserDefaults.standard.set(true, forKey: Self.agreed); forward() }, .cancel)
         .onAppear { if let error = store.snapshot?.error { store.problem = error; page = pages.last ?? .parts } }
     }
 
@@ -135,7 +137,7 @@ struct SetupView: View {
         List {
             Group {
                 if let goals = form.goals {
-                    GoalCards(goals: goals, parts: Set(form.parts), imperial: form.units == "imperial", today: store.now.day, change: change)
+                    GoalCards(goals: goals, parts: Set(form.parts), imperial: form.isImperial, today: store.now.day, change: change, editing: $editing)
                 } else {
                     Section { Waiting("Putting it together").padding(.vertical, 6) }.listRowBackground(CardFill())
                 }
@@ -146,6 +148,7 @@ struct SetupView: View {
             .listSectionMargins(.horizontal, 20)
         }
         .cardList(isHeaded: true)
+        .edits($editing, in: form.goals, imperial: form.isImperial, change: change)
         .safeAreaInset(edge: .top, spacing: 0) {
             Prose("Here’s the plan").display()
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 20)
@@ -298,6 +301,7 @@ struct SetupForm: Codable, Equatable {
 
     func has(_ part: Part) -> Bool { parts.contains(part) }
     var trains: Bool { has(.lift) || has(.run) }
+    var isImperial: Bool { units == "imperial" }
     static let foodExample: LocalizedStringResource = "Love salmon and tacos. No mushrooms. Allergic to…"
 
     /// The body and the store matter to food only.

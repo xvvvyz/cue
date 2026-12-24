@@ -38,7 +38,7 @@ struct TreadmillView: View {
                     optional("Incline", $screen.incline, "%")
                     optional("Average heart rate", $screen.hr, String(localized: "bpm"))
                     optional("Calories", $screen.kcal, "kcal")
-                    DatePicker("Day", selection: $ended, in: ...Date.now, displayedComponents: .date)
+                    DateRow(name: "Day", date: $ended, range: Date.distantPast...Date.now)
                 }
             }
             .disabled(isReading)

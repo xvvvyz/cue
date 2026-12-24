@@ -19,12 +19,15 @@ final class Dictation {
         init(_ text: String) { errorDescription = text }
     }
 
+    /// Cue may not use the microphone.
+    struct Denied: Error {}
+
     /// Starts listening and calls `write` with all of the text each time there is more of it.
     func start(after text: String, write: @escaping (String) -> Void) async throws {
         guard phase == .off else { return }
         phase = .starting
         do {
-            guard await AVAudioApplication.requestRecordPermission() else { throw Trouble(String(localized: "Cue can’t hear you. Turn on the microphone in Settings → Apps → Cue.")) }
+            guard await AVAudioApplication.requestRecordPermission() else { throw Denied() }
             guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: .current) else { throw Trouble(String(localized: "Dictation isn’t available in your language on this iPhone.")) }
             let transcriber = DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
             // The language is downloaded once, if the phone does not have it.
@@ -114,6 +117,7 @@ struct MicButton: View {
     /// The field the words go in. Typing over what is being said would lose one or the other, so they take turns.
     @FocusState.Binding var isTyping: Bool
     @Environment(Store.self) private var store
+    @State private var isDenied = false
 
     var body: some View {
         Button(action: toggle) {
@@ -135,13 +139,14 @@ struct MicButton: View {
         .accessibilityLabel(dictation.phase == .off ? "Speak instead of typing" : "Stop listening")
         .onChange(of: isTyping) { if isTyping { Task { await dictation.stop() } } }
         .onDisappear { Task { await dictation.stop() } }
+        .asking("Cue can’t hear you", "The microphone is off for Cue.", isPresented: $isDenied, .openSettings, .cancel)
     }
 
     private func toggle() {
         Task {
             guard dictation.phase == .off else { return await dictation.stop() }
             isTyping = false
-            do { try await dictation.start(after: text) { text = $0 } } catch { store.problem = error.localizedDescription }
+            do { try await dictation.start(after: text) { text = $0 } } catch is Dictation.Denied { isDenied = true } catch { store.problem = error.localizedDescription }
         }
     }
 }

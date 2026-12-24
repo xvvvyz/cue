@@ -446,6 +446,17 @@ struct Choice {
         self.kind = kind
         self.act = act
     }
+
+    static var cancel: Choice { Choice("Cancel", .plain) }
+    @MainActor static var openSettings: Choice { Choice("Open Settings") { UIApplication.shared.open(.settings) } }
+    @MainActor static var openHealth: Choice { Choice("Open Health") { UIApplication.shared.open(.health) } }
+}
+
+extension URL {
+    /// Cue's own page in Settings, with its location, microphone and notifications on it.
+    static let settings = URL(string: UIApplication.openSettingsURLString)!
+    /// The Health app, which keeps what Cue may read. It has no way to go straight to that page.
+    static let health = URL(string: "x-apple-health://")!
 }
 
 private struct Asking: ViewModifier {

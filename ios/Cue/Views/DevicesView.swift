@@ -29,7 +29,7 @@ struct DevicesView: View {
                             if !device.isThis {
                                 Button("Remove", role: .destructive) { removing = device }.buttonStyle(.borderless).foregroundStyle(.red)
                                     .accessibilityLabel("Remove \(device.name), \(line(device))")
-                                    .asking("Remove this phone?", "It can’t get in any more, and what it has of yours is erased the next time Cue connects there.", isPresented: Binding(get: { removing?.id == device.id }, set: { if !$0 { removing = nil } }), Choice("Remove", .destructive) { remove(device) }, Choice("Cancel", .plain))
+                                    .asking("Remove this phone?", "It can’t get in any more, and what it has of yours is erased the next time Cue connects there.", isPresented: Binding(get: { removing?.id == device.id }, set: { if !$0 { removing = nil } }), Choice("Remove", .destructive) { remove(device) }, .cancel)
                             }
                         }
                     }

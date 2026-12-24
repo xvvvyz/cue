@@ -3,6 +3,7 @@ import SwiftUI
 /// Lifting, running and everything else together: what was done in Cue, and what a watch or another app put in Apple Health.
 struct WorkoutsView: View {
     @Environment(Store.self) private var store
+    @Environment(\.openURL) private var openURL
     @State private var all: Workouts?
     /// The week a finger is on.
     @State private var picked: String?
@@ -18,7 +19,13 @@ struct WorkoutsView: View {
                 Section { Waiting("Getting your workouts") }
             } else {
                 Section {
-                    Named("No workouts yet", AppleHealth.shared.isOn ? LocalizedStringResource("If your watch has some, turn on Workouts for Cue in Settings → Privacy & Security → Health.") : LocalizedStringResource("Turn on Apple Health to bring in those from your watch.")).padding(.vertical, 6)
+                    if AppleHealth.shared.isOn {
+                        Named("No workouts yet", "If your watch has some, let Cue read them. Tap your picture in Health, then Apps, then Cue.").padding(.vertical, 6)
+                        Button("Open Health", systemImage: "heart") { openURL(.health) }.foregroundStyle(.tint)
+                    } else {
+                        Named("No workouts yet", "Apple Health brings in those from your watch.").padding(.vertical, 6)
+                        NavigationLink { AppleHealthView() } label: { Label("Apple Health", systemImage: "heart") }
+                    }
                 }
             }
         }
