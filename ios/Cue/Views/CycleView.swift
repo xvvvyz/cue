@@ -53,7 +53,7 @@ struct CycleView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let day = cycle.day {
                     Amount("Day \(day)", cycle.hormonal || !cycle.regular ? "of your cycle" : "of about \(cycle.length)")
-                    if cycle.phase != nil, !cycle.hormonal { CycleBar(cycle: cycle) }
+                    if cycle.phase != nil, !cycle.hormonal { CycleBar(cycle: cycle, today: store.now.day) }
                     if let line = outlook(cycle) { Prose(line).foregroundStyle(.quiet) }
                 } else {
                     Prose("When did your last period start? Tap the day below, or import your periods.")
@@ -73,14 +73,12 @@ struct CycleView: View {
         }
     }
 
+    /// Why there is no telling when the next one is.
     private func outlook(_ cycle: Cycle) -> String? {
         if cycle.hormonal { return nil }
         if !cycle.regular { return "Your cycles vary too much to say when the next one is." }
         if let late = cycle.late { return "Your period is \(Format.count(late, "day")) late, so Cue leaves everything as usual until it starts." }
-        guard let next = cycle.next else { return nil }
-        let days = Moment.days(from: store.now.day, to: next)
-        if days <= 0 { return "Your next period could start any day." }
-        return "Next period around \(Format.date(next)), give or take \(Format.count(cycle.margin, "day"))."
+        return nil
     }
 
     // MARK: What is known
@@ -137,8 +135,16 @@ struct CycleView: View {
 }
 
 /// The cycle from end to end: the period, the days up to ovulation and those after, and where today is.
+/// Below it is what today is part of, and at its end when the next one starts.
 private struct CycleBar: View {
     let cycle: Cycle
+    let today: String
+
+    private var due: String? {
+        guard let next = cycle.next else { return nil }
+        guard next > today, let from = Moment.day(next, plus: -cycle.margin), let to = Moment.day(next, plus: cycle.margin) else { return "any day now" }
+        return Format.dates(max(today, from), to)
+    }
 
     var body: some View {
         let length = max(cycle.length, cycle.day ?? 1), first = max(1, length - 14 - cycle.bleeding)
@@ -146,9 +152,9 @@ private struct CycleBar: View {
             GeometryReader { g in
                 let whole = g.size.width - 6, unit = whole / CGFloat(length)
                 HStack(spacing: 3) {
-                    part("period", 1).frame(width: unit * CGFloat(cycle.bleeding))
-                    part("first", 0.24).frame(width: unit * CGFloat(first))
-                    part("second", 0.5).frame(width: unit * 14)
+                    part(1).frame(width: unit * CGFloat(cycle.bleeding))
+                    part(0.24).frame(width: unit * CGFloat(first))
+                    part(0.5).frame(width: unit * 14)
                 }
                 .overlay(alignment: .leading) {
                     Circle().fill(.white).stroke(.tint, lineWidth: 4).frame(width: 18, height: 18)
@@ -156,12 +162,21 @@ private struct CycleBar: View {
                 }
             }
             .frame(height: 18)
-            Text(cycle.phase == "period" ? "Your period" : cycle.phase == "first" ? "The days before ovulation" : "The two weeks before your period").font(.subheadline)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) { now; Spacer(minLength: 12); then }
+                VStack(alignment: .leading, spacing: 2) { now; then }
+            }
+            .font(.subheadline)
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func part(_ phase: String, _ shade: Double) -> some View { Capsule().fill(.tint.opacity(shade)).frame(height: 10).frame(maxHeight: .infinity) }
+    private var now: some View { Text(cycle.phase == "period" ? "Your period" : cycle.phase == "first" ? "Before ovulation" : "After ovulation").fontWeight(.semibold).lineLimit(1) }
+
+    @ViewBuilder
+    private var then: some View { if let due { Text("Next period \(due)").monospacedDigit().foregroundStyle(.quiet).lineLimit(1) } }
+
+    private func part(_ shade: Double) -> some View { Capsule().fill(.tint.opacity(shade)).frame(height: 10).frame(maxHeight: .infinity) }
 }
 
 /// A month to tap days in. What is only expected has a rim, and what is known is filled.
