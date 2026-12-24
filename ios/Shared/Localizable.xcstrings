@@ -1197,12 +1197,22 @@
         }
       }
     },
-    "Apple Health has no periods that Cue may read. Check Settings → Privacy & Security → Health → Cue." : {
+    "Apple Health brings in those from your watch." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salud de Apple no tiene periodos que Cue pueda leer. Revisa Configuración → Privacidad y seguridad → Salud → Cue."
+            "value" : "Salud de Apple trae los de tu reloj."
+          }
+        }
+      }
+    },
+    "Apple Health has none, or Cue may not read them. To let it, tap your picture in Health, then Apps, then Cue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salud de Apple no tiene ninguno, o Cue no puede leerlos. Para permitirlo, toca tu foto en Salud, luego Apps y luego Cue."
           }
         }
       }
@@ -1617,6 +1627,16 @@
         }
       }
     },
+    "Choose what Cue reads" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir lo que Cue lee"
+          }
+        }
+      }
+    },
     "City, or where you’re staying" : {
       "localizations" : {
         "es" : {
@@ -1777,12 +1797,12 @@
         }
       }
     },
-    "Cue can’t hear you. Turn on the microphone in Settings → Apps → Cue." : {
+    "Cue can’t hear you" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue no puede oírte. Activa el micrófono en Configuración → Apps → Cue."
+            "value" : "Cue no puede oírte"
           }
         }
       }
@@ -1827,12 +1847,12 @@
         }
       }
     },
-    "Cue needs your location to measure a run. Open Settings" : {
+    "Cue needs your location to measure a run" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue necesita tu ubicación para medir una carrera. Abrir Configuración"
+            "value" : "Cue necesita tu ubicación para medir"
           }
         }
       }
@@ -3147,12 +3167,12 @@
         }
       }
     },
-    "If your watch has some, turn on Workouts for Cue in Settings → Privacy & Security → Health." : {
+    "If your watch has some, let Cue read them. Tap your picture in Health, then Apps, then Cue." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si tu reloj tiene alguno, activa Entrenamientos para Cue en Configuración → Privacidad y seguridad → Salud."
+            "value" : "Si tu reloj tiene alguno, deja que Cue lo lea. Toca tu foto en Salud, luego Apps y luego Cue."
           }
         }
       }
@@ -4130,6 +4150,16 @@
         }
       }
     },
+    "No periods found" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin periodos"
+          }
+        }
+      }
+    },
     "No runs yet" : {
       "localizations" : {
         "es" : {
@@ -4195,7 +4225,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No desde que se abrió Cue"
+            "value" : "Aún no"
           }
         }
       }
@@ -4437,6 +4467,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre Cue para empezar"
+          }
+        }
+      }
+    },
+    "Open Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Salud"
           }
         }
       }
@@ -5444,16 +5484,6 @@
         }
       }
     },
-    "Something missing? Settings → Privacy & Security → Health → Cue." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Falta algo? Configuración → Privacidad y seguridad → Salud → Cue."
-          }
-        }
-      }
-    },
     "Sources" : {
       "localizations" : {
         "es" : {
@@ -5984,6 +6014,16 @@
         }
       }
     },
+    "The microphone is off for Cue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El micrófono está desactivado para Cue."
+          }
+        }
+      }
+    },
     "The microphone isn’t available right now." : {
       "localizations" : {
         "es" : {
@@ -6204,6 +6244,16 @@
         }
       }
     },
+    "To choose what Cue reads, tap your picture in Health, then Apps, then Cue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para elegir lo que Cue lee, toca tu foto en Salud, luego Apps y luego Cue."
+          }
+        }
+      }
+    },
     "To do" : {
       "localizations" : {
         "es" : {
@@ -6384,13 +6434,12 @@
         }
       }
     },
-    "Turn on Apple Health to bring in those from your watch." : {
-      "extractionState" : "manual",
+    "Turn on location" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activa Salud de Apple para traer los de tu reloj."
+            "value" : "Activar ubicación"
           }
         }
       }

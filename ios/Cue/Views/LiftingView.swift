@@ -123,6 +123,10 @@ private struct ExerciseForm: View {
         return program.rack.warmups(to: entry.load(0))
     }
 
+    /// Has weights to put right, and a warm-up with less of them.
+    private var isWeighted: Bool { !entry.isTimed && entry.equipment != "bodyweight" }
+    private var counted: String { entry.isTimed ? "s" : String(localized: "reps") }
+
     private var new: LiftItem.Entry {
         var new = entry
         let warm = warmups.map { LiftDetail.Warmup(weight: Format.typed($0.weight), reps: Int(Format.typed($0.reps))) }.filter { $0.reps > 0 }
@@ -138,7 +142,7 @@ private struct ExerciseForm: View {
 
     var body: some View {
         SheetForm(title: entry.name, canSave: new != entry, save: { save(new); dismiss() }) {
-            if !entry.isTimed, entry.equipment != "bodyweight" {
+            if isWeighted {
                 Section {
                     ForEach(warmups.indices, id: \.self) { i in
                         LabeledContent("Set \(i + 1)") { HStack(spacing: 16) { field($warmups[i].weight, unit); field($warmups[i].reps, String(localized: "reps")) } }
@@ -150,20 +154,20 @@ private struct ExerciseForm: View {
                 } header: { Heading("Warm-up").inList() }
             }
             if weights.isEmpty, entry.weight > 0 || entry.equipment != "bodyweight" {
-                Section { NumberField("Weight", $weight, unit) } header: { if !entry.isTimed, entry.equipment != "bodyweight" { Heading("Work sets").inList() } }
+                Section { NumberField("Weight", $weight, unit) } header: { if isWeighted { Heading("Work sets").inList() } }
             }
             Section {
                 ForEach(reps.indices, id: \.self) { i in
-                    if weights.isEmpty { NumberField("Set \(i + 1)", $reps[i], entry.isTimed ? "s" : String(localized: "reps")) } else {
+                    if weights.isEmpty { NumberField("Set \(i + 1)", $reps[i], counted) } else {
                         LabeledContent("Set \(i + 1)") {
                             HStack(spacing: 16) {
                                 field($weights[i], unit)
-                                field($reps[i], entry.isTimed ? "s" : String(localized: "reps"))
+                                field($reps[i], counted)
                             }
                         }
                     }
                 }
-            } header: { if !entry.isTimed, entry.equipment != "bodyweight", !weights.isEmpty { Heading("Work sets").inList() } }
+            } header: { if isWeighted, !weights.isEmpty { Heading("Work sets").inList() } }
         }
         .presentationDetents([.medium, .large])
     }

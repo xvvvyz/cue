@@ -7,7 +7,6 @@ struct RunView: View {
     let detail: RunDetail?
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @State private var tracker = RunTracker()
     @State private var finished: RunResult?
     @State private var finishedTask: String?
@@ -72,19 +71,20 @@ struct RunView: View {
             }
             Group {
                 switch tracker.signal {
-                case .denied:
-                    Button("Cue needs your location to measure a run. Open Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
+                case .denied: Label("Cue needs your location to measure a run", systemImage: "location.slash")
                 case .waiting: Label("Finding you", systemImage: "location")
                 case .good: Label("GPS ready", systemImage: "location.fill").foregroundStyle(.tint)
                 }
             }
             .font(.subheadline.weight(.medium))
+            .frame(maxWidth: .infinity)
             .padding(.top, 28).padding(.bottom, 18)
-            Button("Start") { withAnimation(.smooth) { tracker.begin(task: task, steps: detail?.steps ?? []) } }
-                .buttonStyle(.primary)
-                .disabled(tracker.signal == .denied)
+            Group {
+                if tracker.signal == .denied { LocationButton { Text("Turn on location") } } else {
+                    Button("Start") { withAnimation(.smooth) { tracker.begin(task: task, steps: detail?.steps ?? []) } }
+                }
+            }
+            .buttonStyle(.primary)
             Button("On a treadmill") { isOnTreadmill = true }.buttonStyle(.primary(isSolid: false)).padding(.top, 12)
         }
         .padding(.horizontal, 20)

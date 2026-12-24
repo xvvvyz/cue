@@ -321,6 +321,40 @@ struct TrainPicker: View {
     }
 }
 
+/// A day or a time of day, in a row that looks and stands as high as a `Picker`. The system's own puts it in a pill
+/// that makes its row taller than the others.
+struct DateRow: View {
+    let name: LocalizedStringResource
+    @Binding var date: Date
+    var range = Date.distantPast...Date.distantFuture
+    var isTime = false
+    @State private var isOpen = false
+
+    var body: some View {
+        Button { isOpen = true } label: {
+            LabeledContent {
+                HStack(spacing: 5) {
+                    Text(date.formatted(date: isTime ? .omitted : .abbreviated, time: isTime ? .shortened : .omitted)).monospacedDigit()
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
+                }
+                .foregroundStyle(.tint)
+                .popover(isPresented: $isOpen, arrowEdge: .top) { picker.labelsHidden().padding(12).presentationCompactAdaptation(.popover) }
+            } label: { Text(name) }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var picker: some View {
+        if isTime {
+            DatePicker(selection: $date, in: range, displayedComponents: .hourAndMinute) { Text(name) }.datePickerStyle(.wheel).frame(width: 240)
+        } else {
+            DatePicker(selection: $date, in: range, displayedComponents: .date) { Text(name) }.datePickerStyle(.graphical).frame(width: 320)
+        }
+    }
+}
+
 /// A time typed as digits: 2847 becomes 28:47 as it goes.
 struct ClockField: View {
     let prompt: LocalizedStringResource

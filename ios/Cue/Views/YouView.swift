@@ -54,7 +54,7 @@ struct YouView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .scrollDismissesKeyboard(.interactively)
             .changes(.anything)
-            .asking("Start over?", store.snapshot?.cycle == nil ? "Your workouts, weight and sleep are kept." : "Your workouts, weight, sleep and cycle are kept.", isPresented: $startingOver, Choice("Erase my plan and setup", .destructive) { Task { await store.ask("reset") }; dismiss() }, Choice("Cancel", .plain))
+            .asking("Start over?", store.snapshot?.cycle == nil ? "Your workouts, weight and sleep are kept." : "Your workouts, weight, sleep and cycle are kept.", isPresented: $startingOver, Choice("Erase my plan and setup", .destructive) { Task { await store.ask("reset") }; dismiss() }, .cancel)
         }
         .asks($topic)
         .over($startingFood) { if let profile = store.snapshot?.profile { FoodStart(profile: profile) } }
@@ -199,7 +199,7 @@ private struct Parts: View {
         Section {
             ForEach(Part.allCases) { part in
                 PartToggle(part: part, isOn: Binding(get: { profile.plans(part) }, set: { turn(part, $0) }))
-                    .asking(part == .food ? "Stop planning food?" : "Stop planning runs?", part == .food ? "The meals and groceries planned for the days ahead go away." : "Your races go away too.", isPresented: Binding(get: { stopping == part }, set: { if !$0 { stopping = nil } }), Choice("Stop", .destructive) { set(part, false) }, Choice("Cancel", .plain))
+                    .asking(part == .food ? "Stop planning food?" : "Stop planning runs?", part == .food ? "The meals and groceries planned for the days ahead go away." : "Your races go away too.", isPresented: Binding(get: { stopping == part }, set: { if !$0 { stopping = nil } }), Choice("Stop", .destructive) { set(part, false) }, .cancel)
             }
             if store.plans(.food) {
                 Button("Plan my food again", action: planAgain)

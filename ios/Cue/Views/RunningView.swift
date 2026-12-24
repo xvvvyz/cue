@@ -108,6 +108,6 @@ struct RunPage: View {
         .asking("Delete this run?", "If it was in your plan, it’s on your list again.", isPresented: $isDeleting, Choice("Delete run", .destructive) {
             store.perform(Action(op: "drop", task: run.task, key: run.id))
             Task { await changed(); dismiss() }
-        }, Choice("Cancel", .plain))
+        }, .cancel)
     }
 }

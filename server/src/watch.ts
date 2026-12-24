@@ -10,14 +10,14 @@ import { words } from './words.ts';
 // What a watch records, by way of Apple Health, which the phone reads and sends.
 
 /** A night on record completes going to bed and getting up. */
-export function logSleep(day: string, bedAt: number, wokeAt: number) {
+function logSleep(day: string, bedAt: number, wokeAt: number) {
   for (const [id, at] of [[`${addDays(day, -1)}:sleep`, bedAt], [`${day}:wake`, wokeAt]] as const) {
     const t = taskById(id)?.task;
     if (t?.status === 'todo') putTask({ ...t, status: 'done', doneAt: at });
   }
 }
 
-export type WatchRun = { id: string; startedAt: number; endedAt: number; meters: number; seconds: number; hr?: number; kcal?: number; climb?: number };
+type WatchRun = { id: string; startedAt: number; endedAt: number; meters: number; seconds: number; hr?: number; kcal?: number; climb?: number };
 
 /** A run recorded on the watch completes the day's run. Once: taken back, it stays back. */
 export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, climb }: WatchRun) {
@@ -32,7 +32,7 @@ export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, clim
   if (task?.status === 'todo') { putTask({ ...task, status: 'done', doneAt: endedAt }); setUndo(task.id, { workout: id }); }
 }
 
-export type WatchWorkout = { id: string; type: string; name: string; startedAt: number; endedAt: number; seconds: number; meters?: number; hr?: number; kcal?: number };
+type WatchWorkout = { id: string; type: string; name: string; startedAt: number; endedAt: number; seconds: number; meters?: number; hr?: number; kcal?: number };
 
 /** Any other workout the watch recorded. Weights done in Cue that day are on record already, set by set. */
 function logOther({ id, type, name, startedAt, endedAt, seconds, meters, hr, kcal }: WatchWorkout) {

@@ -59,7 +59,6 @@ struct TaskSheet: View {
                     // One that is all the same is told by the line under its name.
                     if d.steps.count > 1 { SheetSection("The run") { ItemList(items: d.lines(imperial: store.isImperial), isRuled: true).padding(.vertical, 2) } }
                     if let cue = d.steps.first?.cue, d.steps.count == 1 { Prose(cue).padding(.horizontal, 8) }
-                    Button("I ran on a treadmill", systemImage: "camera") { isOnTreadmill = true }.font(.headline).foregroundStyle(.tint).buttonStyle(.plain).frame(minHeight: 44).padding(.horizontal, 8)
                 case .stretch(let d):
                     SheetSection("Holds") {
                         ItemList(items: d.holds.map { Item(name: $0.name, amount: $0.sides ? String(localized: "\($0.seconds) s each side") : "\($0.seconds) s") }, isRuled: true).padding(.vertical, 2)
@@ -105,7 +104,11 @@ struct TaskSheet: View {
                 Button("Not done") { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
             } else {
                 switch task.detail {
-                case .lift, .run, .stretch: Button(store.action(task)) { start(task) }.buttonStyle(.primary)
+                case .lift, .run, .stretch:
+                    VStack(spacing: 12) {
+                        Button(store.action(task)) { start(task) }.buttonStyle(.primary)
+                        if case .run = task.detail { Button("I ran on a treadmill") { isOnTreadmill = true }.buttonStyle(.primary(isSolid: false)) }
+                    }
                 default:
                     Button(task.kind == "prep" ? "Done" : task.action) {
                         withAnimation(.smooth(duration: 0.5)) { store.done(task) }

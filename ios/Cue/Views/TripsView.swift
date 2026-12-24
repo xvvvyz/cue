@@ -68,8 +68,8 @@ private struct TripForm: View {
                 TextField("City, or where you’re staying", text: $trip.place).font(.body.weight(.medium))
             }
             Section {
-                DatePicker("Leave", selection: date(\.leave), in: min(.now, Moment.date(day: trip.leave) ?? .now)..., displayedComponents: .date)
-                DatePicker("Back home", selection: date(\.back), in: (Moment.date(day: trip.leave, minute: 0) ?? .now)..., displayedComponents: .date)
+                DateRow(name: "Leave", date: date(\.leave), range: min(.now, Moment.date(day: trip.leave) ?? .now)...Date.distantFuture)
+                DateRow(name: "Back home", date: date(\.back), range: (Moment.date(day: trip.leave, minute: 0) ?? .now)...Date.distantFuture)
             }
             Section {
                 Picker("Gym", selection: $trip.gym) {

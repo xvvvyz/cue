@@ -43,7 +43,7 @@ struct CycleView: View {
         .navigationTitle("Cycle")
         .onAppear { if log == nil { log = Kept.cycle.read() } }
         .task(id: store.snapshot?.cycle) { await load() }
-        .asking("Delete your cycle history?", "It goes from your server too, and tracking stops.", isPresented: $isDeleting, Choice("Delete", .destructive) { change(Change(erase: true)) }, Choice("Cancel", .plain))
+        .asking("Delete your cycle history?", "It goes from your server too, and tracking stops.", isPresented: $isDeleting, Choice("Delete", .destructive) { change(Change(erase: true)) }, .cancel)
     }
 
     // MARK: Now
@@ -263,6 +263,7 @@ private struct CycleImport: View {
     @State private var isBusy = false
     @State private var isPicking = false
     @State private var found: String?
+    @State private var isEmpty = false
 
     var body: some View {
         CardList {
@@ -284,6 +285,7 @@ private struct CycleImport: View {
         .disabled(isBusy)
         .overlay { if isBusy { ProgressView() } }
         .navigationTitle("Import your periods")
+        .asking("No periods found", "Apple Health has none, or Cue may not read them. To let it, tap your picture in Health, then Apps, then Cue.", isPresented: $isEmpty, .openHealth, .cancel)
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json, .commaSeparatedText, .plainText]) { result in
             do { try read(result.get()) } catch let e where !(e is CycleFile.Unknown) { store.problem = e.localizedDescription } catch { store.problem = String(localized: "Cue can’t find periods in that file.") }
@@ -308,8 +310,8 @@ private struct CycleImport: View {
         Task {
             do {
                 if let count = try await AppleHealth.shared.turnOnCycle() {
-                    if count > 0 { await tell(count, fromHealth: true) } else { store.problem = String(localized: "Apple Health has no periods that Cue may read. Check Settings → Privacy & Security → Health → Cue.") }
-                } else { store.problem = String(localized: "Can’t reach your server. Is it on, and are you on its network?") }
+                    if count > 0 { await tell(count, fromHealth: true) } else { isEmpty = true }
+                } else { store.problem = Store.unreachable }
             } catch { store.problem = error.localizedDescription }
             isBusy = false
         }

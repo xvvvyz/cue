@@ -4,7 +4,7 @@ import { Bad } from './types.ts';
 import { words } from './words.ts';
 
 /** Which phones may come in. The first one to a new server does. After that a phone needs a code, from a paired phone or the server itself. */
-export type Device = { id: string; name: string; at: number; seen: number | null; isThis: boolean };
+type Device = { id: string; name: string; at: number; seen: number | null; isThis: boolean };
 
 /** There is no code yet, so the app is to ask for one. */
 export class NeedsCode extends Bad {}
