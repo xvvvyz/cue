@@ -73,7 +73,7 @@ final class Store {
         return tasks.focus(at: now)
     }
     /// What the button of a task says.
-    func action(_ task: CueTask) -> String { task.id == underWay ? "Continue" : task.action }
+    func action(_ task: CueTask) -> LocalizedStringResource { task.id == underWay ? "Continue" : task.action }
     func plans(_ part: Part) -> Bool { snapshot?.profile?.plans(part) ?? true }
     var eaten: Macros { tasks.eaten(on: now.day) }
     var isDemo: Bool { demo != nil }
@@ -351,7 +351,7 @@ final class Store {
         var address = host.trimmingCharacters(in: .whitespacesAndNewlines)
         while address.hasSuffix("/") { address.removeLast() }
         if !address.contains("://") { address = "https://" + address }
-        guard URL(string: address)?.host() != nil else { problem = "That address doesn’t look right."; return false }
+        guard URL(string: address)?.host() != nil else { problem = String(localized: "That address doesn’t look right."); return false }
         UserDefaults.standard.set(address, forKey: "server")
         do {
             let token: Token? = try await call("POST", "pair", encode(["name": UIDevice.current.name, "code": code].compactMapValues(\.self)))
@@ -410,7 +410,7 @@ final class Store {
     private func message(_ error: Error) -> String {
         if case APIError.refused(let text) = error { return text }
         if case APIError.failed(let text) = error { return text }
-        return "Can’t reach your server. Is it on, and are you on its network?"
+        return String(localized: "Can’t reach your server. Is it on, and are you on its network?")
     }
 
     // MARK: HTTP
@@ -434,6 +434,8 @@ final class Store {
         var request = URLRequest(url: url, timeoutInterval: (body?.count ?? 0) > 200_000 ? max(90, wait) : wait) // Photos, on a phone’s connection.
         request.httpMethod = method
         request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "x-timezone")
+        // The one Cue is shown in, which what the server says should be in, too.
+        request.setValue(Bundle.main.preferredLocalizations.first, forHTTPHeaderField: "x-language")
         if let token = Keychain.token { request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -443,7 +445,7 @@ final class Store {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 204 { return nil }
         if (200..<300).contains(status) { return try JSONDecoder().decode(T.self, from: data) }
-        let text = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? "The server answered with an error (\(status))."
+        let text = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? String(localized: "The server answered with an error (\(status)).")
         switch status {
         case 401: throw APIError.unpaired
         case 403: throw APIError.needsCode

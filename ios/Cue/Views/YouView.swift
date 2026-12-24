@@ -25,7 +25,7 @@ struct YouView: View {
                 Section {
                     NavigationLink { GoalsView() } label: { connection("Goals", "flag.checkered", nextRace) }
                     if let streak = store.snapshot?.rewards?.streak {
-                        NavigationLink { RewardsView() } label: { connection("Rewards", "medal", streak.days > 0 ? Format.count(streak.days, "day") + " on plan" : "") }
+                        NavigationLink { RewardsView() } label: { connection("Rewards", "medal", streak.days > 0 ? Format.count(streak.days, "1 day on plan", "\(streak.days) days on plan") : "") }
                     }
                     // What was done before it was turned off is still there to look at.
                     if store.plans(.lift) || store.snapshot?.trends?.lifts.contains(where: { !$0.points.isEmpty }) == true { NavigationLink { LiftingView() } label: { Label("Lifting", systemImage: "dumbbell") } }
@@ -33,11 +33,11 @@ struct YouView: View {
                     NavigationLink { WorkoutsView() } label: { Label("All activity", systemImage: "figure.mixed.cardio") }
                     if store.plans(.food) { NavigationLink { KitchenView() } label: { Label("Kitchen", systemImage: "refrigerator") } }
                     NavigationLink { TripsView() } label: { connection("Trips", "suitcase", nextTrip) }
-                    if store.snapshot?.cycle != nil || store.snapshot?.profile?.sex == "female" { NavigationLink { CycleView() } label: { connection("Cycle", "drop", store.snapshot?.cycle.map { $0.day.map { "Day \($0)" } ?? "" } ?? "Off") } }
+                    if store.snapshot?.cycle != nil || store.snapshot?.profile?.sex == "female" { NavigationLink { CycleView() } label: { connection("Cycle", "drop", store.snapshot?.cycle.map { $0.day.map { String(localized: "Day \($0)") } ?? "" } ?? String(localized: "Off")) } }
                 }
                 Section {
                     if AppleHealth.isAvailable {
-                        NavigationLink { AppleHealthView() } label: { connection("Apple Health", "heart", AppleHealth.shared.isOn ? "On" : "Off") }
+                        NavigationLink { AppleHealthView() } label: { connection("Apple Health", "heart", AppleHealth.shared.isOn ? String(localized: "On") : String(localized: "Off")) }
                     }
                     LocationRow()
                     if !store.isDemo { NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "iphone") } }
@@ -65,19 +65,21 @@ struct YouView: View {
         dismiss()
     }
 
+    /// Staying as they are is nothing to say.
+    private var aim: String { GoalCards.aims.first { $0.goal == store.snapshot?.profile?.goal && $0.goal != "maintain" }.map { String(localized: $0.name) } ?? "" }
     private var nextRace: String {
-        guard let race = store.snapshot?.races?.first else { return !store.plans(.food) ? "" : ["lose": "Lose fat", "recomp": "Lean and stronger", "gain": "Gain muscle"][store.snapshot?.profile?.goal ?? ""] ?? "" }
+        guard let race = store.snapshot?.races?.first else { return store.plans(.food) ? aim : "" }
         let days = Moment.days(from: store.now.day, to: race.day)
-        return days < 14 ? Format.day(race.day, today: store.now.day) : "Race in \(Int((Double(days) / 7).rounded())) weeks"
+        return days < 14 ? Format.day(race.day, today: store.now.day) : String(localized: "Race in \(Int((Double(days) / 7).rounded())) weeks")
     }
 
     private var nextTrip: String {
-        guard let trip = store.snapshot?.trips?.first(where: { $0.back >= store.now.day }) else { return "None" }
-        return trip.leave <= store.now.day ? "Until \(Format.day(trip.back, today: store.now.day))" : Format.day(trip.leave, today: store.now.day)
+        guard let trip = store.snapshot?.trips?.first(where: { $0.back >= store.now.day }) else { return String(localized: "None") }
+        return trip.leave <= store.now.day ? String(localized: "Until \(Format.day(trip.back, today: store.now.day, inSentence: true))") : Format.day(trip.leave, today: store.now.day)
     }
 
-    private func connection(_ name: String, _ symbol: String, _ state: String) -> some View {
-        LabeledContent { Text(state) } label: { Label(name, systemImage: symbol) }
+    private func connection(_ name: LocalizedStringResource, _ symbol: String, _ state: String) -> some View {
+        LabeledContent { Text(state) } label: { Label { Text(name) } icon: { Image(systemName: symbol) } }
     }
 
     private func today(_ targets: Macros) -> some View {
@@ -97,11 +99,11 @@ struct YouView: View {
 
     /// "Slept 7 h 21 min · 5,210 steps · Well recovered."
     private func recovery(_ health: Health?) -> String? {
-        let parts = [health?.sleepMinutes.map { "Slept \(Format.duration($0))" }, health?.steps.map { "\(Int($0).formatted()) steps" }, health?.readiness?.line].compactMap(\.self)
+        let parts = [health?.sleepMinutes.map { String(localized: "Slept \(Format.duration($0))") }, health?.steps.map { String(localized: "\(Int($0).formatted()) steps") }, health?.readiness?.line].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private func bar(_ name: String, _ value: Double, _ target: Double) -> some View {
+    private func bar(_ name: LocalizedStringResource, _ value: Double, _ target: Double) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Capsule().fill(.primary.opacity(0.1)).frame(height: 7)
                 .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(.tint).frame(width: g.size.width * min(1, target > 0 ? value / target : 0)) } }
@@ -119,16 +121,16 @@ struct YouView: View {
             Section {
                 if t.weight.count > 1 {
                     let points = t.weight.map { Point(day: $0.day, value: $0.value * Format.perKilo(imperial)) }
-                    NavigationLink { TrendView(name: "Weight", points: points) { Format.weight($0 / Format.perKilo(imperial), imperial: imperial) } } label: {
-                        TrendRow(name: "Weight", value: Format.weight(t.weight.last!.value, imperial: imperial), points: t.weight)
+                    NavigationLink { TrendView(name: String(localized: "Weight"), points: points) { Format.weight($0 / Format.perKilo(imperial), imperial: imperial) } } label: {
+                        TrendRow(name: String(localized: "Weight"), value: Format.weight(t.weight.last!.value, imperial: imperial), points: t.weight)
                     }
                 }
                 if t.sleep.count > 1 {
                     let week = t.sleep.suffix(7).map(\.value)
-                    NavigationLink { SleepView() } label: { TrendRow(name: "Average sleep", value: Format.duration(week.reduce(0, +) / Double(week.count)), points: t.sleep) }
+                    NavigationLink { SleepView() } label: { TrendRow(name: String(localized: "Average sleep"), value: Format.duration(week.reduce(0, +) / Double(week.count)), points: t.sleep) }
                 }
                 if t.run.contains(where: { $0.value > 0 }) {
-                    NavigationLink { RunningView() } label: { TrendRow(name: "Running this week", value: Format.length(t.run.last?.value ?? 0, imperial: imperial, places: 1), points: t.run, isBars: true) }
+                    NavigationLink { RunningView() } label: { TrendRow(name: String(localized: "Running this week"), value: Format.length(t.run.last?.value ?? 0, imperial: imperial, places: 1), points: t.run, isBars: true) }
                 }
                 let unit = store.snapshot?.program?.unit ?? "lb"
                 ForEach(lifts) { lift in
@@ -247,7 +249,7 @@ private struct Settings: View {
             if profile.trains { TrainPicker(time: bind("train", profile.train)) }
             if profile.plans(.food) {
                 Picker("Shopping day", selection: bind("shopDay", profile.shopDay)) {
-                    ForEach(0..<7, id: \.self) { Text(Calendar.current.weekdaySymbols[$0]).tag($0) }
+                    ForEach(0..<7, id: \.self) { Text(Calendar.current.standaloneWeekdaySymbols[$0].localizedCapitalized).tag($0) }
                 }
             }
         } header: { Heading("Routine").inList() }

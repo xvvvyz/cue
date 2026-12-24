@@ -24,7 +24,11 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
         /// The heaviest set that was done.
         var top: Double { reps.indices.filter { reps[$0] > 0 }.map(load).max() ?? weight }
         var moved: Double { LiftItem.moved(reps, load, timed: isTimed, equipment: equipment) }
-        var line: String { LiftItem.line(reps, timed: isTimed) + (warmups.map { $0.isEmpty ? "" : " · \(Format.count($0.count, "warm-up"))" } ?? "") }
+        var line: String {
+            let sets = LiftItem.line(reps, timed: isTimed)
+            guard let n = warmups?.count, n > 0 else { return sets }
+            return sets + " · " + Format.count(n, "1 warm-up", "\(n) warm-ups")
+        }
     }
     var id: String
     var day: String
@@ -40,7 +44,7 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
     var sets: Int { exercises.reduce(0) { $0 + $1.reps.count { $0 > 0 } } }
     var reps: Int { exercises.filter { !$0.isTimed }.reduce(0) { $0 + $1.reps.reduce(0, +) } }
     /// What the workout is about: the weight moved, or without any, the reps.
-    var amount: (value: String, name: String) { moved > 0 ? (Int(moved).formatted(), "\(unit) lifted") : (reps.formatted(), "reps") }
+    var amount: (value: String, name: String) { moved > 0 ? (Int(moved).formatted(), String(localized: "\(unit) lifted")) : (reps.formatted(), String(localized: "reps")) }
 
     /// As it is sent, to be put right.
     var result: LiftResult {
@@ -50,10 +54,10 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
     /// Every set, to find on the heart rate of the workout.
     var marks: [Pulse.Mark] {
         exercises.flatMap { e -> [Pulse.Mark] in
-            func marks(_ times: [Double?]?, _ name: String, isMinor: Bool) -> [Pulse.Mark] {
-                (times ?? []).enumerated().compactMap { i, at in at.map { .init(seconds: ($0 - startedAt) / 1000, name: "\(e.name), \(name) \(i + 1)", group: e.name, isMinor: isMinor) } }
+            func marks(_ times: [Double?]?, isMinor: Bool, _ name: (Int) -> LocalizedStringResource) -> [Pulse.Mark] {
+                (times ?? []).enumerated().compactMap { i, at in at.map { .init(seconds: ($0 - startedAt) / 1000, name: "\(e.name), \(String(localized: name(i + 1)))", group: e.name, isMinor: isMinor) } }
             }
-            return marks(e.warmAt, "warm-up", isMinor: true) + marks(e.at, "set", isMinor: false)
+            return marks(e.warmAt, isMinor: true) { "warm-up \($0)" } + marks(e.at, isMinor: false) { "set \($0)" }
         }
         .sorted { $0.seconds < $1.seconds }
     }
@@ -66,7 +70,7 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
     /// "5×5", or "5, 5, 4" with some missed.
     static func line(_ reps: [Int], timed: Bool) -> String {
         let did = reps.filter { $0 > 0 }
-        guard let first = did.first else { return "Not done" }
+        guard let first = did.first else { return String(localized: "Not done") }
         return (did.count == reps.count && Set(did).count == 1 ? "\(did.count)×\(first)" : did.map(String.init).joined(separator: ", ")) + (timed ? " s" : "")
     }
 }

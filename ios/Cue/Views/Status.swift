@@ -20,7 +20,7 @@ struct Status: View {
                 Button(action: showProgress) {
                     HStack(spacing: 10) {
                         ProgressView().controlSize(.small)
-                        Text(busy.isPlanning ? PlanSteps.names[busy.stage] : busy.title).contentTransition(.opacity)
+                        Text(busy.isPlanning ? String(localized: PlanSteps.names[busy.stage]) : busy.title).contentTransition(.opacity)
                         if busy.isPlanning { Image(systemName: "chevron.right").font(.subheadline.weight(.bold)) }
                     }
                     .padding(.horizontal, 16).frame(height: 44)
@@ -42,7 +42,7 @@ struct Status: View {
             } else if store.isOffline {
                 Label("Offline", systemImage: "wifi.slash").padding(.horizontal, 16).frame(height: 44).glassEffect(.regular, in: .capsule)
             } else if !isOverPage {
-                Text(Date.now, format: .dateTime.weekday(.wide).month().day()).font(.headline).frame(height: 44)
+                Text(Date.now, format: Date.FormatStyle(capitalizationContext: .beginningOfSentence).weekday(.wide).month().day()).font(.headline).frame(height: 44)
             }
         }
         .font(.subheadline.weight(.medium))

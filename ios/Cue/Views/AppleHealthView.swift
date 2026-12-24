@@ -12,7 +12,7 @@ struct AppleHealthView: View {
                 if !health.isOn {
                     Prose("Your sleep and recovery set how hard each day is. Workouts and weigh-ins sync both ways.").padding(.vertical, 6)
                 } else {
-                    LabeledContent("Last synced", value: health.isFilling ? "Getting earlier years" : health.syncedAt?.formatted(.relative(presentation: .named)) ?? "Not since Cue opened")
+                    LabeledContent("Last synced", value: health.isFilling ? String(localized: "Getting earlier years") : health.syncedAt?.formatted(.relative(presentation: .named)) ?? String(localized: "Not since Cue opened"))
                 }
             }
             Section {

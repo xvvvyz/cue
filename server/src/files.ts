@@ -1,6 +1,7 @@
 import { inflateRawSync } from 'node:zlib';
 import type { Image } from './ai.ts';
 import { Bad } from './types.ts';
+import { words } from './words.ts';
 
 // Files people keep a program in: an app's export, a spreadsheet, a PDF, a document.
 
@@ -16,7 +17,7 @@ export function readFiles(files: Upload[]): { text: string; pdfs: Image[] } {
   for (const f of files.slice(0, 5)) {
     const name = String(f.name ?? 'file').replace(/[<>"\n]/g, '').slice(0, 80);
     const bytes = Buffer.from(String(f.data ?? ''), 'base64');
-    if (!bytes.length) throw new Bad(`${name} is empty.`);
+    if (!bytes.length) throw new Bad(words().file.empty(name));
     if (bytes.subarray(0, 5).toString('latin1') === '%PDF-') { pdfs.push({ media: 'application/pdf', data: bytes.toString('base64') }); continue; }
     const text = bytes.subarray(0, 2).toString('latin1') === 'PK' ? office(bytes, name) : plain(bytes, name);
     texts.push(`<file name="${name}">\n${shorten(text.trim())}\n</file>`);
@@ -32,7 +33,7 @@ function shorten(text: string) {
 function plain(bytes: Buffer, name: string) {
   const wide = bytes[0] === 0xff && bytes[1] === 0xfe;
   const text = new TextDecoder(wide ? 'utf-16le' : 'utf-8').decode(bytes);
-  if (text.includes('\0') || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / 20) throw new Bad(`Cue can’t read ${name}. Try a CSV, PDF, Excel, Word or text file.`);
+  if (text.includes('\0') || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / 20) throw new Bad(words().file.unknown(name));
   return text;
 }
 
@@ -60,25 +61,25 @@ function unzip(b: Buffer, wanted: RegExp) {
   return out;
 }
 
-const words = (xml: string) => xml.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, '&');
+const textOf = (xml: string) => xml.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, '&');
 
 /** The text of an Excel or Word file. */
 function office(bytes: Buffer, name: string) {
   let parts: Map<string, string>;
-  try { parts = unzip(bytes, /^(word\/document|xl\/sharedStrings|xl\/worksheets\/sheet\d+)\.xml$/); } catch { throw new Bad(`${name} is damaged or too large.`); }
+  try { parts = unzip(bytes, /^(word\/document|xl\/sharedStrings|xl\/worksheets\/sheet\d+)\.xml$/); } catch { throw new Bad(words().file.broken(name)); }
   const doc = parts.get('word/document.xml');
-  if (doc) return words(doc.replace(/<\/w:tc>/g, '\t').replace(/<\/w:p>|<w:br\/>/g, '\n'));
-  const strings = [...(parts.get('xl/sharedStrings.xml') ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => words(m[1]!));
+  if (doc) return textOf(doc.replace(/<\/w:tc>/g, '\t').replace(/<\/w:p>|<w:br\/>/g, '\n'));
+  const strings = [...(parts.get('xl/sharedStrings.xml') ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]!));
   const sheets = [...parts].filter(([k]) => k.startsWith('xl/worksheets')).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })).map(([, xml]) =>
     [...xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(([, row]) => {
       const cells: string[] = [];
       for (const [, attrs, body = ''] of row!.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         const column = [...(attrs!.match(/r="([A-Z]+)/)?.[1] ?? '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-        const value = words(body.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? body.match(/<is>([\s\S]*?)<\/is>/)?.[1] ?? '');
+        const value = textOf(body.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? body.match(/<is>([\s\S]*?)<\/is>/)?.[1] ?? '');
         cells[column >= 0 && column < 200 ? column : cells.length] = /t="s"/.test(attrs!) ? strings[Number(value)] ?? '' : value;
       }
       return Array.from(cells, (c) => c ?? '').join(',');
     }).filter((line) => /[^,]/.test(line)).join('\n'));
-  if (!sheets.some(Boolean)) throw new Bad(`Cue found nothing to read in ${name}. Try exporting it as CSV or PDF.`);
+  if (!sheets.some(Boolean)) throw new Bad(words().file.nothing(name));
   return sheets.filter(Boolean).join('\n\n');
 }

@@ -24,7 +24,7 @@ struct DevicesView: View {
                 if let devices {
                     ForEach(devices) { device in
                         HStack {
-                            Named(device.isThis ? "This iPhone" : device.name, line(device))
+                            Named(device.isThis ? String(localized: "This iPhone") : device.name, line(device))
                             Spacer()
                             if !device.isThis {
                                 Button("Remove", role: .destructive) { removing = device }.buttonStyle(.borderless).foregroundStyle(.red)
@@ -46,9 +46,9 @@ struct DevicesView: View {
 
     private func line(_ device: Device) -> String {
         func day(_ at: Double) -> String { Date(timeIntervalSince1970: at / 1000).formatted(.dateTime.month().day()) }
-        let paired = "Paired \(day(device.at))"
+        let paired = String(localized: "Paired \(day(device.at))")
         guard !device.isThis, let seen = device.seen else { return paired }
-        return "\(paired) · Last used \(day(seen))"
+        return paired + " · " + String(localized: "Last used \(day(seen))")
     }
 
     private func remove(_ device: Device) {

@@ -4,7 +4,7 @@ extension Trip {
     /// "Mon, Dec 28 to Sat, Jan 2"
     var days: String {
         func name(_ day: String) -> String { Moment.date(day: day, minute: 720)?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) ?? day }
-        return leave == back ? name(leave) : "\(name(leave)) to \(name(back))"
+        return leave == back ? name(leave) : String(localized: "trip.days", defaultValue: "\(name(leave)) to \(name(back))")
     }
 }
 
@@ -63,7 +63,7 @@ private struct TripForm: View {
     }
 
     var body: some View {
-        SheetForm(title: isNew ? "New trip" : "Trip", canSave: !trip.place.isEmpty && !isSending, save: { send { ["trip": trip] } }) {
+        SheetForm(title: isNew ? String(localized: "New trip") : String(localized: "Trip"), canSave: !trip.place.isEmpty && !isSending, save: { send { ["trip": trip] } }) {
             Section {
                 TextField("City, or where you’re staying", text: $trip.place).font(.body.weight(.medium))
             }

@@ -15,12 +15,12 @@ struct StretchView: View {
     @State private var ticks = 0
     @State private var isOver = false
 
-    private struct Part { var name: String; var cue: String; var seconds: Double }
+    private struct Part { var name: String; var cue: String; var seconds: Double; var isOtherSide = false }
 
     private var parts: [Part] {
         detail.holds.flatMap { h -> [Part] in
             let s = Double(h.seconds)
-            return h.sides ? [Part(name: h.name, cue: h.cue, seconds: s), Part(name: "Other side", cue: h.cue, seconds: s)] : [Part(name: h.name, cue: h.cue, seconds: s)]
+            return h.sides ? [Part(name: h.name, cue: h.cue, seconds: s), Part(name: String(localized: "Other side"), cue: h.cue, seconds: s, isOtherSide: true)] : [Part(name: h.name, cue: h.cue, seconds: s)]
         }
     }
 
@@ -29,7 +29,7 @@ struct StretchView: View {
         let part = parts[min(index, parts.count - 1)]
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                RoundButton(symbol: "xmark", label: "Leave", size: 44) { dismiss() }
+                RoundButton(symbol: "xmark", label: "Close", size: 44) { dismiss() }
                 Spacer()
                 Text("\(index + 1) of \(parts.count)").font(.headline).monospacedDigit()
             }
@@ -94,6 +94,6 @@ struct StretchView: View {
         }
         withAnimation(.smooth) { index += 1 }
         isMoving = true
-        left = parts[index].name == "Other side" ? 4 : 6
+        left = parts[index].isOtherSide ? 4 : 6
     }
 }

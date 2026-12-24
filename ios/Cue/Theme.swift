@@ -158,29 +158,34 @@ extension View {
     func inked() -> some View { foregroundStyle(Color.primary, Color.quiet, Color.ink(day: 0.32, night: 0.45)) }
 }
 
+// The pieces below take words as `Text` does: written in the code they are looked up in the catalog,
+// and a `String`, which has been already or is from the server, is shown as it is. Where a piece takes
+// two and only one is written in the code, that one is `String(localized:)`.
+
 /// Words that may wrap. The lines come out about as long as each other, so none is left with one word.
 /// Beside other things, give it the room with `frame(maxWidth: .infinity)`; next to a `Spacer` it gives room away.
 struct Prose: View {
     let text: String
 
-    init(_ text: String) { self.text = Format.glued(text) }
+    init(_ text: LocalizedStringResource) { self.init(String(localized: text)) }
+    @_disfavoredOverload init(_ text: String) { self.text = Format.glued(text) }
 
     var body: some View { Balanced { Text(text) } }
 }
 
 /// A word under a card of a list. As dark as the rest, because it stands on the sky.
 struct Footnote: View {
-    let text: String
+    let text: LocalizedStringResource
 
-    init(_ text: String) { self.text = text }
+    init(_ text: LocalizedStringResource) { self.text = text }
 
     var body: some View { Prose(text).font(.subheadline).foregroundStyle(.primary) }
 }
 
 extension View {
     /// What could go in a field while it is empty. The field's own prompt can't be balanced, so this is set behind it.
-    func example(_ text: String, in field: String) -> some View {
-        accessibilityHint(field.isEmpty ? text : "")
+    func example(_ text: LocalizedStringResource, in field: String) -> some View {
+        accessibilityHint(field.isEmpty ? Text(text) : Text(verbatim: ""))
             .background(alignment: .topLeading) {
                 if field.isEmpty { Prose(text).foregroundStyle(Color.primary.opacity(0.5)).accessibilityHidden(true) }
             }
@@ -242,7 +247,8 @@ struct StepNumber: View {
 struct Heading: View {
     let text: String
 
-    init(_ text: String) { self.text = text }
+    init(_ text: LocalizedStringResource) { self.text = String(localized: text) }
+    @_disfavoredOverload init(_ text: String) { self.text = text }
 
     var body: some View {
         Text(text).font(.headline).foregroundStyle(.primary).textCase(nil)
@@ -363,7 +369,7 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 /// A round glass button with one symbol.
 struct RoundButton: View {
     let symbol: String
-    let label: String
+    let label: LocalizedStringResource
     var size: CGFloat = 56
     let action: () -> Void
 
@@ -376,7 +382,7 @@ struct RoundButton: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel(label)
+        .accessibilityLabel(Text(label))
     }
 }
 
@@ -434,7 +440,8 @@ struct Choice {
     let kind: Kind
     let act: () -> Void
 
-    init(_ name: String, _ kind: Kind = .main, act: @escaping () -> Void = {}) {
+    init(_ name: LocalizedStringResource, _ kind: Kind = .main, act: @escaping () -> Void = {}) { self.init(verbatim: String(localized: name), kind, act: act) }
+    init(verbatim name: String, _ kind: Kind = .main, act: @escaping () -> Void = {}) {
         self.name = name
         self.kind = kind
         self.act = act
@@ -442,8 +449,8 @@ struct Choice {
 }
 
 private struct Asking: ViewModifier {
-    let title: String
-    let line: String?
+    let title: LocalizedStringResource
+    let line: LocalizedStringResource?
     @Binding var isPresented: Bool
     let answers: [Choice]
     @Environment(Store.self) private var store
@@ -479,10 +486,10 @@ private struct Asking: ViewModifier {
 
 extension View {
     /// A question that has to be answered first, in a sheet as large as it needs. Pulled down, nothing happens.
-    func asking(_ title: String, _ line: String? = nil, isPresented: Binding<Bool>, _ answers: Choice...) -> some View {
+    func asking(_ title: LocalizedStringResource, _ line: LocalizedStringResource? = nil, isPresented: Binding<Bool>, _ answers: Choice...) -> some View {
         modifier(Asking(title: title, line: line, isPresented: isPresented, answers: answers))
     }
-    func asking(_ title: String, isPresented: Binding<Bool>, _ answers: [Choice]) -> some View {
+    func asking(_ title: LocalizedStringResource, isPresented: Binding<Bool>, _ answers: [Choice]) -> some View {
         modifier(Asking(title: title, line: nil, isPresented: isPresented, answers: answers))
     }
 }

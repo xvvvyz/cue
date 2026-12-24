@@ -18,7 +18,7 @@ struct WorkoutsView: View {
                 Section { Waiting("Getting your workouts") }
             } else {
                 Section {
-                    Named("No workouts yet", AppleHealth.shared.isOn ? "If your watch has some, turn on Workouts for Cue in Settings → Privacy & Security → Health." : "Turn on Apple Health to bring in those from your watch.").padding(.vertical, 6)
+                    Named("No workouts yet", AppleHealth.shared.isOn ? LocalizedStringResource("If your watch has some, turn on Workouts for Cue in Settings → Privacy & Security → Health.") : LocalizedStringResource("Turn on Apple Health to bring in those from your watch.")).padding(.vertical, 6)
                 }
             }
         }
@@ -34,7 +34,7 @@ struct WorkoutsView: View {
             let w = weeks.first { $0.day == picked } ?? last
             VStack(alignment: .leading, spacing: 0) {
                 Amount(Format.duration(w.minutes), w == last ? "this week" : "week of \(Format.date(w.day))")
-                WeekBars(weeks: weeks.map { Point(day: $0.day, value: ($0.minutes / 6).rounded() / 10) }, unit: "h", picked: $picked, note: Format.count(w.count, "workout"))
+                WeekBars(weeks: weeks.map { Point(day: $0.day, value: ($0.minutes / 6).rounded() / 10) }, isHours: true, picked: $picked, note: Format.count(w.count, "1 workout", "\(w.count) workouts"))
             }
             .padding(.vertical, 8)
         }
@@ -121,7 +121,7 @@ private struct ActivityPage: View {
         }
     }
 
-    private var figures: [(String, String)] {
+    private var figures: [(String, LocalizedStringResource)] {
         [
             entry.meters.flatMap { $0 > 0 ? (Format.length($0, imperial: store.isImperial), "Distance") : nil },
             entry.hr.map { (Format.bpm($0), "Heart rate") },

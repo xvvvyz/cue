@@ -11,6 +11,7 @@ import { layOut } from './tasks.ts';
 import { addDays, isDay } from './time.ts';
 import { advance } from './training.ts';
 import { Bad, STRENGTH, type Food, type LiftResult, type RunResult, type Task } from './types.ts';
+import { words } from './words.ts';
 
 export type Action = {
   /** Made by the phone, so sending it twice does it once. */
@@ -74,7 +75,7 @@ function complete(task: Task, a: Extract<Action, { op: 'done' }>) {
       const r = plan.recipes[d.makes.recipe];
       const key = portionKey(d.makes.recipe);
       const had = goodOf(key, today());
-      const frozen = /freez/i.test(r?.storage ?? '') && !/fridge/i.test(r?.storage ?? '');
+      const frozen = /freez|congel/i.test(r?.storage ?? '') && !/fridge|refri|nevera/i.test(r?.storage ?? '');
       putStock({ key, name: r?.name ?? task.title, amount: had + d.makes.servings, location: frozen ? 'freezer' : 'fridge', expires: addDays(today(), frozen ? 60 : 4), food: null });
       undo.pantry[key] = -d.makes.servings;
     }
@@ -172,15 +173,15 @@ function putOff(task: Task, from: string, to: string, isBack: boolean) {
 
 /** Moves training to another day. The program keeps its order, so whatever is next is done first. */
 function moveTo(task: Task, day: string, minute: number) {
-  const { kind, detail } = task;
-  if (kind !== 'lift' && kind !== 'run') throw new Bad('Only workouts and runs can move to another day.');
+  const { kind, detail } = task, { move: say } = words();
+  if (kind !== 'lift' && kind !== 'run') throw new Bad(say.kind);
   const now = today();
-  if (!isDay(day) || day < now || day >= addDays(now, AHEAD)) throw new Bad('Training can only move to a day in the coming week.');
-  if ((detail.type === 'run' && detail.run === 'race') || raceOn(day)) throw new Bad('A race keeps its day, and has it to itself.');
+  if (!isDay(day) || day < now || day >= addDays(now, AHEAD)) throw new Bad(say.week);
+  if ((detail.type === 'run' && detail.run === 'race') || raceOn(day)) throw new Bad(say.race);
   const until = get('profile')?.restUntil;
-  if (until && day <= until) throw new Bad('You’re resting that day. Tell me when you’re better, and I’ll move it.');
+  if (until && day <= until) throw new Bad(say.resting);
   const id = `${day}:${kind}`;
-  if (taskById(id)?.task.status === 'done' || workoutsSince(day, kind, day).length) throw new Bad(`You already have a ${kind === 'lift' ? 'workout' : 'run'} done that day.`);
+  if (taskById(id)?.task.status === 'done' || workoutsSince(day, kind, day).length) throw new Bad(kind === 'lift' ? say.liftDone : say.runDone);
   const asked = Object.fromEntries(Object.entries(get('asked') ?? {}).filter(([d]) => d >= now));
   const [off, on] = detail.type === 'run' ? [{ run: null }, { run: detail.run }] : [{ lift: false }, { lift: true }];
   set('asked', { ...asked, [task.day]: { ...asked[task.day], ...off }, [day]: { ...asked[day], ...on } });

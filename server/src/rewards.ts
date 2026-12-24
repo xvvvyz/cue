@@ -6,6 +6,7 @@ import { addDays, daysBetween, monday, range, weeksTo } from './time.ts';
 import { exercisesOf } from './training.ts';
 import { tripOn } from './trips.ts';
 import type { Exercise, LiftResult, Program, Task } from './types.ts';
+import { words } from './words.ts';
 
 // What there is to be proud of. All of it is worked out from what was done, so nothing is
 // kept here, and something undone takes its reward along.
@@ -78,11 +79,11 @@ const STEPS = {
   plates: { lb: [135, 225, 315, 405, 495], kg: [60, 100, 140, 180, 220] },
 };
 const FAR = [
-  { meters: 5000, value: '5K', name: 'First 5K', label: 'First 5K' },
-  { meters: 10_000, value: '10K', name: 'First 10K', label: 'First 10K' },
-  { meters: 21_097, value: '13.1', name: 'First half marathon', label: 'First half' },
-  { meters: 42_195, value: '26.2', name: 'First marathon', label: 'First marathon' },
-];
+  { meters: 5000, value: '5K', name: 'first5k', label: 'first5k' },
+  { meters: 10_000, value: '10K', name: 'first10k', label: 'first10k' },
+  { meters: 21_097, value: '13.1', name: 'half', label: 'halfLabel' },
+  { meters: 42_195, value: '26.2', name: 'marathon', label: 'marathon' },
+] as const;
 
 const short = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 10_000 ? `${n / 1000}k` : `${n}`);
 
@@ -192,15 +193,15 @@ function work(today: string) {
   const left = db.query<{ n: number }, [string, string]>("SELECT count(*) AS n FROM tasks WHERE day BETWEEN ? AND ? AND kind IN ('lift', 'run') AND status = 'todo'").get(today, addDays(week, 6))!.n;
 
   const { meters: per } = distanceUnit(units);
-  const [mile, miles] = units === 'imperial' ? ['Miles', 'miles'] : ['Km', 'km'];
+  const { medal } = words(), isMiles = units === 'imperial', whole = (n: number) => n.toLocaleString('en-US');
   const count = passing(all, () => 1), far = passing(runs, (w) => w.data.meters / per), total = passing(lifts, (w) => lifted.get(w.id)!);
   const farthest = Math.max(0, ...runs.map((w) => w.data.meters));
   const medals: Medal[] = [
-    ...ladder('streak', STEPS.streak, row.now, (n) => row.reached[n - 1], (n) => ({ value: `${n}`, name: `${n} days on plan`, label: 'Days on plan' })),
-    ...ladder('workouts', STEPS.workouts, count.total, count.reached, (n) => ({ value: `${n}`, name: n === 1 ? 'First workout' : `${n} workouts`, label: n === 1 ? 'First workout' : 'Workouts' })),
-    ...ladder('distance', STEPS.distance, far.total, far.reached, (n) => ({ value: short(n), name: `${n.toLocaleString('en-US')} ${miles} run`, label: `${mile} run` })),
-    ...ladder('moved', STEPS.moved[unit], total.total, total.reached, (n) => ({ value: short(n), name: `${n.toLocaleString('en-US')} ${unit} lifted`, label: unit === 'lb' ? 'Pounds lifted' : 'Kilos lifted' })),
-    ...ladder('far', FAR.map((f) => f.meters), farthest, (n) => runs.find((w) => w.data.meters >= n)?.day, (n) => FAR.find((f) => f.meters === n)!),
+    ...ladder('streak', STEPS.streak, row.now, (n) => row.reached[n - 1], (n) => ({ value: `${n}`, name: medal.streak(`${n}`), label: medal.streakLabel })),
+    ...ladder('workouts', STEPS.workouts, count.total, count.reached, (n) => ({ value: `${n}`, name: n === 1 ? medal.first : medal.workouts(`${n}`), label: n === 1 ? medal.firstLabel : medal.workoutsLabel })),
+    ...ladder('distance', STEPS.distance, far.total, far.reached, (n) => ({ value: short(n), name: medal.ran(whole(n), isMiles), label: medal.ranLabel(isMiles) })),
+    ...ladder('moved', STEPS.moved[unit], total.total, total.reached, (n) => ({ value: short(n), name: medal.lifted(whole(n), unit), label: medal.liftedLabel(unit === 'lb') })),
+    ...ladder('far', FAR.map((f) => f.meters), farthest, (n) => runs.find((w) => w.data.meters >= n)?.day, (n) => { const { value, name, label } = FAR.find((f) => f.meters === n)!; return { value, name: medal[name], label: medal[label] }; }),
     ...progress.filter(({ best }) => find(best.name)?.equipment === 'barbell').flatMap(({ best: { name, weight }, from, reached }) =>
       // Only what was reached here: someone who came in with two plates did not earn them today.
       ladder('plates', STEPS.plates[unit].filter((n) => n > from), weight, (n) => reached.get(n), (n) => ({ value: `${n}`, name: `${name}, ${n} ${unit}`, label: name }))

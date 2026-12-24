@@ -44,7 +44,7 @@ struct Rewards: Codable, Equatable {
 extension Rewards.Best {
     /// "225 lb × 5", "12 reps", or "45 s".
     func line(_ unit: String) -> String {
-        timed ? "\(reps) s" : weight > 0 ? "\(Format.number(weight)) \(unit) × \(reps)" : Format.count(reps, "rep")
+        timed ? "\(reps) s" : weight > 0 ? "\(Format.number(weight)) \(unit) × \(reps)" : Format.reps(reps)
     }
 }
 
@@ -84,10 +84,10 @@ extension LiftSession.Entry {
     func gain(over old: Rewards.Best?, unit: String) -> String? {
         guard let old, top > 0 else { return nil }
         let more = best.weight - old.weight
-        if more > 0.01 { return "up \(Format.number(more)) \(unit)" }
+        if more > 0.01 { return String(localized: "up \(Format.number(more)) \(unit)") }
         guard abs(more) <= 0.01, top > old.reps else { return nil }
         let reps = top - old.reps
-        return plan.timed ? "\(reps) s longer" : Format.count(reps, "more rep")
+        return plan.timed ? String(localized: "\(reps) s longer") : Format.count(reps, "1 more rep", "\(reps) more reps")
     }
 }
 
@@ -122,12 +122,12 @@ struct LiftReport: Equatable {
             )
         }
         let records = rows.count { $0.gain != nil }
-        title = if records > 0 { records == 1 ? "New record" : Format.count(records, "new record") }
-            else if !s.isDeload, let most = rewards?.most, most > 0, moved > most { "Your biggest workout yet" }
-            else if isTired { "You showed up tired" }
-            else if s.isDeload { "Deload done" }
-            else if s.entries.allSatisfy(\.isFull) { "Every rep done" }
-            else { "Workout done" }
+        title = if records > 0 { Format.count(records, "New record", "\(records) new records") }
+            else if !s.isDeload, let most = rewards?.most, most > 0, moved > most { String(localized: "Your biggest workout yet") }
+            else if isTired { String(localized: "You showed up tired") }
+            else if s.isDeload { String(localized: "Deload done") }
+            else if s.entries.allSatisfy(\.isFull) { String(localized: "Every rep done") }
+            else { String(localized: "Workout done") }
     }
 }
 
@@ -140,7 +140,10 @@ struct RunHonors: Equatable {
     /// The distances it holds the record of.
     var keys: Set<String> = []
 
-    private static let words = ["400m": "400 m", "1k": "kilometer", "1mi": "mile", "5k": "5K", "10k": "10K", "half": "half marathon", "marathon": "marathon"]
+    private static let firsts: [String: LocalizedStringResource] = ["5k": "First 5K", "10k": "First 10K", "half": "First half marathon", "marathon": "First marathon"]
+    private static let fastests: [String: LocalizedStringResource] = [
+        "400m": "Fastest 400 m yet", "1k": "Fastest kilometer yet", "1mi": "Fastest mile yet", "5k": "Fastest 5K yet", "10k": "Fastest 10K yet", "half": "Fastest half marathon yet", "marathon": "Fastest marathon yet",
+    ]
 
     init(meters: Double, efforts: [String: Double], before r: Rewards?) {
         // The first one ever has nothing to be compared with.
@@ -149,10 +152,9 @@ struct RunHonors: Equatable {
         keys = Set(efforts.filter { e in best[e.key].map { e.value < $0 } ?? false }.map(\.key))
         let far = RunStats.distances.filter { $0.meters >= 5000 }
         let fastest = RunStats.distances.last { keys.contains($0.key) }
-        if let first = far.last(where: { meters >= $0.meters && longest.meters < $0.meters }) { title = "First \(Self.words[first.key]!)" }
-        else if let fastest, fastest.meters >= 5000 { title = "Fastest \(Self.words[fastest.key]!) yet" }
-        else if meters > longest.meters + 50 { title = "Longest run yet" }
-        else if let fastest { title = "Fastest \(Self.words[fastest.key]!) yet" }
+        if let first = far.last(where: { meters >= $0.meters && longest.meters < $0.meters }) { title = String(localized: Self.firsts[first.key]!) }
+        else if meters > longest.meters + 50, (fastest?.meters ?? 0) < 5000 { title = String(localized: "Longest run yet") }
+        else if let fastest { title = String(localized: Self.fastests[fastest.key]!) }
     }
 
     /// For one from the past: what it still holds.

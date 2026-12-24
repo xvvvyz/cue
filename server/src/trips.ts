@@ -4,6 +4,7 @@ import { today } from './now.ts';
 import { wakeFor } from './races.ts';
 import { civil, daysBetween, isDay } from './time.ts';
 import { Bad, type Exercise, type LiftDetail, type Profile, type Trip } from './types.ts';
+import { words } from './words.ts';
 
 // Being away. The kitchen, the store and the barbell are at home, so on a trip meals
 // become things to order or pick up there, lifting fits the gym there, and shopping and
@@ -22,13 +23,13 @@ export const isTravelDay = (day: string) => trips().some((t) => t.leave === day 
 
 /** Adds a trip, in place of any it overlaps. Returns the days that changed. */
 export function putTrip(raw: Partial<Trip>) {
-  const { leave = '', back = '' } = raw;
-  if (![leave, back].every(isDay)) throw new Bad('Say when you leave and when you’re back.');
-  if (back < leave) throw new Bad('You can’t be back before you leave.');
-  if (back < today()) throw new Bad('That trip is already over.');
-  if (daysBetween(leave, back) > 90) throw new Bad('That’s more than a trip. Change your ZIP code instead, by telling Cue you moved.');
+  const { leave = '', back = '' } = raw, { trip: say } = words();
+  if (![leave, back].every(isDay)) throw new Bad(say.dates);
+  if (back < leave) throw new Bad(say.order);
+  if (back < today()) throw new Bad(say.over);
+  if (daysBetween(leave, back) > 90) throw new Bad(say.long);
   const trip: Trip = {
-    id: raw.id || randomUUID(), place: (raw.place ?? '').trim().slice(0, 120) || 'Away', leave, back,
+    id: raw.id || randomUUID(), place: (raw.place ?? '').trim().slice(0, 120) || say.somewhere, leave, back,
     gym: raw.gym && ['full', 'dumbbells', 'none'].includes(raw.gym) ? raw.gym : 'none',
     kitchen: !!raw.kitchen, forWork: !!raw.forWork, notes: (raw.notes ?? '').trim().slice(0, 1000),
   };
@@ -86,7 +87,7 @@ export function moveTo(zone: string) {
   set('tz', zone);
   if (shift) set('lag', Math.abs(total) >= 180 ? { minutes: total, day: today() } : null);
   if (!shift || zone === get('home') || !get('profile') || tripOn(today())) return null;
-  return `You’re in a new time zone, so I moved your day to local time. Tell me where you’re staying and until when, and I’ll plan meals and training around it.`;
+  return words().trip.newZone;
 }
 
 /** The person as they are on a day: adjusting to the clock or to a race's early start, and on a trip only working if it is for work. */
@@ -101,26 +102,27 @@ export function personOn(p: Profile, day: string): Profile {
 // ---------------------------------------------------------------------------
 // Lifting without the usual gym
 
-type Move = [name: string, sets: number, reps: number, max: number | null, timed?: boolean];
+type Move = [name: keyof ReturnType<typeof words>['away'], sets: number, reps: number, max: number | null, timed?: boolean];
 const MOVES: Record<'dumbbells' | 'none', [Move[], Move[]]> = {
   dumbbells: [
-    [['Goblet Squat', 4, 8, 12], ['Dumbbell Bench Press', 4, 8, 12], ['One-Arm Dumbbell Row', 4, 8, 12], ['Plank', 3, 45, null, true]],
-    [['Dumbbell Romanian Deadlift', 4, 8, 12], ['Dumbbell Shoulder Press', 4, 8, 12], ['Dumbbell Split Squat', 3, 8, 12], ['Side Plank', 3, 30, null, true]],
+    [['goblet', 4, 8, 12], ['bench', 4, 8, 12], ['row', 4, 8, 12], ['plank', 3, 45, null, true]],
+    [['romanian', 4, 8, 12], ['press', 4, 8, 12], ['split', 3, 8, 12], ['side', 3, 30, null, true]],
   ],
   none: [
-    [['Bulgarian Split Squat', 4, 10, 15], ['Push-Up', 4, 10, 20], ['Single-Leg Glute Bridge', 3, 12, 15], ['Plank', 3, 45, null, true]],
-    [['Reverse Lunge', 4, 10, 15], ['Pike Push-Up', 4, 6, 12], ['Superman Hold', 3, 30, null, true], ['Side Plank', 3, 30, null, true]],
+    [['bulgarian', 4, 10, 15], ['pushUp', 4, 10, 20], ['bridge', 3, 12, 15], ['plank', 3, 45, null, true]],
+    [['lunge', 4, 10, 15], ['pike', 4, 6, 12], ['superman', 3, 30, null, true], ['side', 3, 30, null, true]],
   ],
 };
 
 /** A full-body workout for the gym at hand. The program at home stays where it was. */
 export function awayLift(gym: 'dumbbells' | 'none', index: number, unit: 'lb' | 'kg'): LiftDetail {
-  const free = (name: string) => gym === 'none' || /Plank/.test(name);
+  const { away } = words();
   return {
-    type: 'lift', workout: gym === 'none' ? 'No-equipment workout' : 'Dumbbell workout', unit, away: true,
+    type: 'lift', workout: gym === 'none' ? away.nothing : away.dumbbells, unit, away: true,
     exercises: MOVES[gym][index % 2]!.map(([name, sets, reps, repsMax, timed = false], i) => ({
-      name, equipment: (free(name) ? 'bodyweight' : 'dumbbell') as Exercise['equipment'], sets, reps, repsMax, timed, rest: 90, weight: 0, warmups: [],
-      note: i || gym === 'none' ? '' : 'Pick weights that leave two reps in the tank.',
+      // A plank takes no weight.
+      name: away[name], equipment: (gym === 'none' || timed ? 'bodyweight' : 'dumbbell') as Exercise['equipment'], sets, reps, repsMax, timed, rest: 90, weight: 0, warmups: [],
+      note: i || gym === 'none' ? '' : away.pick,
     })),
   };
 }

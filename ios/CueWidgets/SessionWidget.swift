@@ -80,12 +80,12 @@ struct SessionButtons: View {
 
     var body: some View {
         if state.isHolding {
-            button("Stop early", .log)
+            button(String(localized: "Stop early"), .log)
         } else if state.isResting {
             // Two of them have room for "Set done", and one by itself for how many reps too.
-            HStack(spacing: 10) { button("+30 s", .more); if let title = state.button { button(String(title.prefix { $0 != "," }), .log) } }
+            HStack(spacing: 10) { button(String(localized: "+30 s"), .more); if let title = state.button { button(String(title.prefix { $0 != "," }), .log) } }
         } else if let title = state.button {
-            if state.distance == nil { button(title, .log, isMain: true) } else { button(title, title == "Pause" ? .pause : .resume, isMain: title != "Pause") }
+            if state.distance == nil { button(title, .log, isMain: true) } else { button(title, state.isPaused ? .resume : .pause, isMain: state.isPaused) }
         }
     }
 
@@ -119,7 +119,7 @@ struct SessionClock: View {
             } else if let since = state.runningSince {
                 Text(timerInterval: since...since.addingTimeInterval(86_400), countsDown: false)
             } else {
-                Text(state.frozen ?? "Go")
+                Text(state.frozen ?? String(localized: "Go"))
             }
         }
         .monospacedDigit()

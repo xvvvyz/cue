@@ -50,11 +50,11 @@ enum Lifting {
         if let hold = s.hold {
             // What will be true once it is over, since the app may be asleep by then.
             after.settle(now: hold.ends)
-            alerts.append(.init(id: "hold", at: hold.ends, title: "Time", body: after.isDone ? "That was the last set" : after.restEnds.map { "Rest for \(Format.timer($0.timeIntervalSince(hold.ends)))" } ?? "Next is \(after.entries[after.current].plan.name)", canLog: false))
+            alerts.append(.init(id: "hold", at: hold.ends, title: String(localized: "Time"), body: after.isDone ? String(localized: "That was the last set") : after.restEnds.map { String(localized: "Rest for \(Format.timer($0.timeIntervalSince(hold.ends)))") } ?? String(localized: "Next is \(after.entries[after.current].plan.name)"), canLog: false))
         }
         if let ends = after.restEnds {
             let e = after.entries[after.current]
-            alerts.append(.init(id: "rest", at: ends, title: "Rest is over", body: "\(e.plan.name), \(line(after))", canLog: !e.plan.timed))
+            alerts.append(.init(id: "rest", at: ends, title: String(localized: "Rest is over"), body: "\(e.plan.name), \(line(after))", canLog: !e.plan.timed))
         }
         Notifications.sessionAlerts(alerts, leaving: due)
     }
@@ -62,7 +62,7 @@ enum Lifting {
     /// "Set 2 of 5, 165 lb".
     private static func line(_ s: LiftSession) -> String {
         let e = s.entries[s.current]
-        let set = e.isWarming ? "Warm-up \(e.warmed + 1) of \(e.warmups.count)" : e.next.map { "Set \($0 + 1) of \(e.sets.count)" } ?? "Done"
+        let set = e.isWarming ? String(localized: "Warm-up \(e.warmed + 1) of \(e.warmups.count)") : e.next.map { String(localized: "Set \($0 + 1) of \(e.sets.count)") } ?? String(localized: "Done")
         return e.weight > 0 ? "\(set), \(Format.number(e.loaded)) \(s.unit)" : set
     }
 
@@ -72,10 +72,10 @@ enum Lifting {
         if let hold = s.hold { after.settle(now: hold.ends) }
         let isTimed = e.plan.timed && !e.isWarming
         return .init(
-            title: s.isDone ? "All sets done" : e.plan.name, line: s.isDone ? "Open Cue to finish" : line(s), distance: nil,
-            holdEnds: s.hold?.ends, restEnds: after.restEnds, runningSince: nil, frozen: s.isDone ? "" : "Go",
+            title: s.isDone ? String(localized: "All sets done") : e.plan.name, line: s.isDone ? String(localized: "Open Cue to finish") : line(s), distance: nil,
+            holdEnds: s.hold?.ends, restEnds: after.restEnds, runningSince: nil, frozen: s.isDone ? "" : String(localized: "Go"),
             progress: s.entries.map(\.share).reduce(0, +) / Double(max(1, s.entries.count)),
-            button: s.isDone || (e.isDone && s.hold == nil) ? nil : isTimed ? "Start \(e.goal) s" : e.isWarming ? "Warm-up done" : "Set done, \(e.goal) reps"
+            button: s.isDone || (e.isDone && s.hold == nil) ? nil : isTimed ? String(localized: "Start \(e.goal) s") : e.isWarming ? String(localized: "Warm-up done") : String(localized: "Set done, \(e.goal) reps")
         )
     }
 }

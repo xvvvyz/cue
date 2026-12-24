@@ -5,6 +5,7 @@ import { dayOf, today as dayNow } from './now.ts';
 import { layOut } from './tasks.ts';
 import { addDays, civil, monday, weeksTo } from './time.ts';
 import { Bad, STRENGTH } from './types.ts';
+import { words } from './words.ts';
 
 // What a watch records, by way of Apple Health, which the phone reads and sends.
 
@@ -27,7 +28,7 @@ export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, clim
   if (!db.query('INSERT OR IGNORE INTO applied VALUES (?, ?)').run(id, Date.now()).changes) return;
   const task = taskById(`${day}:run`)?.task;
   const type = task?.detail.type === 'run' ? task.detail.run : 'easy';
-  putWorkout({ id, day, kind: 'run', name: task?.title ?? 'Run', startedAt, endedAt, data: { startedAt, endedAt, meters, seconds, points: [], run: type, hr, kcal, climb } });
+  putWorkout({ id, day, kind: 'run', name: task?.title ?? words().run.any, startedAt, endedAt, data: { startedAt, endedAt, meters, seconds, points: [], run: type, hr, kcal, climb } });
   if (task?.status === 'todo') { putTask({ ...task, status: 'done', doneAt: endedAt }); setUndo(task.id, { workout: id }); }
 }
 

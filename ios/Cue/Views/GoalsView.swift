@@ -40,6 +40,8 @@ struct GoalCards: View {
     let change: (Goals) -> Void
     @State private var editing: Race?
 
+    static let aims: [(goal: String, name: LocalizedStringResource)] = [("lose", "Lose fat"), ("recomp", "Lean and stronger"), ("maintain", "Stay as I am"), ("gain", "Gain muscle")]
+
     private func bind<T: Equatable>(_ key: WritableKeyPath<Goals, T>) -> Binding<T> {
         Binding(get: { goals[keyPath: key] }, set: { value in var new = goals; new[keyPath: key] = value; if new != goals { change(new) } })
     }
@@ -54,11 +56,11 @@ struct GoalCards: View {
             Section {
                 if parts.contains(.food) {
                     Picker("Body", selection: bind(\.goal)) {
-                        Text("Lose fat").tag("lose"); Text("Lean and stronger").tag("recomp"); Text("Stay as I am").tag("maintain"); Text("Gain muscle").tag("gain")
+                        ForEach(Self.aims, id: \.goal) { Text($0.name).tag($0.goal) }
                     }
                 }
                 if parts.contains(.lift) { Picker("Lift", selection: bind(\.liftsPerWeek)) { days(6) } }
-                if parts.contains(.run) { Picker("Run", selection: bind(\.runsPerWeek)) { days(7) } }
+                if parts.contains(.run) { Picker(LocalizedStringResource("goals.run", defaultValue: "Run"), selection: bind(\.runsPerWeek)) { days(7) } }
             }
             if parts.contains(.run) {
                 Section {
@@ -80,7 +82,7 @@ struct GoalCards: View {
     }
 
     private func days(_ most: Int) -> some View {
-        ForEach(0...most, id: \.self) { n in Text(n == 0 ? "Not now" : Format.count(n, "day") + " a week").tag(n) }
+        ForEach(0...most, id: \.self) { n in Text(n == 0 ? String(localized: "Not now") : Format.count(n, "1 day a week", "\(n) days a week")).tag(n) }
     }
 
     private var blank: Race {
@@ -101,7 +103,8 @@ private struct RaceCard: View {
     private func longRuns(_ weeks: [Race.Week]) -> String {
         let long = weeks.dropLast().map { ($0.long / Format.unitMeters(imperial) * 10).rounded() / 10 }.filter { $0 > 0 }
         guard let first = long.first, let most = long.max() else { return "" }
-        return "Long runs, \(first < most ? "\(Format.number(first)) to " : "")\(Format.number(most)) \(unit)"
+        let end = "\(Format.number(most)) \(unit)"
+        return first < most ? String(localized: "Long runs, \(Format.number(first)) to \(end)") : String(localized: "Long runs, \(end)")
     }
 
     var body: some View {
@@ -132,7 +135,7 @@ private struct RaceCard: View {
                 }
                 .font(.subheadline).foregroundStyle(.quiet).padding(.top, 6)
             } else {
-                Text("\(Format.date(race.day)), \(Format.length(race.meters, imperial: imperial))").font(.subheadline).foregroundStyle(.quiet).padding(.top, 2)
+                Text(verbatim: "\(Format.date(race.day)), \(Format.length(race.meters, imperial: imperial))").font(.subheadline).foregroundStyle(.quiet).padding(.top, 2)
             }
             if let line = race.line { Prose(line).padding(.top, 14) }
             if !race.sure {
@@ -156,7 +159,7 @@ private struct RaceForm: View {
     @Environment(\.dismiss) private var dismiss
     @State private var distance = ""
 
-    private static let known: [(String, Double)] = [("5K", 5000), ("10K", 10_000), ("Half marathon", 21_097.5), ("Marathon", 42_195)]
+    private static let known: [(String, Double)] = [("5K", 5000), ("10K", 10_000), (String(localized: "Half marathon"), 21_097.5), (String(localized: "Marathon"), 42_195)]
     private var unit: String { Format.unit(imperial) }
 
     private var day: Binding<Date> {
@@ -164,7 +167,7 @@ private struct RaceForm: View {
     }
 
     var body: some View {
-        SheetForm(title: isNew ? "New race" : "Race", canSave: race.meters >= 400, save: save) {
+        SheetForm(title: isNew ? String(localized: "New race") : String(localized: "Race"), canSave: race.meters >= 400, save: save) {
             Section {
                 TextField("Name, if it has one", text: $race.name).font(.body.weight(.medium))
                 NumberField("Distance", $distance, unit)
@@ -189,7 +192,7 @@ private struct RaceForm: View {
             }
             Section {
                 DatePicker("Race day", selection: day, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
-                DatePicker("Start", selection: $race.start.clock, displayedComponents: .hourAndMinute)
+                DatePicker(LocalizedStringResource("race.start", defaultValue: "Start"), selection: $race.start.clock, displayedComponents: .hourAndMinute)
                 LabeledContent("Goal time") { ClockField(prompt: "Optional", seconds: $race.target) }
                 if let target = race.target, race.meters > 0 {
                     LabeledContent("Pace") { Text(Format.rate(target / race.meters, imperial: imperial)).monospacedDigit() }
@@ -208,7 +211,7 @@ private struct RaceForm: View {
     }
 
     private func save() {
-        if race.name.trimmingCharacters(in: .whitespaces).isEmpty { race.name = "\(distance) \(imperial ? "mile" : "km") race" }
+        if race.name.trimmingCharacters(in: .whitespaces).isEmpty { race.name = imperial ? String(localized: "\(distance) mile race") : String(localized: "\(distance) km race") }
         done(race)
         dismiss()
     }

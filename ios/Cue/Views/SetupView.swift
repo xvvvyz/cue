@@ -43,7 +43,7 @@ struct SetupView: View {
                 case .train:
                     if form.has(.lift) {
                         question("How do you train?", "You can import a StrongLifts, Strong or Hevy export, a spreadsheet, a PDF or a screenshot.",
-                                 "Squat 5×5 at 225, bench 5×5 at 165. At home, with two 45s and four 10s… Leave it empty for StrongLifts 5×5\(form.has(.run) ? " and three easy runs" : "").", $form.training, adding: $store.program)
+                                 "Squat 5×5 at 225, bench 5×5 at 165. At home, with two 45s and four 10s… Leave it empty for StrongLifts 5×5.", $form.training, adding: $store.program)
                     } else {
                         question("How do you run?", nil, "Three times a week, about 12 miles, long run on Sundays… Leave it empty for three easy runs.", $form.training)
                     }
@@ -106,7 +106,7 @@ struct SetupView: View {
     /// Nothing of theirs is sent before they said yes to where it goes.
     static let agreed = "agreed"
 
-    private func question(_ title: String, _ hint: String?, _ example: String, _ text: Binding<String>, adding: Binding<Attachments>? = nil) -> some View {
+    private func question(_ title: LocalizedStringResource, _ hint: LocalizedStringResource?, _ example: LocalizedStringResource, _ text: Binding<String>, adding: Binding<Attachments>? = nil) -> some View {
         // A program may be in a file. A kitchen is only photographed.
         let isTraining = page == .train, limit = isTraining ? 8 : 10
         return QuestionPage(title: title, hint: hint) {
@@ -114,7 +114,7 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let adding, !adding.wrappedValue.isEmpty { AttachmentStrip(attached: adding, size: 92) }
                 TextField("", text: text, axis: .vertical)
-                    .accessibilityLabel(title)
+                    .accessibilityLabel(Text(title))
                     .lineLimit(5...)
                     .example(example, in: text.wrappedValue)
                     .focused($isFocused)
@@ -223,8 +223,8 @@ struct SetupView: View {
 
 /// A question, and a card to answer it in.
 private struct QuestionPage<Content: View>: View {
-    let title: String
-    let hint: String?
+    let title: LocalizedStringResource
+    let hint: LocalizedStringResource?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -298,7 +298,7 @@ struct SetupForm: Codable, Equatable {
 
     func has(_ part: Part) -> Bool { parts.contains(part) }
     var trains: Bool { has(.lift) || has(.run) }
-    static let foodExample = "Love salmon and tacos. No mushrooms. Allergic to…"
+    static let foodExample: LocalizedStringResource = "Love salmon and tacos. No mushrooms. Allergic to…"
 
     /// The body and the store matter to food only.
     var isReady: Bool { !has(.food) || (weightKg > 25 && !zip.isEmpty) }

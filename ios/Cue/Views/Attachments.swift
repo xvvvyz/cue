@@ -32,7 +32,7 @@ struct Attachments: Equatable {
 
     mutating func add(_ name: String, _ bytes: Data) throws {
         if let image = UIImage(data: bytes), let photo = Photo(image) { photos.append(photo); return }
-        guard bytes.count < 8_000_000 else { throw Dictation.Trouble("\(name) is too large. Cue reads files up to 8 MB.") }
+        guard bytes.count < 8_000_000 else { throw Dictation.Trouble(String(localized: "\(name) is too large. Cue reads files up to 8 MB.")) }
         files.append(Upload(name: name, bytes: bytes))
     }
 }
@@ -50,7 +50,7 @@ extension URL {
 struct AttachButton: View {
     @Binding var attached: Attachments
     /// With words, where it is what the page is about.
-    var title: String?
+    var title: LocalizedStringResource?
     var takesFiles = true
     var limit = 8
     @Environment(Store.self) private var store
@@ -76,7 +76,7 @@ struct AttachButton: View {
         .menuOrder(.fixed)
         .buttonStyle(.plain)
         .background(.primary.opacity(0.07), in: .capsule)
-        .accessibilityLabel(title ?? "Add a photo or file")
+        .accessibilityLabel(Text(title ?? "Add a photo or file"))
         .fileImporter(isPresented: $isImporting, allowedContentTypes: Upload.types, allowsMultipleSelection: true) { result in
             do { try withAnimation(.smooth) { try attached.add(result) } } catch { store.problem = error.localizedDescription }
         }

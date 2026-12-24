@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Cycle } from './cycle.ts';
 import type { DayHealth, Detail, Food, Location, Plan, Profile, Program, Race, RunType, Task, Trip } from './types.ts';
+import type { Lang } from './words.ts';
 
 export const DATA_DIR = process.env.DATA_DIR ?? './data';
 mkdirSync(DATA_DIR, { recursive: true });
@@ -51,6 +52,8 @@ type KV = {
   program: Program;
   plan: Plan;
   tz: string;
+  /** What their phone is set to. */
+  lang: Lang;
   reply: { id: string; text: string; at: number };
   /** The code the next phone pairs with. */
   pairing: { code: string; until: number; wrong: number };

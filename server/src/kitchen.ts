@@ -1,6 +1,7 @@
 import type { Food, Ingredient, Macros, Plan, Recipe, ShopDetail, ShopItem } from './types.ts';
 import { get, pantry, putStock, set, type Stock } from './db.ts';
 import { addDays } from './time.ts';
+import { words } from './words.ts';
 
 // Everything about food that is arithmetic. Claude picks foods and recipes;
 // the sums are done here.
@@ -40,11 +41,11 @@ export function amount(i: Ingredient, servings: number) {
   const g = `${grams >= 50 ? Math.round(grams / 5) * 5 : Math.round(grams)} g`;
   if (!i.unit || !i.qty || ['g', 'gram', 'grams'].includes(i.unit)) return g;
   const qty = i.qty * servings;
-  if (grams < 1.5) return 'a pinch';
+  if (grams < 1.5) return words().pinch;
   if (qty < 0.2) return g;
   // "2 whole eggs" reads better without the weight; a cup or a fillet wants it.
-  const plural = qty > 1.1 && !/s$/.test(i.unit) && !['tsp', 'tbsp', 'oz', 'fl oz', 'lb', 'ml', 'kg'].includes(i.unit);
-  const unit = i.unit === 'whole' || i.unit === 'x' ? '' : ` ${i.unit}${plural ? 's' : ''}`;
+  const plural = qty > 1.1 && !['tsp', 'tbsp', 'oz', 'fl oz', 'lb', 'ml', 'kg'].includes(i.unit);
+  const unit = i.unit === 'whole' || i.unit === 'x' ? '' : ` ${plural ? words().several(i.unit) : i.unit}`;
   if (!unit) return fraction(qty);
   return grams < 15 ? `${fraction(qty)}${unit}` : `${fraction(qty)}${unit} · ${g}`;
 }
@@ -105,16 +106,18 @@ export const shopItem = (f: Food, packs: number): ShopItem =>
 /** A list, and the line that sums it up. */
 export function shopList(d: Omit<ShopDetail, 'type' | 'total'>): { note: string; detail: ShopDetail } {
   const total = Math.round(d.items.reduce((s, i) => s + (i.price ?? 0) * i.packs, 0));
+  const { shop } = words();
   return {
-    note: `${d.store} · ${d.items.length} ${d.items.length === 1 ? 'item' : 'items'}${total ? ` · about $${total}` : ''}`,
+    note: [d.store, shop.items(d.items.length), total && shop.total(total)].filter(Boolean).join(' · '),
     detail: { type: 'shop', store: d.store, address: d.address, why: d.why, total, items: d.items, ...(d.market && { market: d.market }) },
   };
 }
 
 /** Names in a sentence. Of more than `most`, the first two and how many are left. */
 export function some(names: string[], most = 3) {
+  const { list, more } = words();
   const n = names.map((x) => x.toLowerCase());
-  return n.length > most ? `${n.slice(0, 2).join(', ')} and ${n.length - 2} more` : n.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  return list(n.length > most ? [...n.slice(0, 2), more(n.length - 2)] : n);
 }
 
 /** What days need from the kitchen, day by day, in the order it is used. */

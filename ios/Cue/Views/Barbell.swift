@@ -57,7 +57,7 @@ struct Barbell: View {
         .frame(height: height)
         .animation(.snappy, value: plates)
         .accessibilityElement()
-        .accessibilityLabel(plates.isEmpty ? "Empty bar" : plates.map(Format.number).joined(separator: ", ") + " on each side")
+        .accessibilityLabel(plates.isEmpty ? "Empty bar" : "\(plates.map(Format.number).joined(separator: ", ")) on each side")
     }
 
     /// Thin where the hands go, out past the edge of the screen, and thick where the plates go.

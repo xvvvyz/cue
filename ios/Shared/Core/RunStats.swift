@@ -14,7 +14,7 @@ struct RunStats: Equatable {
     struct Sample: Equatable, Identifiable { var id: Int; var meters: Double; var pace: Double; var altitude: Double }
 
     /// The distances people keep records of.
-    static let distances: [(key: String, name: String, meters: Double)] = [
+    static let distances: [(key: String, name: LocalizedStringResource, meters: Double)] = [
         ("400m", "400 m", 400), ("1k", "1 km", 1000), ("1mi", "1 mile", 1609.344), ("5k", "5K", 5000),
         ("10k", "10K", 10_000), ("half", "Half marathon", 21_097.5), ("marathon", "Marathon", 42_195),
     ]
@@ -152,5 +152,5 @@ struct Screen: Codable, Equatable {
 
 extension Array where Element == Running.Record {
     /// By name, shortest first.
-    var named: [(name: String, best: Running.Record)] { RunStats.distances.compactMap { d in first { $0.key == d.key }.map { (d.name, $0) } } }
+    var named: [(name: String, best: Running.Record)] { RunStats.distances.compactMap { d in first { $0.key == d.key }.map { (String(localized: d.name), $0) } } }
 }

@@ -7,6 +7,7 @@ import { today } from './now.ts';
 import { bool, FOOD, list, maybe, num, obj, str } from './schema.ts';
 import { addDays } from './time.ts';
 import type { Food, ShopItem, Task } from './types.ts';
+import { words } from './words.ts';
 
 // A receipt settles a shopping trip. Claude reads the lines and says which food
 // each one is; what was bought, spent, extra or missing is worked out here.
@@ -56,6 +57,7 @@ export async function readReceipt(images: Image[], taskId: string | null) {
 
 /** Puts a read receipt into the kitchen. Returns what the store did not have. */
 export function settle(r: Receipt, trip: Task | null) {
+  const { receipt: say } = words();
   const foods = { ...Object.fromEntries(pantry().flatMap((s) => (s.food ? [[s.key, s.food]] : []))), ...get('plan')?.foods };
   const bought = new Map<string, Bought>();
   for (const l of r.readable ? r.lines : []) {
@@ -65,7 +67,7 @@ export function settle(r: Receipt, trip: Task | null) {
     const had = bought.get(l.food);
     bought.set(l.food, had ? { ...had, packs: had.packs + packs } : { food: { ...base, key: l.food, price: l.price ?? base.price }, packs });
   }
-  if (!bought.size) throw new Error('That receipt couldn’t be read. Try again with it flat and in good light.');
+  if (!bought.size) throw new Error(say.unread);
 
   const wanted = asked(trip);
   const found = wanted.filter((i) => bought.has(i.food)).length;
@@ -79,10 +81,10 @@ export function settle(r: Receipt, trip: Task | null) {
 
   checkIn(settles ? trip : null, [...bought.values()]);
   reply([
-    `${bought.size} ${bought.size === 1 ? 'thing is' : 'things are'} in your kitchen${r.total ? `, for $${r.total.toFixed(2)}` : ''}.`,
-    settles && extras.length ? `Extra: ${some(extras)}.` : '',
-    missing.length ? `No ${some(missing)}, so I’m changing the meals that need it.` : '',
-    trip?.status === 'todo' && !settles ? 'The rest is still on your list.' : '',
+    say.bought(bought.size, r.total ? r.total.toFixed(2) : null),
+    settles && extras.length ? say.extra(some(extras)) : '',
+    missing.length ? say.missing(some(missing)) : '',
+    trip?.status === 'todo' && !settles ? say.rest : '',
   ].filter(Boolean).join(' '));
   return missing;
 }

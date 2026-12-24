@@ -77,7 +77,7 @@ struct RunReport: View {
     private func marks(_ stats: RunStats) -> [Pulse.Mark] {
         guard stats.splits.count > 1 else { return [] }
         return stats.splits.enumerated().filter { $0.element.meters > Format.unitMeters(imperial) * 0.95 }.map { i, s in
-            .init(seconds: s.at, name: "after \(Format.length(Double(i + 1) * Format.unitMeters(imperial), imperial: imperial))")
+            .init(seconds: s.at, name: String(localized: "after \(Format.length(Double(i + 1) * Format.unitMeters(imperial), imperial: imperial))"))
         }
     }
 
@@ -94,7 +94,7 @@ struct RunReport: View {
 
     /// How far, large, and the rest small in a row under it.
     private var numbers: some View {
-        let rest: [(String, String)] = [
+        let rest: [(String, LocalizedStringResource)] = [
             (Format.timer(run.seconds), "Time"),
             (Format.rate(run.pace, imperial: imperial), "Pace"),
         ] + [
@@ -102,7 +102,7 @@ struct RunReport: View {
             run.incline.flatMap { $0 > 0 ? ("\(Format.number($0))%", "Incline") : nil },
         ].compactMap(\.self)
         // Only what a watch or a treadmill measured.
-        let body: [(String, String)] = [
+        let body: [(String, LocalizedStringResource)] = [
             run.hr.map { (Format.bpm($0), "Heart rate") },
             run.kcal.map { ("\(Int($0.rounded()).formatted())", "Calories") },
         ].compactMap(\.self)
@@ -196,10 +196,10 @@ private struct PaceChart: View {
     /// The pace under the finger, or the best of the run while there is none.
     private func reading(_ picked: RunStats.Sample?) -> some View {
         let sample = picked ?? samples.min { $0.pace < $1.pace }!
-        let hill = picked != nil && showsHills ? " · \(Format.climb(sample.altitude, imperial: imperial)) high" : ""
+        let hill = picked != nil && showsHills ? " · " + String(localized: "\(Format.climb(sample.altitude, imperial: imperial)) high") : ""
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(Format.rate(sample.pace, imperial: imperial)).figure()
-            Text((picked == nil ? "at its fastest" : "at \(Format.length(sample.meters, imperial: imperial))") + hill).font(.subheadline).monospacedDigit().foregroundStyle(.quiet)
+            Text((picked == nil ? String(localized: "at its fastest") : String(localized: "at \(Format.length(sample.meters, imperial: imperial))")) + hill).font(.subheadline).monospacedDigit().foregroundStyle(.quiet)
         }
         .accessibilityElement(children: .combine)
     }

@@ -11,7 +11,7 @@ struct ProgramView: View {
                     Section {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(isOn(deload) ? "Deload week" : "Next deload").font(.headline)
-                            Prose(isOn(deload) ? "Lighter until \(Format.day(deload.to, today: store.now.day)), then back to where you were." : "From \(Format.day(deload.from, today: store.now.day)): 70% of the weight and fewer sets, for a week.")
+                            Prose(isOn(deload) ? "Lighter until \(Format.day(deload.to, today: store.now.day, inSentence: true)), then back to where you were." : "From \(Format.day(deload.from, today: store.now.day, inSentence: true)): 70% of the weight and fewer sets, for a week.")
                                 .font(.subheadline).foregroundStyle(.quiet)
                         }
                         .padding(.vertical, 4)
@@ -20,14 +20,14 @@ struct ProgramView: View {
                 ForEach(Array(p.workouts.enumerated()), id: \.offset) { i, w in
                     Section {
                         ForEach(Array(w.exercises.enumerated()), id: \.offset) { _, e in row(e, p) }
-                    } header: { Heading(i == p.next ? "\(w.name), next" : w.name).inList() }
+                    } header: { Heading(i == p.next ? String(localized: "\(w.name), next") : w.name).inList() }
                 }
                 Section {
                     Picker("Bar", selection: Binding(get: { p.bar }, set: { n in Task { await store.ask("program", ["bar": n]) } })) {
                         ForEach(Array(Set(p.unit == "kg" ? [20, 15, 10, 7.5] : [45, 35, 25, 15]).union([p.bar])).sorted(by: >), id: \.self) { Text("\(Format.number($0)) \(p.unit)").tag($0) }
                     }
-                    NavigationLink { PlatesView(program: p) } label: { LabeledContent("Plates", value: p.gear?.plates.map(plates) ?? (p.unit == "kg" ? "20, 10, 5, 2.5" : "All")) }
-                    NavigationLink { DumbbellsView(program: p) } label: { LabeledContent("Dumbbells", value: p.gear?.dumbbells.map(sizes) ?? "All") }
+                    NavigationLink { PlatesView(program: p) } label: { LabeledContent("Plates", value: p.gear?.plates.map(plates) ?? (p.unit == "kg" ? "20, 10, 5, 2.5" : String(localized: "All"))) }
+                    NavigationLink { DumbbellsView(program: p) } label: { LabeledContent("Dumbbells", value: p.gear?.dumbbells.map(sizes) ?? String(localized: "dumbbells.all", defaultValue: "All")) }
                 } header: { Heading("Equipment").inList() }
                 Section {
                     Picker("Deload", selection: Binding(get: { p.deloadEvery ?? 6 }, set: { n in Task { await store.ask("program", ["deloadEvery": n]) } })) {
@@ -39,17 +39,17 @@ struct ProgramView: View {
                 } header: { Heading("Recovery").inList() }
             }
         }
-        .navigationTitle(store.snapshot?.program?.name ?? "Program")
+        .navigationTitle(store.snapshot?.program?.name ?? String(localized: "Program"))
         .changes(.program)
     }
 
     /// "2×45, 4×10"
     private func plates(_ all: [Gear.Plates]) -> String {
-        all.isEmpty ? "None" : all.map { "\($0.pairs * 2)×\(Format.number($0.weight))" }.joined(separator: ", ")
+        all.isEmpty ? String(localized: "None") : all.map { "\($0.pairs * 2)×\(Format.number($0.weight))" }.joined(separator: ", ")
     }
     /// "10 to 50" when there are many.
     private func sizes(_ all: [Double]) -> String {
-        all.count > 4 ? "\(Format.number(all.first!)) to \(Format.number(all.last!))" : all.map(Format.number).joined(separator: ", ")
+        all.count > 4 ? String(localized: "\(Format.number(all.first!)) to \(Format.number(all.last!))") : all.map(Format.number).joined(separator: ", ")
     }
     private func isOn(_ week: Span) -> Bool { week.from <= store.now.day && store.now.day <= week.to }
 

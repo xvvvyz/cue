@@ -88,12 +88,12 @@ struct ShopView: View {
                 if !detail.address.isEmpty { place(detail.store, String(detail.address.prefix { $0 != "," }), "location.fill", to: detail.address) }
                 if let market = detail.market {
                     if !detail.address.isEmpty { Divider().padding(.leading, 58).padding(.trailing, 16) }
-                    place(market.name, "\(Format.times(market.when)). For what’s in season, if you like", "leaf.fill", to: market.address)
+                    place(market.name, String(localized: "\(Format.times(market.when)). For what’s in season, if you like"), "leaf.fill", to: market.address)
                 }
             }
             .card()
             .asking("Which app do you use for directions?", isPresented: Binding(get: { heading != nil }, set: { if !$0 { heading = nil } }), MapApp.installed.map { app in
-                Choice(app.name, .plain) { [heading] in maps = app.rawValue; if let heading { go(heading, in: app) } }
+                Choice(verbatim: app.name, .plain) { [heading] in maps = app.rawValue; if let heading { go(heading, in: app) } }
             })
         }
     }
@@ -147,7 +147,7 @@ struct ShopView: View {
             if isOpen { Tick(isOn: isGot).frame(width: 28) }
             VStack(alignment: .leading, spacing: 2) {
                 Prose(item.name).font(.body.weight(.semibold)).strikethrough(isGot).isFirstLine()
-                Prose("\(item.product), \(item.packLabel)" + (item.season == true ? " · In season" : "")).font(.subheadline).foregroundStyle(.quiet)
+                Prose("\(item.product), \(item.packLabel)" + (item.season == true ? " · " + String(localized: "In season") : "")).font(.subheadline).foregroundStyle(.quiet)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,7 +167,7 @@ struct ShopView: View {
 
     private var isReading: Bool { store.snapshot?.busy?.kind == "receipt" }
 
-    private var scanLabel: String { receipt.isEmpty ? "Scan receipt" : "Send receipt again" }
+    private var scanLabel: LocalizedStringResource { receipt.isEmpty ? "Scan receipt" : "Send receipt again" }
 
     /// Or sends again what did not reach the server.
     private func scan() {

@@ -17,6 +17,7 @@ import { layOut } from './tasks.ts';
 import { addDays, clock, daysBetween, WEEKDAYS, weekday } from './time.ts';
 import { dropTrip, putTrip, tripOn, trips, whyReplan } from './trips.ts';
 import { Bad, type Food, type Ingredient, type Macros, type Plan, type PlannedMeal, type Profile, type Race, type Recipe, type Trip } from './types.ts';
+import { words } from './words.ts';
 
 // Say anything: what happened, or what should change, and Claude makes it so.
 
@@ -121,7 +122,7 @@ ${plan ? `\nOther foods with known keys: ${Object.values(plan.foods).filter((f) 
 
 How it is going:
 ${describeRewards()}
-${/\b(periods?|cycles?|cramps?|cramping|pms|menstrua\w*|ovulat\w*|luteal|follicular)\b/i.test(text) ? `\n${describeCycle(today)}` : ''}
+${/\b(periods?|cycles?|cramps?|cramping|pms|menstrua\w*|ovula\w*|luteal|follicular|premenstrual|per[ií]odos?|ciclos?|c[oó]licos?|regla|f[oó]licular)\b/i.test(text) ? `\n${describeCycle(today)}` : ''}
 ${program ? `\nLifting program:\n${JSON.stringify(program)}` : ''}
 
 They say:
@@ -152,7 +153,7 @@ function ate(o: Meal) {
   }
   const id = `${day}:extra:${randomUUID().slice(0, 8)}`;
   putTask({
-    id, day, minute, until: minute + 1, minutes: 5, kind: 'meal', title: o.name, note: 'Extra',
+    id, day, minute, until: minute + 1, minutes: 5, kind: 'meal', title: o.name, note: words().meals.extra,
     detail: { type: 'meal', slot: 'extra', ...eaten }, status: 'done', doneAt: Date.now(), pinned: true,
   });
   setUndo(id, undo);
@@ -201,7 +202,7 @@ function carryOut(o: Op): string | null {
   switch (o.op) {
     case 'done': case 'skip': act({ id: randomUUID(), at: Date.now(), op: o.op, task: o.task }); break;
     case 'move':
-      if (!(o.minute >= 0)) throw new Bad('That didn’t move. Tell me the day and the time.');
+      if (!(o.minute >= 0)) throw new Bad(words().move.unclear);
       act({ id: randomUUID(), at: Date.now(), op: 'move', task: o.task, day: o.day, minute: Math.min(o.minute, 1640) });
       break;
     case 'ate': ate(o); break;

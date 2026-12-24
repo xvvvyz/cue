@@ -26,10 +26,10 @@ struct DayEntry: TimelineEntry {
         return min(1, max(0, Double(minute - board.wake) / Double(max(1, board.bed - board.wake))))
     }
 
-    /// "Now", "6:30 PM", or "Tomorrow, 6:30 AM".
-    func when(_ task: CueTask) -> String {
+    /// "6:30 PM", or "Tomorrow, 6:30 AM".
+    func when(_ task: CueTask, inSentence: Bool = false) -> String {
         let time = Format.clock(task.minute)
-        return task.day == now.day ? time : "\(Format.day(task.day, today: now.day)), \(time)"
+        return task.day == now.day ? time : "\(Format.day(task.day, today: now.day, inSentence: inSentence)), \(time)"
     }
 
     static let sample: DayEntry = {
@@ -41,11 +41,11 @@ struct DayEntry: TimelineEntry {
             .meal(MealDetail(slot: slot, macros: Macros(kcal: kcal, protein: protein, carbs: 60, fat: 18), items: [], steps: []))
         }
         return DayEntry(date: Moment.date(day: day, minute: 745) ?? .now, board: Board(tasks: [
-            task("a", 435, "Yogurt with berries", meal("breakfast", 520, 42), "meal", done: true),
-            task("b", 740, "Salmon rice bowl", meal("lunch", 680, 48), "meal"),
-            task("c", 1050, "Workout A", .lift(LiftDetail(workout: "A", unit: "lb", exercises: [])), "lift"),
-            task("d", 1140, "Chicken tacos", meal("dinner", 740, 52), "meal"),
-            task("e", 1290, "Wind down", .simple(steps: []), "sleep"),
+            task("a", 435, String(localized: "Yogurt with berries"), meal("breakfast", 520, 42), "meal", done: true),
+            task("b", 740, String(localized: "Salmon rice bowl"), meal("lunch", 680, 48), "meal"),
+            task("c", 1050, String(localized: "Workout A"), .lift(LiftDetail(workout: "A", unit: "lb", exercises: [])), "lift"),
+            task("d", 1140, String(localized: "Chicken tacos"), meal("dinner", 740, 52), "meal"),
+            task("e", 1290, String(localized: "Wind down"), .simple(steps: []), "sleep"),
         ], wake: 390, bed: 1335, targets: Macros(kcal: 2450, protein: 180, carbs: 240, fat: 75),
             streak: .init(days: 12, best: 31, week: (4...10).map { .init(day: String(format: "2026-06-%02d", $0), state: $0 == 7 ? "missed" : $0 == 10 ? "open" : "kept") })))
     }()
@@ -120,7 +120,7 @@ struct NowViews: View {
                 if let task = focus?.task {
                     VStack(spacing: 1) {
                         Image(systemName: task.symbol).font(.system(size: 18, weight: .semibold)).widgetAccentable()
-                        Text(Format.clock(task.minute).replacing(#/\s?[AP]M/#, with: "")).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
+                        Text(Format.clock(task.minute).replacing(#/\s*\p{L}.*$/#, with: "")).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
                     }
                 } else { Image(systemName: "checkmark").font(.title2.weight(.semibold)) }
             }
@@ -158,7 +158,7 @@ struct NowViews: View {
                 Spacer(minLength: 6)
                 if let next = entry.next(1).first {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Then, \(entry.when(next))").monospacedDigit()
+                        Text("Then, \(entry.when(next, inSentence: true))").monospacedDigit()
                         Text(next.title).fontWeight(.semibold)
                     }
                     .font(.system(size: 13)).lineLimit(1)
@@ -185,7 +185,7 @@ struct NowViews: View {
                 }
                 .frame(maxHeight: fills ? .infinity : nil, alignment: .bottomLeading)
             } else {
-                title(entry.board == nil ? "Open Cue to start" : "All done")
+                title(entry.board == nil ? String(localized: "Open Cue to start") : String(localized: "All done"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -261,11 +261,11 @@ struct StreakViews: View {
                 }
             }
             .containerBackground(.clear, for: .widget)
-            .accessibilityElement().accessibilityLabel("\(days) days on plan")
+            .accessibilityElement().accessibilityLabel(Format.count(days, "1 day on plan", "\(days) days on plan"))
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 5) { Image(systemName: "flame.fill"); Text("On plan") }.font(.system(size: 13, weight: .semibold)).widgetAccentable()
-                Text(Format.count(days, "day")).font(.system(size: 22, weight: .bold)).tracking(-0.3).contentTransition(.numericText()).padding(.top, 2)
+                Text(Format.days(days)).font(.system(size: 22, weight: .bold)).tracking(-0.3).contentTransition(.numericText()).padding(.top, 2)
                 Spacer(minLength: 6)
                 HStack(spacing: 0) {
                     ForEach(entry.board?.streak?.week ?? []) { day in
@@ -345,7 +345,7 @@ struct FoodViews: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func amount(_ value: String, _ unit: String, _ share: Double) -> some View {
+    private func amount(_ value: String, _ unit: LocalizedStringResource, _ share: Double) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())

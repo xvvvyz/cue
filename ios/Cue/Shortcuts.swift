@@ -58,9 +58,9 @@ struct CueShortcuts: AppShortcutsProvider {
 }
 
 extension Store {
-    /// "Salmon, rice and broccoli, at 6:30 PM."
+    /// "Next, at 6:30 PM: Salmon, rice and broccoli."
     fileprivate var next: String {
-        guard let focus else { return "Nothing left for now." }
-        return focus.isDue ? "Now: \(focus.task.title)." : "Next: \(focus.task.title), at \(Format.clock(focus.task.minute))."
+        guard let focus else { return String(localized: "Nothing left for now.") }
+        return focus.isDue ? String(localized: "Now: \(focus.task.title).") : String(localized: "Next, at \(Format.clock(focus.task.minute)): \(focus.task.title).")
     }
 }

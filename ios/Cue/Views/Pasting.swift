@@ -105,7 +105,7 @@ private struct Pasting: UIViewRepresentable {
                     Task { @MainActor in self.take(.image(image)) }
                 }
             } else {
-                let name = provider.suggestedName ?? "File"
+                let name = provider.suggestedName ?? String(localized: "File")
                 provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { @Sendable url, _ in
                     guard let url, let bytes = try? Data(contentsOf: url) else { return }
                     let full = (name as NSString).pathExtension.isEmpty ? "\(name).\(url.pathExtension)" : name

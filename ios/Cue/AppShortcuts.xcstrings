@@ -1,0 +1,92 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "What’s next in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "What’s next in ${applicationName}",
+              "What should I do now in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Qué sigue en ${applicationName}",
+              "Qué hago ahora en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Mark it done in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mark it done in ${applicationName}",
+              "Done in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Márcalo como hecho en ${applicationName}",
+              "Listo en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Open my workout in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Open my workout in ${applicationName}",
+              "Start my workout in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Abre mi entrenamiento en ${applicationName}",
+              "Empieza mi entrenamiento en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Tell ${applicationName} something" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Tell ${applicationName} something"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Dile algo a ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

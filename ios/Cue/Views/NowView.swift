@@ -131,7 +131,7 @@ struct NowView: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: .capsule)
-                .accessibilityLabel("\(days) days on plan")
+                .accessibilityLabel(Format.count(days, "1 day on plan", "\(days) days on plan"))
             }
             Button { sheet = .you } label: {
                 ring

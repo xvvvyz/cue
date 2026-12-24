@@ -8,7 +8,7 @@ struct LiftingView: View {
     var body: some View {
         CardList {
             if let program = store.snapshot?.program {
-                Section { NavigationLink { ProgramView() } label: { Named(program.name, program.workouts.indices.contains(program.next) ? "\(program.workouts[program.next].name) is next" : nil) } }
+                Section { NavigationLink { ProgramView() } label: { Named(program.name, program.workouts.indices.contains(program.next) ? String(localized: "\(program.workouts[program.next].name) is next") : nil) } }
             }
             if let lifts, !lifts.lifts.isEmpty {
                 ForEach(byMonth(lifts.lifts, today: store.now.day, day: \.day), id: \.name) { month in
@@ -30,9 +30,9 @@ struct LiftingView: View {
 
     private func row(_ lift: LiftItem) -> some View {
         HStack {
-            Named(lift.name, ([Format.day(lift.day, today: store.now.day), Format.duration(lift.seconds / 60)] + (lift.deload ? ["Deload"] : [])).joined(separator: " · "))
+            Named(lift.name, ([Format.day(lift.day, today: store.now.day), Format.duration(lift.seconds / 60)] + (lift.deload ? [String(localized: "Deload")] : [])).joined(separator: " · "))
             Spacer()
-            Text(lift.moved > 0 ? "\(lift.amount.value) \(lift.unit)" : "\(lift.reps) reps").figure()
+            Text(lift.moved > 0 ? "\(lift.amount.value) \(lift.unit)" : Format.reps(lift.reps)).figure()
         }
         .accessibilityElement(children: .combine)
     }
@@ -141,7 +141,7 @@ private struct ExerciseForm: View {
             if !entry.isTimed, entry.equipment != "bodyweight" {
                 Section {
                     ForEach(warmups.indices, id: \.self) { i in
-                        LabeledContent("Set \(i + 1)") { HStack(spacing: 16) { field($warmups[i].weight, unit); field($warmups[i].reps, "reps") } }
+                        LabeledContent("Set \(i + 1)") { HStack(spacing: 16) { field($warmups[i].weight, unit); field($warmups[i].reps, String(localized: "reps")) } }
                     }
                     Button(warmups.isEmpty && !usual.isEmpty ? "Add the usual warm-up" : "Add a warm-up set", systemImage: "plus") {
                         withAnimation(.smooth) { warmups += warmups.isEmpty && !usual.isEmpty ? Self.rows(usual) : [Row()] }
@@ -154,11 +154,11 @@ private struct ExerciseForm: View {
             }
             Section {
                 ForEach(reps.indices, id: \.self) { i in
-                    if weights.isEmpty { NumberField("Set \(i + 1)", $reps[i], entry.isTimed ? "s" : "reps") } else {
+                    if weights.isEmpty { NumberField("Set \(i + 1)", $reps[i], entry.isTimed ? "s" : String(localized: "reps")) } else {
                         LabeledContent("Set \(i + 1)") {
                             HStack(spacing: 16) {
                                 field($weights[i], unit)
-                                field($reps[i], entry.isTimed ? "s" : "reps")
+                                field($reps[i], entry.isTimed ? "s" : String(localized: "reps"))
                             }
                         }
                     }

@@ -24,7 +24,7 @@ struct TreadmillView: View {
     private var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     var body: some View {
-        SheetForm(title: "Treadmill run", canSave: meters >= 50 && (screen.seconds ?? 0) >= 30 && !isReading, save: save) {
+        SheetForm(title: String(localized: "Treadmill run"), canSave: meters >= 50 && (screen.seconds ?? 0) >= 30 && !isReading, save: save) {
             Group {
                 Section { photo }
                 Section {
@@ -36,7 +36,7 @@ struct TreadmillView: View {
                 }
                 Section {
                     optional("Incline", $screen.incline, "%")
-                    optional("Average heart rate", $screen.hr, "bpm")
+                    optional("Average heart rate", $screen.hr, String(localized: "bpm"))
                     optional("Calories", $screen.kcal, "kcal")
                     DatePicker("Day", selection: $ended, in: ...Date.now, displayedComponents: .date)
                 }
@@ -71,13 +71,13 @@ struct TreadmillView: View {
         }
     }
 
-    private func optional(_ name: String, _ value: Binding<Double?>, _ unit: String) -> some View {
-        LabeledContent(name) {
+    private func optional(_ name: LocalizedStringResource, _ value: Binding<Double?>, _ unit: String) -> some View {
+        LabeledContent {
             HStack(spacing: 4) {
                 TextField("Optional", value: value, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
                 if value.wrappedValue != nil { Text(unit).foregroundStyle(.quiet) }
             }
-        }
+        } label: { Text(name) }
     }
 
     private func read(_ image: UIImage, taken: Date) {

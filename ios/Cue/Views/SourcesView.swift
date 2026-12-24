@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The research behind what Cue asks of someone.
 struct SourcesView: View {
-    private static let all = [
+    private static let all: [(LocalizedStringResource, LocalizedStringResource, Int)] = [
         ("Calories", "Mifflin and others, 1990", 2_305_711),
         ("Protein", "Morton and others, 2018", 28_698_222),
         ("Training", "World Health Organization, 2020", 33_239_350),

@@ -4,6 +4,7 @@ import { clamp } from './numbers.ts';
 import { addDays, daysBetween, isDay, range } from './time.ts';
 import { ironFor } from './body.ts';
 import { Bad, plans, type Profile } from './types.ts';
+import { words } from './words.ts';
 
 // The menstrual cycle, and the little that is worth changing for it. Training stays as it is: in trials,
 // lifting by phase did no better than lifting by the program. What does change with the cycle is how much
@@ -110,22 +111,23 @@ export const isRough = (day: string) => cycle().on && cycle().rough === day;
 
 /** What a doctor should hear about, by the ranges doctors use. */
 function concern(c: Cycle, { last, lengths, length, bleeding }: Outlook, today: string) {
+  const { cycle: say } = words();
   if (c.hormonal || !last) return null;
-  if (daysBetween(last.from, today) > 90) return 'No period in over 90 days. If you don’t know why, see a doctor. Eating too little for how much you train is a common reason.';
-  if (lengths.length >= 3 && (length < 24 || length > 38)) return `Your cycles are usually ${length} days. Under 24 or over 38 is worth telling a doctor.`;
-  if (bleeding > 8) return `Your periods usually last ${bleeding} days. Over 8 is worth telling a doctor.`;
+  if (daysBetween(last.from, today) > 90) return say.none;
+  if (lengths.length >= 3 && (length < 24 || length > 38)) return say.length(length);
+  if (bleeding > 8) return say.bleeding(bleeding);
   return null;
 }
 
 /** What Cue makes of it today, a line each, with the symbol it is shown by. */
 function effects(p: Profile, c: Cycle, phase: Phase | null, today: string) {
-  const eats = plans(p, 'food'), trains = p.liftsPerWeek + p.runsPerWeek > 0;
+  const eats = plans(p, 'food'), trains = p.liftsPerWeek + p.runsPerWeek > 0, { cycle: say } = words();
   return [
-    trains && { symbol: 'figure.strengthtraining.traditional', line: c.rough === today ? 'Today’s training is lighter.' : 'Train as planned. Planning workouts around your cycle doesn’t make you stronger.' },
-    eats && phase === 'second' && { symbol: 'fork.knife', line: `${EXTRA} kcal more a day until your period, as carbs. Your body burns a little more now.` },
-    phase === 'second' && { symbol: 'heart', line: 'A slightly higher resting heart rate is normal now, so it takes more before Cue tells you to go easy.' },
-    eats && { symbol: 'scalemass', line: 'Your weight is judged over a whole cycle, because water moves it by a pound or so.' },
-    eats && ironFor(p, today) !== null && { symbol: 'leaf', line: 'Your meals have iron-rich food every day, to make up for what a period takes.' },
+    trains && { symbol: 'figure.strengthtraining.traditional', line: c.rough === today ? say.lighter : say.asPlanned },
+    eats && phase === 'second' && { symbol: 'fork.knife', line: say.extra(EXTRA) },
+    phase === 'second' && { symbol: 'heart', line: say.heart },
+    eats && { symbol: 'scalemass', line: say.weight },
+    eats && ironFor(p, today) !== null && { symbol: 'leaf', line: say.iron },
   ].filter((x) => !!x);
 }
 
@@ -181,7 +183,7 @@ export function changeCycle({ on, hormonal, days = [], imported = [], ended, rou
 /** Something they said of it, in words. That turns it on, too. */
 export function hear(what: 'started' | 'ended' | 'rough', day: string) {
   const today = dayNow();
-  if (!isDay(day) || day > today || day < addDays(today, -400)) throw new Bad('Tell me which day that was.');
+  if (!isDay(day) || day > today || day < addDays(today, -400)) throw new Bad(words().cycle.whichDay);
   if (what === 'rough') { changeCycle({ on: true, rough: true }); return; }
   if (what === 'started') { changeCycle({ on: true, days: [{ day, flow: 3 }] }); return; }
   const c = cycle(), last = periods(c.days).findLast((p) => p.from <= day);

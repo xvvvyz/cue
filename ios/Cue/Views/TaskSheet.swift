@@ -44,10 +44,10 @@ struct TaskSheet: View {
                                     Text(d.amount(e, rack)).foregroundStyle(.quiet).monospacedDigit()
                                 }
                                 if !e.warmups.isEmpty {
-                                    Prose("Warm up with " + e.warmups.map { "\(Format.number($0.weight))×\($0.reps)" }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.quiet)
+                                    Prose("Warm up with \(e.warmups.map { "\(Format.number($0.weight))×\($0.reps)" }.joined(separator: ", "))").font(.subheadline).foregroundStyle(.quiet)
                                 }
                                 if let loads = e.loads(at: e.weight, rack), let work = e.work {
-                                    Prose("Sets of " + zip(loads, work).map { "\(Format.number($0))×\($1.reps)\($1.plus == true ? "+" : "")" }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.quiet)
+                                    Prose("Sets of \(zip(loads, work).map { "\(Format.number($0))×\($1.reps)\($1.plus == true ? "+" : "")" }.joined(separator: ", "))").font(.subheadline).foregroundStyle(.quiet)
                                 }
                                 if !e.note.isEmpty { Prose(e.note).font(.subheadline).foregroundStyle(.quiet) }
                             }
@@ -62,7 +62,7 @@ struct TaskSheet: View {
                     Button("I ran on a treadmill", systemImage: "camera") { isOnTreadmill = true }.font(.headline).foregroundStyle(.tint).buttonStyle(.plain).frame(minHeight: 44).padding(.horizontal, 8)
                 case .stretch(let d):
                     SheetSection("Holds") {
-                        ItemList(items: d.holds.map { Item(name: $0.name, amount: $0.sides ? "\($0.seconds) s each side" : "\($0.seconds) s") }, isRuled: true).padding(.vertical, 2)
+                        ItemList(items: d.holds.map { Item(name: $0.name, amount: $0.sides ? String(localized: "\($0.seconds) s each side") : "\($0.seconds) s") }, isRuled: true).padding(.vertical, 2)
                     }
                 case .simple(let steps):
                     parts(items: [], steps: steps)
@@ -78,7 +78,7 @@ struct TaskSheet: View {
     }
 
     @ViewBuilder
-    private func parts(_ title: String = "Ingredients", items: [Item], steps: [String]) -> some View {
+    private func parts(_ title: LocalizedStringResource = "Ingredients", items: [Item], steps: [String]) -> some View {
         if !items.isEmpty { SheetSection(title) { ItemList(items: items, isRuled: true).padding(.vertical, 2) } }
         if !steps.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
@@ -138,10 +138,10 @@ struct SheetTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !isNow {
-                Text("\(task.day == store.now.day ? "" : Format.day(task.day, today: store.now.day) + ", ")\(Format.clock(task.minute))")
+                Text((task.day == store.now.day ? "" : Format.day(task.day, today: store.now.day) + ", ") + Format.clock(task.minute))
                     .font(.subheadline.weight(.semibold)).padding(.bottom, 6)
             }
-            Prose(task.title).display().accessibilityLabel("\(task.label), \(task.title)")
+            Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)"))
             if !line.isEmpty { Prose(line).underTitle() }
         }
         .padding(.horizontal, 8)
@@ -163,9 +163,9 @@ struct MacroLine: View {
         .card()
     }
 
-    private func part(_ value: Double, _ name: String, _ unit: String = "") -> some View {
+    private func part(_ value: Double, _ name: LocalizedStringResource, _ unit: String = "") -> some View {
         VStack(spacing: 2) {
-            Text("\(Int(value.rounded()))\(unit.isEmpty ? "" : "\u{A0}\(unit)")").figure()
+            Text(verbatim: "\(Int(value.rounded()))\(unit.isEmpty ? "" : "\u{A0}\(unit)")").figure()
             Text(name).font(.subheadline).foregroundStyle(.quiet)
         }
         .lineLimit(1)

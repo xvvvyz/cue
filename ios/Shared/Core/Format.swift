@@ -10,7 +10,7 @@ enum Format {
 
     static func duration(_ minutes: Double) -> String {
         let m = Int(minutes.rounded())
-        return m < 60 ? "\(m)m" : m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h \(m % 60)m"
+        return m < 60 ? String(localized: "\(m)m") : m % 60 == 0 ? String(localized: "\(m / 60)h") : String(localized: "\(m / 60)h \(m % 60)m")
     }
 
     /// Seconds as "4:05" or "1:02:09".
@@ -19,14 +19,16 @@ enum Format {
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    static func bpm(_ n: Double) -> String { "\(Int(n.rounded())) bpm" }
+    static func bpm(_ n: Double) -> String { String(localized: "\(Int(n.rounded())) bpm") }
 
     static func number(_ n: Double) -> String {
         n == n.rounded() ? String(Int(n)) : String(format: "%g", (n * 100).rounded() / 100)
     }
 
-    /// "1 day", "3 days"
-    static func count(_ n: Int, _ one: String) -> String { "\(n) \(one)\(n == 1 ? "" : "s")" }
+    /// "1 day" or "3 days": whole phrases, since what changes besides the number is up to the language.
+    static func count(_ n: Int, _ one: LocalizedStringResource, _ many: LocalizedStringResource) -> String { String(localized: n == 1 ? one : many) }
+    static func days(_ n: Int) -> String { count(n, "1 day", "\(n) days") }
+    static func reps(_ n: Int) -> String { count(n, "1 rep", "\(n) reps") }
 
     static func unitMeters(_ imperial: Bool) -> Double { imperial ? 1609.344 : 1000 }
 
@@ -72,7 +74,7 @@ extension Format {
 
     /// Keeps a number on the same line as what it counts, as in "24 oz" or "10:15 PM", and sets apostrophes as they are in print.
     static func glued(_ text: String) -> String {
-        text.replacing(#/(\d) (?=[A-Za-z])/#) { "\($0.1)\u{A0}" }.replacing(" · ", with: "\u{A0}· ")
+        text.replacing(#/(\d) (?=\p{L})/#) { "\($0.1)\u{A0}" }.replacing(" · ", with: "\u{A0}· ")
             .replacing(#/(\p{L})'(?=\p{L})/#) { "\($0.1)’" }
     }
 
@@ -87,15 +89,18 @@ extension Format {
         return (a..<b).formatted(.interval.month(.abbreviated).day()).replacing(" ", with: "\u{a0}")
     }
 
-    /// "Today", "Tomorrow", "Thursday", then "Mon, Jan 4".
-    static func day(_ day: String, today: String) -> String {
+    /// "Today", "Tomorrow", "Thursday", then "Mon, Jan 4". Within a sentence, "today" and "tomorrow".
+    static func day(_ day: String, today: String, inSentence: Bool = false) -> String {
         guard let date = Moment.date(day: day, minute: 720) else { return day }
+        let style = Date.FormatStyle(capitalizationContext: inSentence ? .middleOfSentence : .beginningOfSentence)
         switch Moment.days(from: today, to: day) {
-        case 0: return "Today"
-        case 1: return "Tomorrow"
-        case -1: return "Yesterday"
-        case -6...6: return date.formatted(.dateTime.weekday(.wide))
-        default: return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        case 0: return inSentence ? String(localized: "today") : String(localized: "Today")
+        case 1: return inSentence ? String(localized: "tomorrow") : String(localized: "Tomorrow")
+        case -1: return inSentence ? String(localized: "yesterday") : String(localized: "Yesterday")
+        case let n:
+            let name = date.formatted(-6...6 ~= n ? style.weekday(.wide) : style.weekday(.abbreviated).month(.abbreviated).day())
+            // In Spanish "el jueves", but "mañana" as it is.
+            return inSentence ? String(localized: "day.inSentence", defaultValue: "\(name)") : name
         }
     }
 }

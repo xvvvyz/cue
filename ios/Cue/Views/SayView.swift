@@ -4,7 +4,7 @@ import SwiftUI
 struct Topic: Identifiable {
     let id: String
     /// What the empty box says: one short question, about where they are.
-    let example: String
+    let example: LocalizedStringResource
     /// Said for them, so a list of food does not need an explanation.
     var lead = ""
     var attached = Attachments()
@@ -12,7 +12,7 @@ struct Topic: Identifiable {
     static let anything = Topic(id: "anything", example: "What should change?")
     /// From the page of the day, about what is up.
     static func now(_ task: CueTask?) -> Topic {
-        let question = switch task?.kind {
+        let question: LocalizedStringResource = switch task?.kind {
         case "wake": "How did you sleep?"
         case "meal": "Eating something else?"
         case "prep": "Missing something?"
