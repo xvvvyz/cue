@@ -8,7 +8,9 @@ struct DayEntry: TimelineEntry {
 
     var now: Moment { Moment(date) }
     var focus: Focus? { board?.tasks.focus(at: now) }
-    var sky: Sky { Sky(minute: now.minute, wake: board?.wake ?? 390, bed: board?.bed ?? 1335) }
+    var daylight: Daylight? { board?.daylight(on: now.day) }
+    var sky: Sky { Sky(minute: now.minute, daylight: daylight ?? Daylight(wake: board?.wake ?? 390, bed: board?.bed ?? 1335)) }
+    var course: Course? { board.flatMap { b in daylight.map { Course($0, wake: b.wake, bed: b.bed) } } }
     var today: [CueTask] { (board?.tasks ?? []).filter { $0.day == now.day } }
     var eaten: Macros { today.eaten(on: now.day) }
 
@@ -215,7 +217,7 @@ struct NowViews: View {
     private func large(_ focus: Focus?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             GeometryReader { geo in
-                Heavens(f: entry.share(entry.now.minute), isDark: entry.sky.isDark, radius: 11)
+                Heavens(f: entry.share(entry.now.minute), isDark: entry.sky.isDark, radius: 11, course: entry.course, moon: Moon(at: entry.date, from: entry.board?.place))
                     .frame(width: geo.size.width, height: geo.size.height)
             }
             .frame(maxHeight: 170).padding(.horizontal, -24).padding(.top, -10)

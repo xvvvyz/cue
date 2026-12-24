@@ -3,7 +3,7 @@ import SwiftUI
 /// All the lifting: the program, and every workout so far.
 struct LiftingView: View {
     @Environment(Store.self) private var store
-    @State private var lifts = Files.read(Lifts.self, "lifts.json")
+    @State private var lifts: Lifts?
 
     var body: some View {
         CardList {
@@ -11,9 +11,9 @@ struct LiftingView: View {
                 Section { NavigationLink { ProgramView() } label: { Named(program.name, program.workouts.indices.contains(program.next) ? "\(program.workouts[program.next].name) is next" : nil) } }
             }
             if let lifts, !lifts.lifts.isEmpty {
-                ForEach(lifts.months(today: store.now.day), id: \.name) { month in
+                ForEach(byMonth(lifts.lifts, today: store.now.day, day: \.day), id: \.name) { month in
                     Section {
-                        ForEach(month.lifts) { lift in NavigationLink(value: lift) { row(lift) } }
+                        ForEach(month.items) { lift in NavigationLink { LiftPage(lift: lift, changed: load) } label: { row(lift) } }
                     } header: { Heading(month.name).inList() }
                 }
             } else if lifts == nil {
@@ -23,17 +23,10 @@ struct LiftingView: View {
             }
         }
         .navigationTitle("Lifting")
-        .navigationDestination(for: LiftItem.self) { LiftPage(lift: $0) { await load() } }
-        .task { await load() }
-        .refreshable { await load() }
+        .keeps($lifts, .lifts)
     }
 
-    private func load() async {
-        await store.flush()
-        guard let new: Lifts = await store.fetch("lifts", quietly: lifts != nil) else { return }
-        withAnimation(.smooth) { lifts = new }
-        Files.write(new, "lifts.json")
-    }
+    private func load() async { await store.renew($lifts, .lifts) }
 
     private func row(_ lift: LiftItem) -> some View {
         HStack {
@@ -46,11 +39,12 @@ struct LiftingView: View {
 }
 
 /// One workout. Tapping an exercise puts its numbers right.
-private struct LiftPage: View {
+struct LiftPage: View {
     @State var lift: LiftItem
     let changed: () async -> Void
     @Environment(Store.self) private var store
     @State private var editing: Editing?
+    @State private var pulse: Pulse?
 
     private struct Editing: Identifiable { var id: Int }
 
@@ -81,7 +75,9 @@ private struct LiftPage: View {
                     .accessibilityHint("Corrects the weight and reps")
                 }
             }
+            if let pulse { Section { PulseChart(pulse: pulse, marks: lift.marks).padding(.vertical, 8) } header: { Heading("Heart rate").inList() } }
         }
+        .finds($pulse, from: lift.startedAt, to: lift.endedAt)
         .navigationTitle(lift.name)
         .navigationSubtitle(Format.day(lift.day, today: store.now.day))
         .navigationBarTitleDisplayMode(.inline)
@@ -100,22 +96,37 @@ private struct ExerciseForm: View {
     let entry: LiftItem.Entry
     let unit: String
     let save: (LiftItem.Entry) -> Void
+    @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var warmups: [Row]
     @State private var weight: String
     @State private var weights: [String]
     @State private var reps: [String]
+
+    private struct Row { var weight = "", reps = "" }
 
     init(entry: LiftItem.Entry, unit: String, save: @escaping (LiftItem.Entry) -> Void) {
         self.entry = entry
         self.unit = unit
         self.save = save
+        _warmups = State(initialValue: Self.rows(entry.warmups ?? []))
         _weight = State(initialValue: Format.number(entry.weight))
         _weights = State(initialValue: entry.weights?.map(Format.number) ?? [])
         _reps = State(initialValue: entry.reps.map(String.init))
     }
 
+    private static func rows(_ sets: [LiftDetail.Warmup]) -> [Row] { sets.map { Row(weight: Format.number($0.weight), reps: "\($0.reps)") } }
+
+    /// What leads up to the weight, for a workout from before it was kept.
+    private var usual: [LiftDetail.Warmup] {
+        guard entry.equipment == "barbell", let program = store.snapshot?.program, program.unit == unit else { return [] }
+        return program.rack.warmups(to: entry.load(0))
+    }
+
     private var new: LiftItem.Entry {
         var new = entry
+        let warm = warmups.map { LiftDetail.Warmup(weight: Format.typed($0.weight), reps: Int(Format.typed($0.reps))) }.filter { $0.reps > 0 }
+        if !warm.isEmpty || entry.warmups != nil { new.warmups = warm }
         new.reps = reps.map { Int(Format.typed($0)) }
         if weights.isEmpty { new.weight = Format.typed(weight) } else {
             new.weights = weights.map(Format.typed)
@@ -127,8 +138,19 @@ private struct ExerciseForm: View {
 
     var body: some View {
         SheetForm(title: entry.name, canSave: new != entry, save: { save(new); dismiss() }) {
+            if !entry.isTimed, entry.equipment != "bodyweight" {
+                Section {
+                    ForEach(warmups.indices, id: \.self) { i in
+                        LabeledContent("Set \(i + 1)") { HStack(spacing: 16) { field($warmups[i].weight, unit); field($warmups[i].reps, "reps") } }
+                    }
+                    Button(warmups.isEmpty && !usual.isEmpty ? "Add the usual warm-up" : "Add a warm-up set", systemImage: "plus") {
+                        withAnimation(.smooth) { warmups += warmups.isEmpty && !usual.isEmpty ? Self.rows(usual) : [Row()] }
+                    }
+                    .foregroundStyle(.tint)
+                } header: { Heading("Warm-up").inList() }
+            }
             if weights.isEmpty, entry.weight > 0 || entry.equipment != "bodyweight" {
-                Section { NumberField("Weight", $weight, unit) }
+                Section { NumberField("Weight", $weight, unit) } header: { if !entry.isTimed, entry.equipment != "bodyweight" { Heading("Work sets").inList() } }
             }
             Section {
                 ForEach(reps.indices, id: \.self) { i in
@@ -141,7 +163,7 @@ private struct ExerciseForm: View {
                         }
                     }
                 }
-            }
+            } header: { if !entry.isTimed, entry.equipment != "bodyweight", !weights.isEmpty { Heading("Work sets").inList() } }
         }
         .presentationDetents([.medium, .large])
     }

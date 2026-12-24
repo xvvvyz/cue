@@ -1,4 +1,4 @@
-import { age } from './body.ts';
+import { age, ironFor } from './body.ts';
 import { pantry } from './db.ts';
 import { describeRaces } from './goals.ts';
 import { plans, type Profile } from './types.ts';
@@ -18,6 +18,12 @@ export function describePerson(p: Profile, day: string) {
     ] : []),
     ...(p.notes.length ? [`Learned since:\n${p.notes.map((n) => `- ${n}`).join('\n')}`] : []),
   ].join('\n');
+}
+
+/** What someone needs more of than the usual plan has. */
+export function describeNeeds(p: Profile, day: string) {
+  const iron = ironFor(p, day);
+  return iron === null ? '' : `\nIron: ${iron} mg a day. Every day has something rich in it (beef, mussels, sardines, lentils, beans, tofu, fortified oats), and what comes from plants goes with something rich in vitamin C.`;
 }
 
 export function describeKitchen(today: string) {

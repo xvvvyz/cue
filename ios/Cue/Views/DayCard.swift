@@ -56,13 +56,14 @@ private struct TaskRow: View {
                         Prose(task.title)
                             .font(.body.weight(.medium))
                             .strikethrough(task.status == .skipped)
+                            .foregroundStyle(task.status == .todo ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
                             .multilineTextAlignment(.leading)
                             .isFirstLine()
                         Text(Format.clock(task.minute)).font(.subheadline).monospacedDigit().foregroundStyle(.quiet)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .opacity(task.status == .todo ? 1 : 0.5)
+                .opacity(task.status == .todo ? 1 : 0.8)
                 .padding(.vertical, 12)
                 .contentShape(.rect)
             }

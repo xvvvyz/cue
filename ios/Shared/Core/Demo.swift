@@ -12,6 +12,8 @@ struct Demo: Codable, Equatable {
     /// The runs that have a route.
     var runs: [RunItem]
     var lifts: [LiftItem]
+    /// Once it is turned on.
+    var cycle: CycleLog?
 
     private static let noServer = "This is the demo. On your own server, Cue takes it from here."
 
@@ -42,6 +44,24 @@ struct Demo: Codable, Equatable {
         snapshot.revision = UUID().uuidString
     }
 
+    private var workouts: Workouts {
+        let all = lifts.map { Workouts.Entry(id: $0.id, day: $0.day, type: "lift", name: $0.name, startedAt: $0.startedAt, endedAt: $0.endedAt, seconds: $0.seconds) }
+            + running.runs.map { Workouts.Entry(id: $0.id, day: $0.day, type: "run", name: $0.name, startedAt: $0.startedAt, endedAt: $0.endedAt, seconds: $0.seconds, meters: $0.meters, hr: $0.hr, kcal: $0.kcal) }
+        let weeks = running.weeks.map { week in
+            let of = all.filter { (0..<7).contains(Moment.days(from: week.day, to: $0.day)) }
+            return Workouts.Week(day: week.day, minutes: of.reduce(0) { $0 + $1.seconds / 60 }, count: of.count)
+        }
+        return Workouts(weeks: weeks, workouts: all.sorted { $0.startedAt > $1.startedAt })
+    }
+
+    /// Up about when they mean to be, and to bed as long before that as they slept.
+    private var sleep: Sleep {
+        Sleep(nights: (snapshot.trends?.sleep ?? []).enumerated().map { i, p in
+            let up = Moment.date(day: p.day, minute: (snapshot.profile?.wake ?? 390) + i * 7 % 23 - 9)?.epoch ?? 0
+            return Night(day: p.day, minutes: p.value, bedAt: up - (p.value + 18) * 60_000, wokeAt: up, hrv: 52 + Double(i * 11 % 17), restingHr: 51 + Double(i * 5 % 6))
+        })
+    }
+
     /// Nil when there is nothing new.
     mutating func answer(_ path: String, _ body: Data?) throws -> Data? {
         func read<T: Decodable>(_ type: T.Type = T.self) throws -> T { try JSONDecoder().decode(T.self, from: body ?? Data()) }
@@ -52,15 +72,34 @@ struct Demo: Codable, Equatable {
         case "state": return query == snapshot.revision ? nil : try send(snapshot)
         case "runs": return try send(running)
         case "lifts": return try send(Lifts(lifts: lifts))
+        case "workouts": return try send(workouts)
+        case "sleep": return try send(sleep)
+        case "cycle":
+            guard body != nil else { return try send(cycle ?? CycleLog(days: [], periods: [])) }
+            struct Change: Decodable { var on: Bool?; var hormonal: Bool?; var ended: Bool?; var rough: Bool?; var erase: Bool?; var days: [CycleLog.Day]?; var imported: [CycleLog.Day]? }
+            let new = try read(Change.self)
+            if new.erase == true { cycle = nil; snapshot.cycle = nil; break }
+            if new.on == false { snapshot.cycle = nil; break }
+            let changed = (new.imported ?? []) + (new.days ?? []) + (new.ended == true ? [.init(day: day, flow: 0)] : [])
+            // Three periods to look at, four weeks apart.
+            var days = (cycle?.days ?? [74, 46, 18].flatMap { start in (0..<5).map { CycleLog.Day(day: later($0 - start), flow: 3) } }).flows
+            for d in changed { days[d.day] = d.flow }
+            cycle = CycleLog(days: .init(flows: days))
+            var now = Cycle(cycle!, today: day)
+            now.hormonal = new.hormonal ?? snapshot.cycle?.hormonal ?? false
+            now.rough = new.rough ?? snapshot.cycle?.rough ?? false
+            snapshot.cycle = now
         case "run":
             guard let run = (runs + running.runs).first(where: { $0.id == query || $0.task == query }) else { throw Refusal(text: "That run is gone.") }
             return try send(run)
         case "act": for action in try read([String: [Action]].self)["actions"] ?? [] { apply(action) }
         case "profile": try change(with: body)
         case "program":
-            struct Change: Decodable { var deload: Bool?; var deloadEvery: Int? }
+            struct Change: Decodable { var deload: Bool?; var deloadEvery: Int?; var bar: Double?; var gear: Gear? }
             let new = try read(Change.self)
             if let n = new.deloadEvery { snapshot.program?.deloadEvery = n }
+            if let bar = new.bar { snapshot.program?.bar = bar }
+            if let gear = new.gear { snapshot.program?.gear = gear.plates == nil && gear.dumbbells == nil ? nil : gear }
             if let isOn = new.deload { snapshot.deload = isOn ? Span(from: day, to: later(6)) : nil }
         case "trip":
             struct Change: Decodable { var trip: Trip?; var remove: String? }
@@ -90,9 +129,7 @@ struct Demo: Codable, Equatable {
         return try send(snapshot)
     }
 
-    private func later(_ days: Int) -> String {
-        Moment.date(day: day, minute: 720 + days * 1440).map { Moment.name($0) } ?? day
-    }
+    private func later(_ days: Int) -> String { Moment.day(day, plus: days) ?? day }
 
     private mutating func say(_ text: String) {
         snapshot.reply = Reply(id: UUID().uuidString, text: text, at: Date().epoch)
@@ -144,7 +181,7 @@ struct Demo: Codable, Equatable {
             id: task.id, day: day, name: task.title, startedAt: lift.startedAt, endedAt: lift.endedAt, unit: snapshot.program?.unit ?? "lb", deload: lift.deload == true,
             exercises: lift.exercises.map { e in
                 let known = snapshot.program?.exercise(e.name)
-                return .init(name: e.name, weight: e.weight, target: e.target, reps: e.reps, weights: e.weights, equipment: known?.equipment, timed: known?.timed)
+                return .init(name: e.name, weight: e.weight, target: e.target, reps: e.reps, weights: e.weights, warmups: e.warmups, equipment: known?.equipment, timed: known?.timed)
             }
         ), at: 0)
     }

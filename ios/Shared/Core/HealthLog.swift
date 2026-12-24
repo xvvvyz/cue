@@ -28,11 +28,24 @@ struct HealthLog: Codable, Equatable {
         var kcal: Double?
         var climb: Double?
     }
+    /// Anything but a run. What was lifted in it Health does not know.
+    struct Workout: Codable, Equatable {
+        var id: String
+        var type: String
+        var name: String
+        var startedAt: Double
+        var endedAt: Double
+        var seconds: Double
+        var meters: Double?
+        var hr: Double?
+        var kcal: Double?
+    }
 
     var nights: [Night] = []
     var days: [Day] = []
     var weights: [Weight] = []
     var runs: [Run] = []
+    var workouts: [Workout] = []
 }
 
 /// Puts stretches of sleep together into nights.

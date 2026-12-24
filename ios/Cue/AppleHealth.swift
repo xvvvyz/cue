@@ -2,7 +2,7 @@ import CoreLocation
 import HealthKit
 import Observation
 
-/// Apple Health, both ways. Sleep, recovery, steps, weight and runs from a watch or another
+/// Apple Health, both ways. Sleep, recovery, steps, weight and workouts from a watch or another
 /// app go to the server; runs, lifts and weigh-ins done in Cue are saved to Health.
 @MainActor @Observable
 final class AppleHealth {
@@ -15,14 +15,19 @@ final class AppleHealth {
     /// Sending the years before the last month.
     private(set) var isFilling = false
 
-    /// Set once the server has all there is, and not only the last month.
-    nonisolated static let filled = "appleHistory"
+    /// Set once the server has all there is, and not only the last month. Before this one it was sent without most workouts.
+    nonisolated static let filled = "appleWorkouts"
+    /// Set while periods are read too. That is asked for by itself, from the page of the cycle.
+    nonisolated static let cycle = "appleCycle"
+    private(set) var readsCycle = UserDefaults.standard.bool(forKey: AppleHealth.cycle)
 
     @ObservationIgnored private let health = HKHealthStore()
     @ObservationIgnored private var syncing: Task<Void, Never>?
+    @ObservationIgnored private var lastCycle: [CycleLog.Day]?
     @ObservationIgnored private var observers: [HKQuery] = []
 
     private nonisolated static let sleep = HKCategoryType(.sleepAnalysis)
+    private nonisolated static let flow = HKCategoryType(.menstrualFlow)
     private nonisolated static let hrv = HKQuantityType(.heartRateVariabilitySDNN)
     private nonisolated static let resting = HKQuantityType(.restingHeartRate)
     private nonisolated static let steps = HKQuantityType(.stepCount)
@@ -73,17 +78,63 @@ final class AppleHealth {
         }
     }
 
+    // MARK: The cycle
+
+    /// Asks to read periods, and sends all there are. Returns how many days were found, or nil when they could not be sent.
+    func turnOnCycle() async throws -> Int? {
+        try await health.requestAuthorization(toShare: [], read: [Self.flow])
+        let found = try await bleeding(since: Self.midnight(.year, -10))
+        guard await sendCycle(found) else { return nil }
+        // Health does not say whether it was allowed, only that there is nothing.
+        readsCycle = !found.isEmpty
+        UserDefaults.standard.set(readsCycle, forKey: Self.cycle)
+        return found.count
+    }
+
+    func turnOffCycle() {
+        readsCycle = false
+        UserDefaults.standard.set(false, forKey: Self.cycle)
+    }
+
+    /// What was added in Health in the last two months, on its way to the server.
+    private func syncCycle() async {
+        guard readsCycle, !Store.shared.isDemo, Store.shared.snapshot?.cycle != nil else { return }
+        guard let found = try? await bleeding(since: Self.midnight(.day, -60)), found != lastCycle, await sendCycle(found) else { return }
+        lastCycle = found
+    }
+
+    private func sendCycle(_ days: [CycleLog.Day]) async -> Bool {
+        days.isEmpty ? true : await Store.shared.send("cycle", ["imported": days])
+    }
+
+    private func bleeding(since: Date) async throws -> [CycleLog.Day] {
+        let samples = try await HKSampleQueryDescriptor(predicates: [.categorySample(type: Self.flow, predicate: HKQuery.predicateForSamples(withStart: since, end: nil))], sortDescriptors: []).result(for: health)
+        var days: [String: Int] = [:]
+        for s in samples {
+            // One without an amount counts as an ordinary day of it.
+            let flow: Int? = switch HKCategoryValueVaginalBleeding(rawValue: s.value) { case .unspecified: 3; case .light: 2; case .medium: 3; case .heavy: 4; case .some(.none): 0; default: nil }
+            guard let flow else { continue }
+            // The day it was where they were, which a trip since would otherwise shift.
+            var calendar = Calendar.current
+            if let zone = (s.metadata?[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }
+            let day = Moment.name(s.startDate, calendar)
+            days[day] = max(days[day] ?? 0, flow)
+        }
+        return .init(flows: days)
+    }
+
     // MARK: Reading
 
     /// Sends the last month to the server. Whoever asks while it runs waits for the same one. The first
     /// time, or for `all`, the years before follow by themselves.
     func sync(all: Bool = false) async {
-        guard isOn, Store.shared.isPaired else { return }
+        guard Store.shared.isPaired else { return }
         if all { UserDefaults.standard.removeObject(forKey: Self.filled) }
         if syncing == nil {
             syncing = Task {
+                await syncCycle()
                 // Health cannot be read while the phone is locked. There is a next time.
-                if let log = try? await read(from: Self.midnight(.day, -30)), await Store.shared.send(log) {
+                if isOn, let log = try? await read(from: Self.midnight(.day, -30)), await Store.shared.send(log) {
                     syncedAt = .now
                     // Nobody waits for this: setup only wants their height.
                     Task { await fill() }
@@ -127,16 +178,14 @@ final class AppleHealth {
         ).result(for: health)
         async let variability = HKSampleQueryDescriptor(predicates: [.quantitySample(type: Self.hrv, predicate: nights)], sortDescriptors: []).result(for: health)
         async let weights = HKSampleQueryDescriptor(predicates: [.quantitySample(type: Self.weight, predicate: others)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: health)
-        async let runs = HKSampleQueryDescriptor(
-            predicates: [.workout(NSCompoundPredicate(andPredicateWithSubpredicates: [others, HKQuery.predicateForWorkouts(with: .running)]))],
-            sortDescriptors: [SortDescriptor(\.startDate)]
-        ).result(for: health)
+        async let workouts = HKSampleQueryDescriptor(predicates: [.workout(others)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: health)
         async let resting = daily(Self.resting, .discreteAverage, from: from, to: to) { $0.averageQuantity()?.doubleValue(for: Self.beats) }
         async let steps = daily(Self.steps, .cumulativeSum, from: from, to: to) { $0.sumQuantity()?.doubleValue(for: .count()) }
 
         let (heart, walked) = try await (resting, steps)
         var ran: [HealthLog.Run] = []
-        for run in try await runs { ran.append(await log(run)) }
+        var did: [HealthLog.Workout] = []
+        for w in try await workouts { if w.workoutActivityType == .running { ran.append(await log(run: w)) } else { did.append(await log(w)) } }
         return try await HealthLog(
             nights: Nights.from(
                 asleep: asleep.map { DateInterval(start: $0.startDate, end: $0.endDate) },
@@ -144,19 +193,39 @@ final class AppleHealth {
             ),
             days: Set(heart.keys).union(walked.keys).sorted().map { .init(day: $0, restingHr: heart[$0], steps: walked[$0]) },
             weights: weights.map { .init(at: $0.startDate.epoch, kg: $0.quantity.doubleValue(for: Self.kilograms)) },
-            runs: ran
+            runs: ran, workouts: did
         )
     }
 
-    private func log(_ run: HKWorkout) async -> HealthLog.Run {
-        let meters = await total(Self.distance, .cumulativeSum, of: run) { $0.sumQuantity()?.doubleValue(for: .meter()) }
-        let hr = await total(Self.heart, .discreteAverage, of: run) { $0.averageQuantity()?.doubleValue(for: Self.beats) }
-        let kcal = await total(Self.energy, .cumulativeSum, of: run) { $0.sumQuantity()?.doubleValue(for: .kilocalorie()) }
-        let climb = (run.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())
-        return .init(
-            id: run.uuid.uuidString, startedAt: run.startDate.epoch, endedAt: run.endDate.epoch,
-            meters: (meters ?? 0).rounded(), seconds: run.duration.rounded(), hr: hr?.rounded(), kcal: kcal?.rounded(), climb: climb?.rounded()
+    private func log(_ workout: HKWorkout) async -> HealthLog.Workout {
+        let kind = workout.workoutActivityType
+        async let meters = [.walking, .hiking].contains(kind) ? meters(of: workout) : nil
+        async let effort = effort(of: workout)
+        return await .init(
+            id: workout.uuid.uuidString, type: kind.type, name: kind.name,
+            startedAt: workout.startDate.epoch, endedAt: workout.endDate.epoch, seconds: workout.duration.rounded(),
+            meters: meters, hr: effort.hr, kcal: effort.kcal
         )
+    }
+
+    private func log(run: HKWorkout) async -> HealthLog.Run {
+        async let meters = meters(of: run)
+        async let effort = effort(of: run)
+        let climb = (run.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())
+        return await .init(
+            id: run.uuid.uuidString, startedAt: run.startDate.epoch, endedAt: run.endDate.epoch,
+            meters: meters ?? 0, seconds: run.duration.rounded(), hr: effort.hr, kcal: effort.kcal, climb: climb?.rounded()
+        )
+    }
+
+    private func meters(of workout: HKWorkout) async -> Double? {
+        await total(Self.distance, .cumulativeSum, of: workout) { $0.sumQuantity()?.doubleValue(for: .meter()) }?.rounded()
+    }
+
+    private func effort(of workout: HKWorkout) async -> (hr: Double?, kcal: Double?) {
+        async let hr = total(Self.heart, .discreteAverage, of: workout) { $0.averageQuantity()?.doubleValue(for: Self.beats) }
+        async let kcal = total(Self.energy, .cumulativeSum, of: workout) { $0.sumQuantity()?.doubleValue(for: .kilocalorie()) }
+        return await (hr?.rounded(), kcal?.rounded())
     }
 
     /// What a run came to. Some apps save its heart rate and the rest beside it and not as part of it.
@@ -178,6 +247,19 @@ final class AppleHealth {
         // Not the day it ends on, which has only what went on past midnight.
         all.enumerateStatistics(from: from, to: to?.addingTimeInterval(-1) ?? .now) { day, _ in out[Moment.name(day.startDate)] = value(day)?.rounded() }
         return out
+    }
+
+    /// The heart rate from one moment to another, in epoch milliseconds. It is read when it is looked at and stays on the phone.
+    func pulse(from: Double, to: Double) async -> Pulse? {
+        guard isOn, to > from else { return nil }
+        let start = Date(timeIntervalSince1970: from / 1000), end = Date(timeIntervalSince1970: to / 1000)
+        let found = try? await HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: Self.heart, predicate: HKQuery.predicateForSamples(withStart: start, end: end)),
+            options: [.discreteAverage, .discreteMax], anchorDate: start, intervalComponents: DateComponents(second: Pulse.step((to - from) / 1000))
+        ).result(for: health)
+        return Pulse((found?.statistics() ?? []).compactMap { s in
+            s.averageQuantity().map { $0.doubleValue(for: Self.beats) }.map { .init(seconds: max(0, s.startDate.timeIntervalSince(start)), bpm: $0, high: s.maximumQuantity()?.doubleValue(for: Self.beats) ?? $0) }
+        })
     }
 
     // MARK: For setup
@@ -253,4 +335,39 @@ final class AppleHealth {
         })
         try await route.finishRoute(with: workout, metadata: filed)
     }
+}
+
+private extension HKWorkoutActivityType {
+    /// What it is filed under, which picks its symbol, and what it is called.
+    private var known: (type: String, name: String) {
+        switch self {
+        case .traditionalStrengthTraining, .functionalStrengthTraining: ("strength", "Strength training")
+        case .coreTraining: ("core", "Core training")
+        case .walking: ("walking", "Walk")
+        case .hiking: ("hiking", "Hike")
+        case .cycling, .handCycling: ("cycling", "Cycling")
+        case .swimming: ("swimming", "Swim")
+        case .rowing: ("rowing", "Rowing")
+        case .elliptical: ("elliptical", "Elliptical")
+        case .stairClimbing, .stairs, .stepTraining: ("stairs", "Stairs")
+        case .highIntensityIntervalTraining: ("hiit", "Interval training")
+        case .crossTraining, .mixedCardio: ("mixed", "Cross training")
+        case .yoga: ("yoga", "Yoga")
+        case .pilates: ("pilates", "Pilates")
+        case .flexibility, .cooldown, .preparationAndRecovery: ("stretching", "Stretching")
+        case .cardioDance, .socialDance, .barre: ("dance", "Dance")
+        case .boxing, .kickboxing, .martialArts, .wrestling: ("fighting", "Martial arts")
+        case .climbing: ("climbing", "Climbing")
+        case .basketball: ("basketball", "Basketball")
+        case .soccer: ("soccer", "Soccer")
+        case .tennis: ("tennis", "Tennis")
+        case .pickleball: ("tennis", "Pickleball")
+        case .golf: ("golf", "Golf")
+        case .downhillSkiing, .crossCountrySkiing: ("skiing", "Skiing")
+        case .snowboarding: ("skiing", "Snowboarding")
+        default: ("other", "Workout")
+        }
+    }
+    var type: String { known.type }
+    var name: String { known.name }
 }

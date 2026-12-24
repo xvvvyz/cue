@@ -56,13 +56,13 @@ export async function planAway(trip: Trip, from: string) {
   const p = get('profile')!;
   const { day: today, minute } = now();
   p.goal = fedFor(p.goal, from);
-  const want = targets(p, today);
   const week = addDays(from, 6);
   const end = trip.back < week ? trip.back : week;
   const wanted = range(from, end).map((date) => {
     const shape = dayShape(personOn(p, date), date, undefined, 0, bedtime(personOn(p, addDays(date, 1))));
     return { date, slots: date === today ? SLOTS.filter((s) => shape[s] + 60 > minute) : SLOTS };
   });
+  const want = targets(p, from);
   const training = trainingWeek(p, today, daysBetween(today, end) + 1);
   const prompt = `${describePerson(p, today)}
 

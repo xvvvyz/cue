@@ -29,11 +29,7 @@ struct DevicesView: View {
                             if !device.isThis {
                                 Button("Remove", role: .destructive) { removing = device }.buttonStyle(.borderless).foregroundStyle(.red)
                                     .accessibilityLabel("Remove \(device.name), \(line(device))")
-                                    .confirmationDialog("Remove this phone?", isPresented: Binding(get: { removing?.id == device.id }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-                                        Button("Remove", role: .destructive) { remove(device) }
-                                    } message: {
-                                        Text("It can’t get in any more, and what it has of yours is erased the next time Cue connects there.")
-                                    }
+                                    .asking("Remove this phone?", "It can’t get in any more, and what it has of yours is erased the next time Cue connects there.", isPresented: Binding(get: { removing?.id == device.id }, set: { if !$0 { removing = nil } }), Choice("Remove", .destructive) { remove(device) }, Choice("Cancel", .plain))
                             }
                         }
                     }
@@ -90,7 +86,7 @@ private struct AddPhoneView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 12)
             } footer: {
-                Prose("Install Cue on the new phone, then point its camera at this. Or enter your server’s address there, then these numbers.").foregroundStyle(.primary)
+                Footnote("Install Cue on the new phone, then point its camera at this. Or enter your server’s address there, then these numbers.")
             }
         }
         .navigationTitle("Add a phone")

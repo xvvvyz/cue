@@ -53,7 +53,7 @@ struct CueShortcuts: AppShortcutsProvider {
         AppShortcut(intent: NextIntent(), phrases: ["What’s next in \(.applicationName)", "What should I do now in \(.applicationName)"], shortTitle: "What’s next", systemImageName: "sun.max")
         AppShortcut(intent: DoneNowIntent(), phrases: ["Mark it done in \(.applicationName)", "Done in \(.applicationName)"], shortTitle: "Mark it done", systemImageName: "checkmark.circle")
         AppShortcut(intent: WorkoutIntent(), phrases: ["Open my workout in \(.applicationName)", "Start my workout in \(.applicationName)"], shortTitle: "My workout", systemImageName: "figure.run")
-        AppShortcut(intent: TellIntent(), phrases: ["Tell \(.applicationName) something"], shortTitle: "Tell Cue", systemImageName: "mic")
+        AppShortcut(intent: TellIntent(), phrases: ["Tell \(.applicationName) something"], shortTitle: "Tell Cue", systemImageName: "bubble.left")
     }
 }
 

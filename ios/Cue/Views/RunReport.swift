@@ -31,6 +31,7 @@ struct RunReport: View {
     /// The distances it holds the record of. For one already on the server, that says.
     var records: Set<String>?
     @Environment(Store.self) private var store
+    @State private var pulse: Pulse?
 
     private var imperial: Bool { store.isImperial }
     private var unit: String { Format.unit(imperial) }
@@ -48,6 +49,8 @@ struct RunReport: View {
                 numbers
             }
             if stats.samples.count > 4 { SheetSection("Pace") { PaceChart(samples: stats.samples, imperial: imperial, showsHills: stats.climb >= 10).padding(.vertical, 16) } }
+            // When a treadmill run was is sometimes a guess, and then this would be of something else.
+            if let pulse, !run.treadmill || pulse.isSteady(over: (run.endedAt - run.startedAt) / 1000) { SheetSection("Heart rate") { PulseChart(pulse: pulse, marks: marks(stats), stops: stats.stops).padding(.vertical, 16) } }
             if stats.splits.count > 1 { SheetSection("Splits") { splits(stats.splits) } }
             let efforts = run.efforts ?? stats.efforts
             if !efforts.isEmpty {
@@ -66,6 +69,15 @@ struct RunReport: View {
                     }
                 }
             }
+        }
+        .finds($pulse, from: run.startedAt, to: run.endedAt)
+    }
+
+    /// The end of every whole mile or kilometre.
+    private func marks(_ stats: RunStats) -> [Pulse.Mark] {
+        guard stats.splits.count > 1 else { return [] }
+        return stats.splits.enumerated().filter { $0.element.meters > Format.unitMeters(imperial) * 0.95 }.map { i, s in
+            .init(seconds: s.at, name: "after \(Format.length(Double(i + 1) * Format.unitMeters(imperial), imperial: imperial))")
         }
     }
 
@@ -91,7 +103,7 @@ struct RunReport: View {
         ].compactMap(\.self)
         // Only what a watch or a treadmill measured.
         let body: [(String, String)] = [
-            run.hr.map { ("\(Int($0.rounded())) bpm", "Heart rate") },
+            run.hr.map { (Format.bpm($0), "Heart rate") },
             run.kcal.map { ("\(Int($0.rounded()).formatted())", "Calories") },
         ].compactMap(\.self)
         return VStack(alignment: .leading, spacing: 0) {
@@ -136,6 +148,8 @@ private struct PaceChart: View {
     let samples: [RunStats.Sample]
     let imperial: Bool
     let showsHills: Bool
+    /// How far along a finger is.
+    @State private var at: Double?
 
     var body: some View {
         let unit = Format.unitMeters(imperial)
@@ -143,31 +157,51 @@ private struct PaceChart: View {
         let sorted = samples.map(\.pace).sorted(), middle = sorted[sorted.count / 2]
         let slow = min(sorted.last!, middle * 1.6), fast = max(sorted.first!, middle * 0.55)
         let room = max((slow - fast) * 0.15, 6 / unit)
+        func height(_ s: RunStats.Sample) -> Double { -min(max(s.pace, fast), slow) * unit }
         let top = (fast - room) * unit, bottom = (slow + room) * unit
         let low = samples.map(\.altitude).min() ?? 0, high = max(samples.map(\.altitude).max() ?? 1, low + 20)
-        Chart(samples) { s in
-            if showsHills {
-                AreaMark(x: .value("Distance", s.meters / unit), yStart: .value("Ground", -bottom), yEnd: .value("Height", -bottom + (s.altitude - low) / (high - low) * (bottom - top) * 0.45))
-                    .foregroundStyle(.primary.opacity(0.09)).interpolationMethod(.monotone)
+        let picked = at.flatMap { samples.nearest($0 * unit, \.meters) }
+        return VStack(alignment: .leading, spacing: 14) {
+            reading(picked)
+            Chart {
+                ForEach(samples) { s in
+                    if showsHills {
+                        AreaMark(x: .value("Distance", s.meters / unit), yStart: .value("Ground", -bottom), yEnd: .value("Height", -bottom + (s.altitude - low) / (high - low) * (bottom - top) * 0.45))
+                            .foregroundStyle(.primary.opacity(0.09)).interpolationMethod(.monotone)
+                    }
+                    ChartLine(x: .value("Distance", s.meters / unit), y: height(s))
+                }
+                if let picked { ChartPoint(x: .value("Distance", picked.meters / unit), y: height(picked)) }
             }
-            LineMark(x: .value("Distance", s.meters / unit), y: .value("Pace", -min(max(s.pace, fast), slow) * unit))
-                .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)).foregroundStyle(.tint)
-        }
-        .chartYScale(domain: -bottom ... -top)
-        .chartXScale(domain: 0...(samples.last!.meters / unit))
-        .chartYAxis {
-            AxisMarks(values: .automatic(desiredCount: 3)) { v in
-                AxisGridLine()
-                AxisValueLabel { if let n = v.as(Double.self) { Text(Format.timer(-n)).font(.subheadline).monospacedDigit() } }
+            .chartXSelection(value: $at)
+            .sensoryFeedback(.selection, trigger: picked?.id) { _, new in new != nil }
+            .chartYScale(domain: -bottom ... -top)
+            .chartXScale(domain: 0...(samples.last!.meters / unit))
+            .chartYAxis {
+                AxisMarks(values: .automatic(desiredCount: 3)) { v in
+                    AxisGridLine()
+                    AxisValueLabel { if let n = v.as(Double.self) { Text(Format.timer(-n)).font(.subheadline).monospacedDigit() } }
+                }
             }
-        }
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 5)) { v in
-                AxisValueLabel { if let n = v.as(Double.self), n > 0 { Text(Format.number(n)).font(.subheadline).monospacedDigit() } }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 5)) { v in
+                    AxisValueLabel { if let n = v.as(Double.self), n > 0 { Text(Format.number(n)).font(.subheadline).monospacedDigit() } }
+                }
             }
+            .frame(height: 170)
+            .accessibilityLabel("Pace over the run")
         }
-        .frame(height: 170)
-        .accessibilityLabel("Pace over the run")
+    }
+
+    /// The pace under the finger, or the best of the run while there is none.
+    private func reading(_ picked: RunStats.Sample?) -> some View {
+        let sample = picked ?? samples.min { $0.pace < $1.pace }!
+        let hill = picked != nil && showsHills ? " · \(Format.climb(sample.altitude, imperial: imperial)) high" : ""
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(Format.rate(sample.pace, imperial: imperial)).figure()
+            Text((picked == nil ? "at its fastest" : "at \(Format.length(sample.meters, imperial: imperial))") + hill).font(.subheadline).monospacedDigit().foregroundStyle(.quiet)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

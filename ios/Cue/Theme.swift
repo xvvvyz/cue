@@ -4,7 +4,10 @@ extension Store {
     var wake: Int { snapshot?.wake ?? snapshot?.profile?.wake ?? 390 }
     var bed: Int { snapshot?.bed ?? wake + 945 }
     /// The hour being looked at, which is now unless the sun has been moved.
-    var sky: Sky { Sky(minute: glance ?? now.minute, wake: wake, bed: bed) }
+    var sky: Sky { Sky(minute: glance ?? now.minute, daylight: daylight ?? Daylight(wake: wake, bed: bed)) }
+    /// None until it is known where the phone is.
+    var daylight: Daylight? { place.flatMap { Daylight(day: now.day, at: $0) } }
+    var course: Course? { daylight.map { Course($0, wake: wake, bed: bed) } }
     var accent: Color { Color(sky.accent) }
     /// The accent with white on it. After dark it is light enough to read as text, which is too light for that.
     var fill: Color { sky.isDark ? accent.mix(with: .black, by: 0.24) : accent }
@@ -34,10 +37,14 @@ extension View {
     func sheetSurface(_ sky: Sky) -> some View {
         tint(Color(sky.accent))
             .inked()
+            // By itself, or a list in it keeps the ink of the night when day breaks.
+            .preferredColorScheme(sky.isDark ? .dark : .light)
             .presentationDragIndicator(.visible)
             .presentationBackground {
                 ZStack {
                     Color(sky.ground)
+                    // At night the page beneath is as dark as it gets, so what is nearer is lighter.
+                    if sky.isDark { Color.white.opacity(0.09) }
                     LinearGradient(colors: [Color(sky.horizon).opacity(sky.isDark ? 0.5 : 0.42), .clear], startPoint: .top, endPoint: .center)
                 }
             }
@@ -136,12 +143,19 @@ extension View {
 
 extension ShapeStyle where Self == Color {
     /// What supports the main line, on a card. Straight on the sky, everything is `primary`: there, size and weight tell lines apart.
-    static var quiet: Color { .primary.opacity(0.64) }
+    /// More of it at night, when what is behind it is never as dark as paper is light.
+    static var quiet: Color { .ink(day: 0.64, night: 0.76) }
+}
+
+extension Color {
+    static func ink(day: Double, night: Double) -> Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: night) : UIColor(white: 0, alpha: day) })
+    }
 }
 
 extension View {
     /// What `primary`, `secondary` and `tertiary` are on this page: one colour, let through less each time.
-    func inked() -> some View { foregroundStyle(Color.primary, Color.quiet, Color.primary.opacity(0.32)) }
+    func inked() -> some View { foregroundStyle(Color.primary, Color.quiet, Color.ink(day: 0.32, night: 0.45)) }
 }
 
 /// Words that may wrap. The lines come out about as long as each other, so none is left with one word.
@@ -152,6 +166,15 @@ struct Prose: View {
     init(_ text: String) { self.text = Format.glued(text) }
 
     var body: some View { Balanced { Text(text) } }
+}
+
+/// A word under a card of a list. As dark as the rest, because it stands on the sky.
+struct Footnote: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View { Prose(text).font(.subheadline).foregroundStyle(.primary) }
 }
 
 extension View {
@@ -228,11 +251,17 @@ struct Heading: View {
     }
 }
 
+/// Stands where a heading would, over a card that is not part of what the last heading is about.
+struct Apart: View {
+    var body: some View { Color.clear.frame(height: 20).listRowInsets(EdgeInsets()).accessibilityHidden(true) }
+}
+
 extension View {
     /// A list that looks like the pages made of cards: 16 between cards, 28 above a heading.
     /// `isHeaded` when it opens with a heading, which brings its own space.
     func cardList(isHeaded: Bool = false) -> some View {
         listSectionSpacing(16)
+            .labelStyle(RowLabelStyle())
             .contentMargins(.top, isHeaded ? 0 : 12, for: .scrollContent)
             .environment(\.defaultMinListHeaderHeight, 0)
             .scrollContentBackground(.hidden)
@@ -282,11 +311,23 @@ extension View {
     func isFirstLine(_ size: CGFloat = 17, _ style: Font.TextStyle = .body) -> some View { modifier(IsFirstLine(size, style)) }
 }
 
+/// A row that opens with a symbol: all of them the same size, in one column, level with the first line of what they stand for.
+struct RowLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstLine, spacing: 14) {
+            configuration.icon.font(.system(size: 17, weight: .medium)).imageScale(.medium).frame(width: 26)
+            configuration.title.isFirstLine()
+        }
+    }
+}
+
 // MARK: - Buttons
 
 /// The one thing to press. In the colour of the hour when it is time, clear when it can wait.
 struct PrimaryButtonStyle: ButtonStyle {
     var isSolid = true
+    /// For what can’t be had back.
+    var isDestructive = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -298,16 +339,17 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 56)
             .contentShape(.capsule)
-            .modifier(Solid(isSolid: isSolid))
+            .modifier(Solid(isSolid: isSolid, isDestructive: isDestructive))
             .opacity(isEnabled ? 1 : 0.4)
     }
 
     private struct Solid: ViewModifier {
         let isSolid: Bool
+        let isDestructive: Bool
         @Environment(Store.self) private var store
 
         func body(content: Content) -> some View {
-            content.glassEffect(isSolid ? .regular.tint(store.fill).interactive() : .regular.interactive(), in: .capsule)
+            content.glassEffect(isSolid ? .regular.tint(isDestructive ? Color(red: 0.78, green: 0.22, blue: 0.24) : store.fill).interactive() : .regular.interactive(), in: .capsule)
         }
     }
 }
@@ -315,6 +357,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 extension ButtonStyle where Self == PrimaryButtonStyle {
     static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
     static func primary(isSolid: Bool) -> PrimaryButtonStyle { PrimaryButtonStyle(isSolid: isSolid) }
+    static var destructive: PrimaryButtonStyle { PrimaryButtonStyle(isDestructive: true) }
 }
 
 /// A round glass button with one symbol.
@@ -342,12 +385,14 @@ struct Tick: View {
     let isOn: Bool
     var symbol = "checkmark.circle.fill"
     @Environment(Store.self) private var store
+    private var isNight: Bool { store.sky.isDark }
 
     var body: some View {
         Image(systemName: isOn ? symbol : "circle")
             .font(.system(size: 24, weight: isOn ? .medium : .light))
             .symbolRenderingMode(isOn ? .palette : .monochrome)
-            .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.tertiary), store.fill)
+            // White at night, as the moon is: the accent is too near the colour of the card.
+            .foregroundStyle(!isOn ? AnyShapeStyle(.tertiary) : AnyShapeStyle(isNight ? Color(store.sky.ground) : .white), isNight ? .white : store.fill)
             .contentTransition(.symbolEffect(.replace))
     }
 }
@@ -379,6 +424,66 @@ extension View {
 
     func over(_ isOpen: Binding<Bool>, @ViewBuilder page: @escaping () -> some View) -> some View {
         over(Binding(get: { isOpen.wrappedValue ? Opened() : nil }, set: { isOpen.wrappedValue = $0 != nil })) { _ in page() }
+    }
+}
+
+/// What can be answered to a question.
+struct Choice {
+    enum Kind { case main, destructive, plain }
+    let name: String
+    let kind: Kind
+    let act: () -> Void
+
+    init(_ name: String, _ kind: Kind = .main, act: @escaping () -> Void = {}) {
+        self.name = name
+        self.kind = kind
+        self.act = act
+    }
+}
+
+private struct Asking: ViewModifier {
+    let title: String
+    let line: String?
+    @Binding var isPresented: Bool
+    let answers: [Choice]
+    @Environment(Store.self) private var store
+    @State private var height: CGFloat = 300
+    @State private var chosen: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        // What was chosen waits for the sheet to be gone, since it often closes the page below as well.
+        content.sheet(isPresented: $isPresented, onDismiss: { let act = chosen; chosen = nil; act?() }) {
+            VStack(alignment: .leading, spacing: 0) {
+                Prose(title).display()
+                if let line { Prose(line).underTitle() }
+                GlassEffectContainer(spacing: 12) {
+                    VStack(spacing: 12) {
+                        ForEach(answers, id: \.name) { answer in
+                            Button(answer.name) { chosen = answer.act; isPresented = false }
+                                .buttonStyle(answer.kind == .destructive ? .destructive : .primary(isSolid: answer.kind == .main))
+                        }
+                    }
+                }
+                .padding(.top, 28)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sheetMargins(bottom: 8)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .presentationDetents([.height(height)])
+            .sheetSurface(store.sky)
+        }
+    }
+}
+
+extension View {
+    /// A question that has to be answered first, in a sheet as large as it needs. Pulled down, nothing happens.
+    func asking(_ title: String, _ line: String? = nil, isPresented: Binding<Bool>, _ answers: Choice...) -> some View {
+        modifier(Asking(title: title, line: line, isPresented: isPresented, answers: answers))
+    }
+    func asking(_ title: String, isPresented: Binding<Bool>, _ answers: [Choice]) -> some View {
+        modifier(Asking(title: title, line: nil, isPresented: isPresented, answers: answers))
     }
 }
 

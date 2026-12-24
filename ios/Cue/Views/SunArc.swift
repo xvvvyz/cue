@@ -1,15 +1,18 @@
 import SwiftUI
 
 /// Today, with the sun where the day has got to and a dot for everything in it. Drag
-/// the sun to look back or ahead; it settles on the nearest thing.
+/// the sun to look back or ahead; it settles on the nearest thing, or on the present.
 struct SunArc: View {
     let tasks: [CueTask]
     /// What is shown below.
     let shown: String?
-    let pick: (CueTask) -> Void
+    /// Nothing when the sun is back where it is.
+    let pick: (CueTask?) -> Void
     @Environment(Store.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDragging = false
+    /// How wide the time is.
+    @State private var width: CGFloat = 60
 
     private func f(_ minute: Int) -> Double { min(1, max(0, Double(minute - store.wake) / Double(max(1, store.bed - store.wake)))) }
 
@@ -18,43 +21,30 @@ struct SunArc: View {
             let size = geo.size
             ZStack {
                 horizon.position(x: size.width / 2, y: ground(size))
-                Heavens(f: f(store.glance ?? store.now.minute), isDark: store.sky.isDark, radius: isDragging ? 18 : 14, marks: tasks.map { f($0.minute) }, now: store.glance == nil ? nil : f(store.now.minute))
+                Heavens(f: f(store.glance ?? store.now.minute), isDark: store.sky.isDark, radius: isDragging ? 18 : 14, marks: tasks.map { f($0.minute) }, now: store.glance == nil ? nil : f(store.now.minute), course: store.course, moon: Moon(from: store.place))
                     .animation(isDragging || reduceMotion ? nil : .smooth(duration: 0.6), value: store.glance)
                     .animation(.snappy, value: isDragging)
             }
             // Over the arc and not beside it, so that large words do not move it off the horizon.
-            .overlay(alignment: .top) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(clock(store.wake))
-                    Spacer()
-                    Text(clock(store.bed))
-                }
-                .font(.system(.headline, design: .rounded, weight: .bold)).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-                // Any larger and they would be on the card below.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .padding(.horizontal, 20)
-                // Clear of the sun when it is down there.
-                .padding(.top, ground(size) + 17)
-                .accessibilityHidden(true)
-            }
+            .overlay(alignment: .top) { times(size).padding(.top, ground(size) + 17).accessibilityHidden(true) }
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 8)
                     .onChanged { drag in
                         isDragging = true
                         store.glance = store.wake + Int(Orbit.fraction(drag.location.x, in: size) * Double(store.bed - store.wake))
-                        if let near = nearest(store.glance!) , near.id != shown { pick(near) }
+                        // Also when it is what is shown already: the sun has left the present, and there has to be a way back.
+                        if let near = nearest(store.glance!) { pick(near) }
                     }
                     .onEnded { _ in
                         isDragging = false
-                        settle()
+                        settle(size)
                     }
             )
             .simultaneousGesture(SpatialTapGesture().onEnded { tap in
                 store.glance = store.wake + Int(Orbit.fraction(tap.location.x, in: size) * Double(store.bed - store.wake))
                 if let near = nearest(store.glance!) { pick(near) }
-                settle()
+                settle(size)
             })
         }
         .sensoryFeedback(.selection, trigger: shown) { _, _ in store.glance != nil }
@@ -69,7 +59,37 @@ struct SunArc: View {
         }
     }
 
-    /// Where the sun comes up and goes down.
+    /// The time, under the sun and along with it, between waking and bed. Whichever of those it gets to makes way.
+    private func times(_ size: CGSize) -> some View {
+        let minute = store.glance ?? store.now.minute, margin: CGFloat = 20
+        let x = min(size.width - margin - width / 2, max(margin + width / 2, Orbit.point(f(minute), in: size).x))
+        // The ends are smaller than the time, so one as wide as that is surely clear.
+        let isFirst = x - width / 2 < margin + width + 4, isLast = x + width / 2 > size.width - margin - width - 4
+        return ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(clock(store.wake)).opacity(isFirst ? 0 : 0.72)
+                Spacer()
+                Text(clock(store.bed)).opacity(isLast ? 0 : 0.72)
+            }
+            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+            .padding(.horizontal, margin)
+            Text(clock(minute))
+                .font(.system(.body, design: .rounded, weight: .bold))
+                .contentTransition(.numericText(value: Double(minute)))
+                .fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .offset(x: x - width / 2)
+        }
+        .monospacedDigit()
+        .frame(height: 24, alignment: .top)
+        // Any larger and they would be on the card below.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .animation(isDragging || reduceMotion ? nil : .smooth(duration: 0.6), value: minute)
+        .animation(.smooth(duration: 0.2), value: isFirst)
+        .animation(.smooth(duration: 0.2), value: isLast)
+    }
+
+    /// The horizon, where the sun comes up and goes down.
     private func ground(_ size: CGSize) -> CGFloat { Orbit.point(0, in: size).y }
 
     /// Gives the ends of the arc something to stand on, and the times something to hang from.
@@ -88,8 +108,16 @@ struct SunArc: View {
         return text
     }
 
-    private func nearest(_ minute: Int) -> CueTask? { tasks.min { abs($0.minute - minute) < abs($1.minute - minute) } }
-    private func settle() { if let g = store.glance, let near = nearest(g) { withAnimation(.smooth(duration: 0.35)) { store.glance = near.minute } } }
+    private func nearest(_ minute: Int) -> CueTask? { tasks.nearest(Double(minute)) { Double($0.minute) } }
+    private func settle(_ size: CGSize) {
+        guard let g = store.glance else { return }
+        func away(_ minute: Int) -> CGFloat { abs(Orbit.point(f(minute), in: size).x - Orbit.point(f(g), in: size).x) }
+        let near = nearest(g), back = away(store.now.minute)
+        withAnimation(.smooth(duration: 0.35)) {
+            // Dropped on the present, or nearer to it than to anything else.
+            if back < 16 || back < near.map({ away($0.minute) }) ?? .infinity { store.glance = nil; pick(nil) } else { store.glance = near?.minute }
+        }
+    }
 }
 
 /// The sun going round, for while there is nothing to show yet.

@@ -82,7 +82,8 @@ struct SessionButtons: View {
         if state.isHolding {
             button("Stop early", .log)
         } else if state.isResting {
-            HStack(spacing: 10) { button("+30 s", .more); if let title = state.button { button(title, .log) } }
+            // Two of them have room for "Set done", and one by itself for how many reps too.
+            HStack(spacing: 10) { button("+30 s", .more); if let title = state.button { button(String(title.prefix { $0 != "," }), .log) } }
         } else if let title = state.button {
             if state.distance == nil { button(title, .log, isMain: true) } else { button(title, title == "Pause" ? .pause : .resume, isMain: title != "Pause") }
         }

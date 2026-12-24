@@ -97,7 +97,7 @@ struct Waiting: View {
     let what: String
     init(_ what: String) { self.what = what }
 
-    var body: some View { HStack(spacing: 12) { ProgressView(); Text(what) } }
+    var body: some View { HStack(alignment: .firstLine, spacing: 12) { ProgressView(); Text(what).isFirstLine() } }
 }
 
 /// Names on the left, amounts on the right.
@@ -158,19 +158,91 @@ struct Figures: View {
     }
 }
 
-/// The weeks so far as bars, this one in full colour.
+/// The weeks so far as bars, this one in full colour. A finger on them picks another, for the number above to follow.
 struct WeekBars: View {
     let weeks: [Point]
     var unit = ""
+    @Binding var picked: String?
+    /// What to say of the week under the bars, across from where they begin.
+    var note: String?
 
     var body: some View {
-        Chart(weeks) { w in
-            BarMark(x: .value("Week", w.day), y: .value("Amount", w.value), width: .ratio(0.62))
-                .cornerRadius(4)
-                .foregroundStyle(.tint.opacity(w.day == weeks.last?.day ? 1 : 0.32))
+        VStack(spacing: 8) {
+            Chart(weeks) { w in
+                BarMark(x: .value("Week", w.day), y: .value("Amount", w.value), width: .ratio(0.62))
+                    .cornerRadius(4)
+                    .foregroundStyle(.tint.opacity(w.day == picked ?? weeks.last?.day ? 1 : 0.32))
+            }
+            .chartXSelection(value: $picked)
+            .sensoryFeedback(.selection, trigger: picked) { _, new in new != nil }
+            .chartXAxis(.hidden)
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(Format.number(n) + unit).font(.subheadline) } } } }
+            .frame(height: note == nil ? 100 : 120)
+            .accessibilityHidden(true)
+            if let note, let first = weeks.first {
+                HStack {
+                    Text(Format.date(first.day))
+                    Spacer()
+                    Text(note)
+                }
+                .font(.subheadline).foregroundStyle(.quiet)
+            }
         }
-        .chartXAxis(.hidden)
-        .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(Format.number(n) + unit).font(.subheadline) } } } }
+        .padding(.top, 16)
+    }
+}
+
+/// A stretch of the line of a chart, with a wash under it down to a floor when it has one.
+struct ChartLine<X: Plottable>: ChartContent {
+    let x: PlottableValue<X>
+    let y: Double
+    var floor: Double?
+
+    var body: some ChartContent {
+        if let floor {
+            AreaMark(x: x, yStart: .value("From", floor), yEnd: .value("To", y))
+                .interpolationMethod(.monotone).foregroundStyle(.linearGradient(colors: [.accentColor.opacity(0.24), .accentColor.opacity(0)], startPoint: .top, endPoint: .bottom))
+        }
+        LineMark(x: x, y: .value("To", y))
+            .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)).foregroundStyle(.tint)
+    }
+}
+
+/// The point of a chart its number is of. Under a finger it has a line through it.
+struct ChartPoint<X: Plottable>: ChartContent {
+    let x: PlottableValue<X>
+    let y: Double
+    var isPicked = true
+
+    var body: some ChartContent {
+        if isPicked { RuleMark(x: x).lineStyle(StrokeStyle(lineWidth: 1.5)).foregroundStyle(.primary.opacity(0.28)) }
+        PointMark(x: x, y: .value("To", y)).symbolSize(110).foregroundStyle(.tint)
+    }
+}
+
+/// One of a few, side by side, in the size of the text around it.
+struct Switcher<Value: Hashable>: View {
+    let options: [(Value, String)]
+    @Binding var value: Value
+    @Namespace private var space
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.0) { option, name in
+                let isOn = option == value
+                Button { withAnimation(.snappy) { value = option } } label: {
+                    Text(name).fontWeight(isOn ? .semibold : .regular).foregroundStyle(isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 38).contentShape(.capsule)
+                        .background { if isOn { CardFill().clipShape(.capsule).shadow(color: .black.opacity(0.08), radius: 3, y: 1).matchedGeometryEffect(id: "on", in: space) } }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(.primary.opacity(0.07), in: .capsule)
+        .sensoryFeedback(.selection, trigger: value)
     }
 }
 
@@ -222,6 +294,18 @@ struct NumberField: View {
     }
 }
 
+/// When they get up.
+struct WakePicker: View {
+    @Binding var time: Int
+
+    var body: some View {
+        Picker("Wake up", selection: $time) {
+            // Whatever is set now is in the list, even between quarter hours.
+            ForEach(Array(Set(stride(from: 240, through: 660, by: 15)).union([time])).sorted(), id: \.self) { Text(Format.clock($0)).tag($0) }
+        }
+    }
+}
+
 /// When in the day to train.
 struct TrainPicker: View {
     @Binding var time: String
@@ -267,5 +351,24 @@ extension Binding where Value == Int {
             let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
             wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         })
+    }
+}
+
+extension View {
+    /// Fills a page with what it last showed, then with what the server has, and again when it is pulled down.
+    func keeps<T: Codable>(_ shown: Binding<T?>, _ page: Kept) -> some View { modifier(Keeping(shown: shown, page: page)) }
+}
+
+private struct Keeping<T: Codable>: ViewModifier {
+    @Binding var shown: T?
+    let page: Kept
+    @Environment(Store.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            // Here and not with the state, which is made anew for every link to the page.
+            .onAppear { if shown == nil { shown = page.read() } }
+            .task { await store.renew($shown, page) }
+            .refreshable { await store.renew($shown, page) }
     }
 }

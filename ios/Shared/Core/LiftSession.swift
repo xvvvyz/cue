@@ -8,8 +8,15 @@ struct LiftSession: Codable, Equatable {
         var warmups: [LiftDetail.Warmup]
         /// Warm-up sets done.
         var warmed = 0
+        /// Where the rest of the warm-up was left out.
+        var skipped: Int?
+        /// The warm-up sets that were really done.
+        var warm: Int { min(warmed, skipped ?? warmed) }
         /// Reps of each set, nil until it is done.
         var sets: [Int?]
+        /// When each set was done, in epoch milliseconds, as far as they have been. Likewise for the warm-up.
+        var times: [Double?]?
+        var warmTimes: [Double?]?
         /// The weight of each set, where they differ.
         var loads: [Double]?
         var isDone: Bool { !sets.contains { $0 == nil } }
@@ -19,6 +26,7 @@ struct LiftSession: Codable, Equatable {
         /// What is on the bar for the set that is next.
         var loaded: Double { isWarming ? warmups[warmed].weight : next.map(load) ?? loads?.max() ?? weight }
         func load(_ set: Int) -> Double { loads?[set] ?? weight }
+        func loaded(_ look: Look?) -> Double { look.map { $0.isWarmup ? warmups[$0.set].weight : load($0.set) } ?? loaded }
         var share: Double {
             let all = warmups.count + sets.count
             let done = (isWarming ? warmed : isStarted ? warmups.count : warmed) + sets.count { $0 != nil }
@@ -35,6 +43,8 @@ struct LiftSession: Codable, Equatable {
         /// Seconds to rest after a set, while there are others to do.
         func rest(after set: Int) -> Int { set < sets.count - 1 ? plan.work?[set].rest ?? plan.rest : plan.rest }
     }
+    /// A set that is looked at while another is next, to see what is on the bar for it.
+    struct Look: Equatable { var entry: Int; var isWarmup: Bool; var set: Int }
     /// A set held for time: whose it is, and when it is over.
     struct Hold: Codable, Equatable { var entry: Int; var ends: Date }
     var task: String
@@ -73,12 +83,16 @@ struct LiftSession: Codable, Equatable {
         return order.first { !entries[$0].isDone }
     }
 
+    /// To the next exercise with sets left, once this one is done.
+    mutating func goOn() { if entries[current].isDone, let next = upNext { current = next } }
+
     /// Does the next set of the current exercise in full, and starts the rest. One that is
     /// held for time starts first, and a second press lets go early.
     mutating func log(_ reps: Int? = nil, now: Date = Date()) {
         guard entries.indices.contains(current), entries[current].next != nil else { return }
         let plan = entries[current].plan
         if entries[current].isWarming {
+            entries[current].warmTimes = Self.stamped(entries[current].warmTimes, entries[current].warmed, now)
             entries[current].warmed += 1
             // Changing the plates is rest enough, until the real weight.
             restEnds = entries[current].isWarming ? nil : now.addingTimeInterval(TimeInterval(min(90, plan.rest)))
@@ -103,8 +117,17 @@ struct LiftSession: Codable, Equatable {
         hold = nil
         guard let set = entries[entry].next else { return }
         entries[entry].sets[set] = reps
+        entries[entry].times = Self.stamped(entries[entry].times, set, time)
         startRest(after: set, of: entry, at: time)
-        if entries[entry].isDone, current == entry, let next = upNext { current = next }
+        if current == entry { goOn() }
+    }
+
+    /// With the moment one was done, or without when it no longer is.
+    private static func stamped(_ times: [Double?]?, _ i: Int, _ at: Date?) -> [Double?] {
+        var times = times ?? []
+        while times.count <= i { times.append(nil) }
+        times[i] = at?.epoch
+        return times
     }
 
     private mutating func startRest(after set: Int, of entry: Int, at time: Date) {
@@ -113,9 +136,34 @@ struct LiftSession: Codable, Equatable {
         restEnds = entries[entry].isDone || rest == 0 ? nil : time.addingTimeInterval(TimeInterval(rest))
     }
 
+    /// The look, while it is at another set than the one that is next anyway.
+    func shown(_ look: Look?, of entry: Int) -> Look? {
+        guard let look, look.entry == entry, entries.indices.contains(entry) else { return nil }
+        let e = entries[entry]
+        guard look.isWarmup else { return e.isWarming && look.set < e.sets.count ? look : nil }
+        return look.set < e.warmups.count && !(e.isWarming && look.set == e.warmed) ? look : nil
+    }
+
+    /// A warm-up set further on is done, and with it those before.
+    mutating func log(warmup set: Int, now: Date = Date()) {
+        guard entries[current].isWarming, set < entries[current].warmups.count else { return }
+        entries[current].warmed = set
+        log(now: now)
+    }
+
     /// Tapping a warm-up set: done up to there, or no longer.
-    mutating func tapWarmup(_ entry: Int, _ set: Int) { entries[entry].warmed = entries[entry].warmed > set ? set : set + 1 }
-    mutating func skipWarmup() { entries[current].warmed = entries[current].warmups.count }
+    mutating func tapWarmup(_ entry: Int, _ set: Int, now: Date = Date()) {
+        let e = entries[entry]
+        entries[entry].skipped = nil
+        let isDone = e.skipped == nil && e.warmed <= set
+        entries[entry].warmed = e.skipped.map { min($0, set) } ?? (isDone ? set + 1 : set)
+        if isDone { entries[entry].warmTimes = Self.stamped(e.warmTimes, set, now) } else { entries[entry].warmTimes = e.warmTimes.map { Array($0.prefix(set)) } }
+    }
+    mutating func skipWarmup() {
+        guard entries[current].isWarming else { return }
+        entries[current].skipped = entries[current].warmed
+        entries[current].warmed = entries[current].warmups.count
+    }
 
     /// A new working weight, with the warm-up that leads to it.
     mutating func load(_ entry: Int, _ weight: Double) {
@@ -124,8 +172,8 @@ struct LiftSession: Codable, Equatable {
         // Sets that are done were done with what they were done with.
         entries[entry].loads = e.plan.loads(at: entries[entry].weight, rack)?.enumerated().map { i, new in e.sets[i] != nil ? e.load(i) : new }
         guard e.plan.equipment == "barbell", !e.plan.timed, !e.isStarted else { return }
-        entries[entry].warmups = Array(rack.warmups(to: entries[entry].load(0)).dropFirst(entry == 0 ? 0 : 1))
-        entries[entry].warmed = min(e.warmed, entries[entry].warmups.count)
+        entries[entry].warmups = Array(e.warmups.prefix(e.warm) + rack.warmups(to: entries[entry].load(0)).dropFirst((entry == 0 ? 0 : 1) + e.warm))
+        entries[entry].warmed = e.skipped == nil ? e.warmed : entries[entry].warmups.count
     }
 
     /// A little more or less on the bar. Where the sets differ it is for the one that is next,
@@ -176,6 +224,7 @@ struct LiftSession: Codable, Equatable {
         if let reps = entries[entry].sets[set] {
             let less = plan.timed ? reps - 10 : reps - 1
             entries[entry].sets[set] = less < 0 ? nil : less
+            if less < 0 { entries[entry].times = Self.stamped(entries[entry].times, set, nil) }
             if less >= 0 { restLonger(ifMissed: set, of: entry, at: now) }
         } else {
             put(entry, set, entries[entry].goal(set), now: now)
@@ -187,6 +236,7 @@ struct LiftSession: Codable, Equatable {
         let old = entries[entry].sets[set], least = entries[entry].least(set), rest = TimeInterval(entries[entry].rest(after: set))
         if hold?.entry == entry { hold = nil }
         entries[entry].sets[set] = reps
+        if old == nil || reps == nil { entries[entry].times = Self.stamped(entries[entry].times, set, reps == nil ? nil : now) }
         guard let reps else { return }
         if old == nil { startRest(after: set, of: entry, at: now) }
         restLonger(ifMissed: set, of: entry, at: now)
@@ -207,7 +257,7 @@ struct LiftSession: Codable, Equatable {
         if hold?.entry == entry { hold = nil }
         for set in sets where entries[entry].sets[set] == nil { entries[entry].sets[set] = 0 }
         if entries[entry].isDone { restEnds = nil }
-        if entries[entry].isDone, current == entry, let next = upNext { current = next }
+        if current == entry { goOn() }
     }
 
     /// Everything done as planned, for a workout that was only ticked off.
@@ -215,10 +265,16 @@ struct LiftSession: Codable, Equatable {
         for i in entries.indices { entries[i].sets = entries[i].sets.indices.map { entries[i].least($0) } }
     }
 
+    /// One for each set, or nothing when none is known.
+    private static func whole(_ times: [Double?]?, _ count: Int) -> [Double?]? {
+        guard let times, times.prefix(count).contains(where: { $0 != nil }) else { return nil }
+        return (0..<count).map { $0 < times.count ? times[$0] : nil }
+    }
+
     func result(now: Date = Date()) -> LiftResult {
         LiftResult(
             startedAt: startedAt.epoch, endedAt: now.epoch,
-            exercises: entries.map { .init(name: $0.plan.name, weight: $0.weight, target: $0.plan.reps, reps: $0.sets.map { $0 ?? 0 }, weights: $0.loads) },
+            exercises: entries.map { .init(name: $0.plan.name, weight: $0.weight, target: $0.plan.reps, reps: $0.sets.map { $0 ?? 0 }, weights: $0.loads, warmups: Array($0.warmups.prefix($0.warm)), at: Self.whole($0.times, $0.sets.count), warmAt: Self.whole($0.warmTimes, $0.warm)) },
             deload: isDeload
         )
     }

@@ -1,10 +1,10 @@
-import { db, patchHealth, putTask, putWeight, putWorkout, setUndo, taskById, tz, weighIns } from './db.ts';
+import { db, healthSince, patchHealth, putTask, putWeight, putWorkout, setUndo, taskById, tz, weighIns, workoutsSince } from './db.ts';
 import { isWeight, weigh } from './actions.ts';
 import { knownRun } from './runs.ts';
 import { dayOf, today as dayNow } from './now.ts';
 import { layOut } from './tasks.ts';
-import { addDays, civil } from './time.ts';
-import { Bad } from './types.ts';
+import { addDays, civil, monday, weeksTo } from './time.ts';
+import { Bad, STRENGTH } from './types.ts';
 
 // What a watch records, by way of Apple Health, which the phone reads and sends.
 
@@ -31,11 +31,45 @@ export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, clim
   if (task?.status === 'todo') { putTask({ ...task, status: 'done', doneAt: endedAt }); setUndo(task.id, { workout: id }); }
 }
 
+export type WatchWorkout = { id: string; type: string; name: string; startedAt: number; endedAt: number; seconds: number; meters?: number; hr?: number; kcal?: number };
+
+/** Any other workout the watch recorded. Weights done in Cue that day are on record already, set by set. */
+function logOther({ id, type, name, startedAt, endedAt, seconds, meters, hr, kcal }: WatchWorkout) {
+  if (!(endedAt > startedAt + 5 * 60_000)) return;
+  const day = dayOf(startedAt);
+  if (type === STRENGTH && workoutsSince(day, 'lift', day).length) return;
+  putWorkout({ id, day, kind: 'other', name: String(name).slice(0, 40), startedAt, endedAt, data: { type: String(type).slice(0, 40), seconds, meters, hr, kcal } });
+}
+
+/** Everything they did, the latest first, and what it came to each week. */
+export function workouts() {
+  const all = workoutsSince();
+  const seconds = (w: (typeof all)[number]): number => w.data.seconds ?? Math.max(0, w.endedAt - w.startedAt) / 1000;
+  const weeks = weeksTo(dayNow(), 12), recent = all.filter((w) => w.day >= weeks[0]!);
+  return {
+    weeks: weeks.map((day) => {
+      const week = recent.filter((w) => monday(w.day) === day);
+      return { day, minutes: Math.round(week.reduce((s, w) => s + seconds(w), 0) / 60), count: week.length };
+    }),
+    workouts: all.map((w) => ({
+      id: w.id, day: w.day, type: w.kind === 'other' ? (w.data.type as string) : w.kind, name: w.name, startedAt: w.startedAt, endedAt: w.endedAt, seconds: seconds(w),
+      meters: w.data.meters ?? null, hr: w.data.hr ?? null, kcal: w.data.kcal ?? null,
+    })).reverse(),
+  };
+}
+
+/** Every night on record, the oldest first. */
+export const nights = () => healthSince('').filter((h) => h.sleepMinutes).map((h) => ({
+  day: h.day, minutes: h.sleepMinutes!, bedAt: h.bedAt ?? null, wokeAt: h.wokeAt ?? null, hrv: h.hrv ?? null, restingHr: h.restingHr ?? null,
+}));
+
 export type AppleHealth = {
   nights: { bedAt: number; wokeAt: number; minutes: number; hrv?: number }[];
   days: { day: string; restingHr?: number; steps?: number }[];
   weights: { at: number; kg: number }[];
   runs: WatchRun[];
+  /** All that are not runs. An older app does not send them. */
+  workouts?: WatchWorkout[];
 };
 
 /** The last month of Apple Health, or a year before that. The phone may send all of it again, so nothing here may depend on it being new. */
@@ -61,5 +95,6 @@ export const logApple = db.transaction((a: AppleHealth) => {
     weighed.add(day);
   }
   for (const r of a.runs) logRun({ ...r, id: `apple:${r.id}` });
+  if (Array.isArray(a.workouts)) for (const w of a.workouts) logOther({ ...w, id: `apple:${w.id}` });
   layOut();
 });

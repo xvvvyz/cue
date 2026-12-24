@@ -24,7 +24,7 @@ struct AppleHealthView: View {
                         .buttonStyle(.primary).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
             } footer: {
-                if health.isOn { Prose("Something missing? Settings → Privacy & Security → Health → Cue.").foregroundStyle(.primary) }
+                if health.isOn { Footnote("Something missing? Settings → Privacy & Security → Health → Cue.") }
             }
         }
         .disabled(isBusy)

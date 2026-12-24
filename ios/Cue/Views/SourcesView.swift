@@ -8,6 +8,9 @@ struct SourcesView: View {
         ("Training", "World Health Organization, 2020", 33_239_350),
         ("Sleep", "American Academy of Sleep Medicine, 2015", 26_039_963),
         ("Last coffee", "Gardiner and others, 2023", 36_870_101),
+        ("Food over a cycle", "Tucker and others, 2025", 39_008_822),
+        ("Lifting over a cycle", "D’Souza and others, 2026", 42_160_459),
+        ("Heart rate over a cycle", "Jasinski and others, 2024", 39_715_818),
     ]
 
     var body: some View {
@@ -20,7 +23,7 @@ struct SourcesView: View {
                     .buttonStyle(.plain)
                 }
             } footer: {
-                Prose("Cue isn’t medical advice. Ask your doctor before big changes to how you eat or train.").foregroundStyle(.primary)
+                Footnote("Cue isn’t medical advice. Ask your doctor before big changes to how you eat or train.")
             }
         }
         .navigationTitle("Sources")

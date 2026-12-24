@@ -1,9 +1,9 @@
-import { tasksBetween, workoutsSince } from './db.ts';
+import { get, tasksBetween, workoutsSince } from './db.ts';
 import { around, races } from './races.ts';
 import { addDays, weekday } from './time.ts';
 import { afterBreak, deloadWeek, easeBack, planTraining, type Session } from './training.ts';
 import { isTravelDay } from './trips.ts';
-import type { Profile, Program } from './types.ts';
+import { STRENGTH, type Profile, type Program } from './types.ts';
 
 // What a day has in it, and when.
 
@@ -15,7 +15,11 @@ function trainingHistory(today: string) {
   const done = new Map<string, Session>();
   const skipped = new Map<string, Session>();
   const mark = (m: Map<string, Session>, day: string, change: Partial<Session>) => m.set(day, { lift: false, run: null, ...m.get(day), ...change });
-  for (const w of workoutsSince(addDays(today, -8))) mark(done, w.day, w.kind === 'lift' ? { lift: true } : { run: w.data.run ?? 'easy' });
+  for (const w of workoutsSince(addDays(today, -8))) {
+    if (w.kind === 'run') mark(done, w.day, { run: w.data.run ?? 'easy' });
+    // Weights lifted without Cue take a day to recover from all the same. Today's is still theirs to tick off.
+    else if (w.kind === 'lift' || (w.data.type === STRENGTH && w.day < today)) mark(done, w.day, { lift: true });
+  }
   for (const t of tasksBetween(addDays(today, -8), today)) {
     if (t.kind !== 'lift' && t.kind !== 'run') continue;
     const change = t.detail.type === 'run' ? { run: t.detail.run } : { lift: true };
@@ -28,7 +32,8 @@ function trainingHistory(today: string) {
 export function trainingWeek(p: Profile, today: string, count = AHEAD) {
   const { done, skipped } = trainingHistory(today);
   const list = races();
-  return planTraining(p, today, count, done, skipped, isTravelDay, (day) => around(day, list));
+  const asked = get('asked') ?? {};
+  return planTraining(p, today, count, done, skipped, isTravelDay, (day) => around(day, list), (day) => asked[day]);
 }
 
 /** The last day the program was lifted before a day. What was done in a hotel gym does not hold a squat. */

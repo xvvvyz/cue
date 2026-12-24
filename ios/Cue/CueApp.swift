@@ -32,6 +32,7 @@ struct CueApp: App {
             switch phase {
             case .active:
                 store.start()
+                Whereabouts.shared.look()
                 Task { await AppleHealth.shared.sync() }
             case .background:
                 store.stop()

@@ -27,7 +27,7 @@ struct MedalSheet: View {
                 Text("\(medals.count) new medals").display().padding(.top, 28)
             }
             Spacer(minLength: 24)
-            if isNew { Button("Done") { dismiss() }.buttonStyle(.primary) }
+            if isNew { Button("Nice") { dismiss() }.buttonStyle(.primary) }
         }
         .frame(maxWidth: .infinity)
         .opacity(isShown ? 1 : 0)

@@ -169,7 +169,8 @@ function routesOf(ids: string[]) {
 const sum = (all: Workout[], amount: (w: Workout) => number) => all.reduce((s, w) => s + amount(w), 0);
 
 function work(today: string) {
-  const all = workoutsSince();
+  // A walk is good, and not training.
+  const all = workoutsSince().filter((w) => w.kind !== 'other' || w.data.type !== 'walking');
   const lifts = all.filter((w) => w.kind === 'lift');
   const runs = all.filter((w) => w.kind === 'run');
   const program = get('program');
@@ -211,10 +212,10 @@ function work(today: string) {
   const ahead = medals.filter((m) => !m.day && (m.share > 0 || m.kind === 'streak' || m.kind === 'workouts')).sort((a, b) => b.share - a.share);
   const next = ahead.filter((m, i) => m.kind !== 'plates' || ahead.findIndex((x) => x.kind === 'plates') === i).slice(0, 3);
 
-  const fast = records(runs);
+  const fast = records(runs), weeks = weeksTo(today, 12), recent = all.filter((w) => w.day >= weeks[0]!);
   return {
     streak: { days: row.now, best: row.best, week: range(addDays(today, -6), today).map((day) => ({ day, state: states.get(day) ?? ('off' as const) })) },
-    weeks: weeksTo(today, 12).map((day) => ({ day, minutes: Math.round(sum(all.filter((w) => monday(w.day) === day), minutes)) })),
+    weeks: weeks.map((day) => ({ day, minutes: Math.round(sum(recent.filter((w) => monday(w.day) === day), minutes)) })),
     week: { workouts: now.length, left, lifted: Math.round(sum(now, (w) => lifted.get(w.id) ?? 0)), meters: Math.round(sum(now, (w) => (w.kind === 'run' ? w.data.meters : 0))) },
     /** The most weight moved in one workout. */
     most: Math.round(Math.max(0, ...lifted.values())),

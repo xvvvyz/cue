@@ -2,7 +2,8 @@ import { Database } from 'bun:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DayHealth, Detail, Food, Location, Plan, Profile, Program, Race, Task, Trip } from './types.ts';
+import type { Cycle } from './cycle.ts';
+import type { DayHealth, Detail, Food, Location, Plan, Profile, Program, Race, RunType, Task, Trip } from './types.ts';
 
 export const DATA_DIR = process.env.DATA_DIR ?? './data';
 mkdirSync(DATA_DIR, { recursive: true });
@@ -42,6 +43,9 @@ db.exec(`
 // Made before devices were seen.
 if (!db.query<{ name: string }, []>('PRAGMA table_info(devices)').all().some((c) => c.name === 'seen')) db.exec('ALTER TABLE devices ADD COLUMN seen INTEGER');
 
+/** False or null: moved away from that day. */
+export type Asked = { lift?: boolean; run?: RunType | null };
+
 type KV = {
   profile: Profile;
   program: Program;
@@ -54,12 +58,16 @@ type KV = {
   adaptedAt: string;
   trips: Trip[];
   races: Race[];
+  /** Training they moved, by day: what a day has, or no longer has, whatever the week would give it. */
+  asked: Record<string, Asked>;
   /** Days off sick or hurt. */
   rests: { from: string; to: string }[];
   /** The time zone they live in. */
   home: string;
   /** Minutes the body was behind the clock on the day the time zone changed. */
   lag: { minutes: number; day: string };
+  /** Their periods, for those who track them. */
+  cycle: Cycle;
   /** How long planning took last time, in seconds. */
   planTook: number;
 };
@@ -137,7 +145,8 @@ export function putStock(s: Stock) {
 }
 
 export type Workout = {
-  id: string; day: string; kind: 'lift' | 'run'; name: string; startedAt: number; endedAt: number; data: any;
+  /** `other` is what only a watch knows of: that it was, and not what was done. */
+  id: string; day: string; kind: 'lift' | 'run' | 'other'; name: string; startedAt: number; endedAt: number; data: any;
   /** Has a route. */
   mapped: boolean;
 };

@@ -39,6 +39,8 @@ struct Moment: Equatable {
         guard let x = date(day: a, minute: 720), let y = date(day: b, minute: 720) else { return 0 }
         return Int((y.timeIntervalSince(x) / 86_400).rounded())
     }
+
+    static func day(_ day: String, plus days: Int) -> String? { date(day: day, minute: 720).flatMap { Calendar.current.date(byAdding: .day, value: days, to: $0) }.map { name($0) } }
 }
 
 // MARK: - What to do now
@@ -79,6 +81,11 @@ struct LiftResult: Codable, Equatable {
         var reps: [Int]
         /// What each set was done with, where they differ.
         var weights: [Double]?
+        /// The sets before those, that were done.
+        var warmups: [LiftDetail.Warmup]?
+        /// When each of them was done, in epoch milliseconds.
+        var at: [Double?]?
+        var warmAt: [Double?]?
     }
     var startedAt: Double
     var endedAt: Double

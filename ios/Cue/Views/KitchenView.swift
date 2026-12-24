@@ -15,7 +15,7 @@ struct KitchenView: View {
 
     private var ways: [(Way, String, String)] {
         (UIImagePickerController.isSourceTypeAvailable(.camera) ? [(.camera, "Photograph your food", "camera")] : [])
-            + [(.library, "Choose photos of your food", "photo.on.rectangle"), (.receipt, "Scan a receipt", "doc.viewfinder"), (.words, "Say or type it", "mic")]
+            + [(.library, "Choose photos of your food", "photo.on.rectangle"), (.receipt, "Scan a receipt", "doc.viewfinder"), (.words, "Say or type it", "bubble.left")]
     }
 
     var body: some View {

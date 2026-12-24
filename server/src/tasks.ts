@@ -52,7 +52,7 @@ function shopDraft(plan: Plan, id: string, minute: number, items: ShopItem[], ex
   return {
     id, minute, until: 21 * 60 + 30, minutes: extra ? 15 : 35, kind: 'shop',
     title: extra ? `Pick up ${items.length === 1 ? items[0]!.name.toLowerCase() : `${items.length} things`}` : 'Groceries',
-    ...shopList({ store: plan.store.name, address: plan.store.address, why: plan.store.why, items }),
+    ...shopList({ store: plan.store.name, address: plan.store.address, why: plan.store.why, items, ...(plan.market && !extra && { market: plan.market }) }),
   };
 }
 
@@ -114,7 +114,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, missed }: Days, 
   // A lift not yet done is the program's next; the ones after follow it.
   let ahead = program;
   let lately = lastLift(addDays(today, 1));
-  const liftOn = (day: string, isLow: boolean): { lift: LiftDetail; why: string } | null => {
+  const liftOn = (day: string, tired: string | null): { lift: LiftDetail; why: string } | null => {
     const trip = tripOn(day);
     if (trip && trip.gym !== 'full') {
       const sofar = range(today, day).filter((d) => d < day && d >= trip.leave && week.get(d)?.lift && !settled(`${d}:lift`)).length;
@@ -125,12 +125,12 @@ function addTraining({ p, today, last, drafts, shapes, settled, missed }: Days, 
     const share = afterBreak(lately, day);
     const { left } = around(day);
     const tapers = left !== null && left <= 7;
-    const ease: Ease = tapers || (easy && day >= easy.from && day <= easy.to) ? 'deload' : isLow ? 'tired' : null;
+    const ease: Ease = tapers || (easy && day >= easy.from && day <= easy.to) ? 'deload' : tired ? 'tired' : null;
     ahead = easeBack(ahead, share);
     const lift = nextLift(ahead, ease);
     ahead = assume(ahead, lift);
     lately = day;
-    const why = tapers ? 'Race week, lighter on purpose' : ease === 'deload' ? 'Deload week, lighter on purpose' : ease ? 'You’re under-recovered, so 10% lighter' : share < 1 ? `Back after a break, so ${Math.round((1 - share) * 100)}% lighter` : '';
+    const why = tapers ? 'Race week, lighter on purpose' : ease === 'deload' ? 'Deload week, lighter on purpose' : ease ? `${tired}, so 10% lighter` : share < 1 ? `Back after a break, so ${Math.round((1 - share) * 100)}% lighter` : '';
     return { lift, why };
   };
   const runOn = (day: string, run: RunType, race: Race | null): RunDetail => {
@@ -143,10 +143,10 @@ function addTraining({ p, today, last, drafts, shapes, settled, missed }: Days, 
 
   for (const day of range(today, last)) {
     const session = week.get(day)!;
-    const isLow = day === today && ready?.level === 'low';
+    const tired = day === today && ready?.level === 'low' ? ready.why : null;
     const before = { ahead, lately };
-    const lifting = session.lift && !did(day, 'lift') ? liftOn(day, isLow) : null;
-    const eased = isLow && session.run === 'quality';
+    const lifting = session.lift && !did(day, 'lift') ? liftOn(day, tired) : null;
+    const eased = !!tired && session.run === 'quality';
     const run = eased ? 'easy' : session.run;
     const race = run === 'race' ? raceOn(day) : null;
     const detail = run && !did(day, 'run') ? runOn(day, run, race) : null;
@@ -174,7 +174,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, missed }: Days, 
       const togo = weeks ? ` · ${weeks} ${weeks === 1 ? 'week' : 'weeks'} to go` : '';
       drafts.get(day)!.push({
         id: `${day}:run`, minute: shape.train + liftTime, until: bed - 60, minutes: runTime, kind: 'run', title: race?.name ?? runName(detail),
-        note: eased ? 'Moved from a hard run. You’re under-recovered, so keep it easy.' : `${distance(detail.meters, p.units, race ? 2 : 1)} · ${race ? `starts at ${clock(race.start)}` : `about ${duration(runTime)}`}${togo}`, detail,
+        note: eased ? `Moved from a hard run. ${tired}, so keep it easy.` : `${distance(detail.meters, p.units, race ? 2 : 1)} · ${race ? `starts at ${clock(race.start)}` : `about ${duration(runTime)}`}${togo}`, detail,
       });
     }
   }

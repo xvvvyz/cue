@@ -1,11 +1,12 @@
 import { act, type Action } from './actions.ts';
 import { ClaudeError, type Image } from './ai.ts';
+import { changeCycle, cyclePage, type CycleChange } from './cycle.ts';
 import { db, get, reply, set } from './db.ts';
 import { authorized, devices, isNew, NeedsCode, newCode, pair, removeDevice } from './devices.ts';
 import { clearError, cookAround, planning, startPlan, startReceipt, startSay, startSetup, tick } from './jobs.ts';
 import { page, icon } from './page.ts';
 import { changeProfile, checkBody } from './profile.ts';
-import { setDeload } from './program.ts';
+import { setDeload, setGear } from './program.ts';
 import type { SetupForm } from './setup.ts';
 import { revision, state, wipe } from './state.ts';
 import { layOut } from './tasks.ts';
@@ -15,8 +16,8 @@ import { readTreadmill, runPage, running } from './runs.ts';
 import { readFiles, type Upload } from './files.ts';
 import { dropTrip, moveTo, putTrip, whyReplan } from './trips.ts';
 import { validTz } from './time.ts';
-import { Bad, PARTS, type Profile, type Trip } from './types.ts';
-import { logApple, type AppleHealth } from './watch.ts';
+import { Bad, PARTS, type Gear, type Profile, type Trip } from './types.ts';
+import { logApple, nights, workouts, type AppleHealth } from './watch.ts';
 
 const PORT = Number(process.env.PORT ?? 4050);
 
@@ -121,6 +122,15 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     case 'GET /api/lifts': return json(lifting());
     case 'GET /api/runs': return json(running());
+    case 'GET /api/workouts': return json(workouts());
+    case 'GET /api/sleep': return json({ nights: nights() });
+    case 'GET /api/cycle': return json(cyclePage());
+    case 'POST /api/cycle': {
+      const change = await body<CycleChange>();
+      mustBeSetUp();
+      if (changeCycle(change)) layOut();
+      return show();
+    }
     case 'GET /api/run': {
       const run = runPage(url.searchParams.get('id') ?? '');
       return run ? json(run) : json({ error: 'That run is gone.' }, 404);
@@ -131,10 +141,12 @@ async function api(req: Request, url: URL): Promise<Response> {
       return json(await readTreadmill(images.slice(0, 4)));
     }
     case 'POST /api/program': {
-      const { deload, deloadEvery } = await body<{ deload?: boolean; deloadEvery?: number }>();
+      const { deload, deloadEvery, bar, gear } = await body<{ deload?: boolean; deloadEvery?: number; bar?: number; gear?: Partial<Gear> }>();
       mustBeSetUp();
       if (deloadEvery !== undefined && Number.isInteger(deloadEvery) && deloadEvery >= 0 && deloadEvery <= 16) set('program', { ...get('program')!, deloadEvery });
       if (deload !== undefined) setDeload(deload);
+      // One without the other leaves the other as it is.
+      if (bar || gear) setGear({ ...(gear ?? get('program')?.gear), bar });
       layOut();
       return show();
     }

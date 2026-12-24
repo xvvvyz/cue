@@ -2,7 +2,7 @@ import { get, putWorkout, set, workoutById, workoutsSince, type Workout } from '
 import { programOn } from './day.ts';
 import { taskOf } from './runs.ts';
 import { advance, exercisesOf } from './training.ts';
-import { Bad, type LiftResult } from './types.ts';
+import { Bad, type LiftResult, type LiftSet } from './types.ts';
 
 // Lifting, looking back: every workout there has been, and putting right what was logged wrong.
 
@@ -27,10 +27,15 @@ export const liftsAfter = (w: Workout) => workoutsSince(w.day, 'lift').filter((x
 const isWeight = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 2000;
 const areReps = (all: unknown): all is number[] => Array.isArray(all) && all.length > 0 && all.length <= 50 && all.every((n) => Number.isInteger(n) && n >= 0 && n <= 7200);
 
+const areWarmups = (all: unknown): all is LiftSet[] => Array.isArray(all) && all.length <= 20 && all.every((s) => isWeight(s?.weight)) && (!all.length || areReps(all.map((s) => s.reps)));
+
 function corrected(was: Entry, now: Entry | undefined): Entry {
   if (now?.name !== was.name) return was;
-  if (!isWeight(now.weight) || !areReps(now.reps) || (now.weights && !(now.weights.length === now.reps.length && now.weights.every(isWeight)))) throw new Bad('Check the weight and the reps.');
-  return { ...was, weight: now.weight, reps: now.reps, ...(now.weights && { weights: now.weights }) };
+  if (!isWeight(now.weight) || !areReps(now.reps) || (now.weights && !(now.weights.length === now.reps.length && now.weights.every(isWeight))) || (now.warmups && !areWarmups(now.warmups))) throw new Bad('Check the weight and the reps.');
+  // Set by set, or not at all.
+  const { at, warmAt, ...rest } = was;
+  const times = { ...(at?.length === now.reps.length && { at }), ...(warmAt && warmAt.length === (now.warmups ?? was.warmups)?.length && { warmAt }) };
+  return { ...rest, ...times, weight: now.weight, reps: now.reps, ...(now.weights && { weights: now.weights }), ...(now.warmups && { warmups: now.warmups.map(({ weight, reps }) => ({ weight, reps })) }) };
 }
 
 /**

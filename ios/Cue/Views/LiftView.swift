@@ -7,7 +7,7 @@ struct LiftView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var session: LiftSession
-    @State private var leaving = false
+    @State private var isStopping = false
     @State private var rang = 0
     /// How it went, once it is over.
     @State private var report: LiftReport?
@@ -15,6 +15,12 @@ struct LiftView: View {
     @State private var before = Store.shared.snapshot?.rewards
     /// The one being looked at.
     @State private var opened: LiftRecord?
+    /// The set being looked at, when it is not the one that is next.
+    @State private var look: LiftSession.Look?
+    /// The exercise that was just finished on its circles, about to make way for the next one.
+    @State private var finished: Finished?
+
+    private struct Finished: Equatable { var entry: Int; var sets: [Int?] }
 
     init(task: CueTask, detail: LiftDetail) {
         self.task = task
@@ -29,6 +35,14 @@ struct LiftView: View {
         .onChange(of: session, initial: true) { old, new in
             if report == nil { Lifting.show(new, after: old) }
         }
+        .task(id: finished) {
+            // Time for another tap, which takes off a rep.
+            guard let finished, (try? await Task.sleep(for: .seconds(1.5))) != nil, session.current == finished.entry else { return }
+            withAnimation(.smooth) { session.goOn() }
+        }
+        // Whatever is done, it is about the next one again.
+        .onChange(of: session.current) { look = nil }
+        .onChange(of: session.entries.map { [$0.warmed] + $0.sets.map { $0 ?? -1 } }) { withAnimation(.snappy) { look = nil } }
         .onAppear { Lifting.changed = { new in withAnimation(.smooth) { session = new } } }
         .onDisappear { Lifting.changed = nil }
         .sensoryFeedback(.impact(weight: .medium), trigger: session.entries.map(\.share))
@@ -44,11 +58,12 @@ struct LiftView: View {
             if session.hold != nil { withAnimation(.smooth) { session.settle() } } else { Lifting.refresh(session) }
         }
         .over($opened) { RecordSheet(record: $0) }
-        .confirmationDialog("Finish this workout?", isPresented: $leaving, titleVisibility: .visible) {
-            if session.hasAny { Button("Finish and save") { finish() } }
-            Button("Throw it away", role: .destructive) { Lifting.end(); dismiss() }
-            Button("Keep going", role: .cancel) {}
-        }
+        .asking("Throw this workout away?", isPresented: $isStopping, Choice("Throw it away", .destructive) { Lifting.end(); dismiss() }, Choice("Keep going", .plain))
+    }
+
+    private func leave(_ i: Int) {
+        let e = session.entries[i]
+        finished = e.isDone && !session.isDone ? Finished(entry: i, sets: e.sets) : nil
     }
 
     // MARK: Pieces
@@ -64,16 +79,20 @@ struct LiftView: View {
             header
             TabView(selection: $session.current) {
                 ForEach(session.entries.indices, id: \.self) { i in
-                    ExercisePage(entry: session.entries[i], rack: session.rack, isDeload: session.isDeload && session.full?[i].isStarted != true, isRecord: record(i) != nil) {
+                    ExercisePage(entry: session.entries[i], look: session.shown(look, of: i), rack: session.rack, isDeload: session.isDeload && session.full?[i].isStarted != true, isRecord: record(i) != nil) {
                         session.adjust(i, up: $0)
                     } tap: {
-                        session.tap(i, $0)
+                        session.tap(i, $0); leave(i)
                     } put: {
-                        session.put(i, $0, $1)
+                        session.put(i, $0, $1); leave(i)
                     } skip: {
                         session.skip(i, $0)
                     } tapWarmup: {
                         session.tapWarmup(i, $0)
+                    } skipWarmup: {
+                        session.skipWarmup()
+                    } lookAt: { isWarmup, set in
+                        look = .init(entry: i, isWarmup: isWarmup, set: set)
                     } showRecord: {
                         opened = record(i)
                     }
@@ -87,7 +106,8 @@ struct LiftView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            RoundButton(symbol: "xmark", label: "Leave", size: 44) { if session.isStarted { leaving = true } else { Lifting.end(); dismiss() } }
+            // Once started it goes on without the page, and the page can be opened again.
+            RoundButton(symbol: session.isStarted ? "chevron.down" : "xmark", label: "Close", size: 44) { if !session.isStarted { Lifting.end() }; dismiss() }
             HStack(spacing: 7) {
                 ForEach(session.entries.indices, id: \.self) { i in
                     Capsule()
@@ -122,9 +142,15 @@ struct LiftView: View {
             if session.full != nil {
                 Button("Back to full weight", systemImage: "arrow.uturn.backward") { change { $0.undoDeload() } }
             } else if !session.isDeload {
-                // Over it and not under its name, where the system would center the symbol on all the lines.
-                Section("Today only, 70% weight, fewer sets") {
-                    Button("Make it a deload", systemImage: "leaf") { change { $0.makeDeload() } }
+                // Over it and not under its name, where the system would center the symbol on all the lines. Short enough for one.
+                Section("70% weight, fewer sets") {
+                    Button("Deload just today", systemImage: "leaf") { change { $0.makeDeload() } }
+                }
+            }
+            if session.isStarted {
+                Section {
+                    if session.hasAny { Button("Finish and save", systemImage: "checkmark") { finish() } }
+                    Button("Throw it away", systemImage: "trash", role: .destructive) { isStopping = true }
                 }
             }
         } label: {
@@ -162,16 +188,24 @@ struct LiftView: View {
             }
             .animation(.smooth, value: session.restEnds)
             .animation(.smooth, value: session.hold)
-            let entry = session.entries[session.current]
-            if !entry.isWarming, let set = entry.next, entry.isOpen(set) {
+            let entry = session.entries[session.current], shown = session.shown(look, of: session.current)
+            if let shown, !session.isDone {
+                // About the set on the bar above, and never about another.
+                Button(shown.isWarmup && entry.isWarming ? "Warm-up \(shown.set + 1) done" : !shown.isWarmup ? "Start work sets" : entry.next.map { "Back to set \($0 + 1)" } ?? "Back to work sets") {
+                    withAnimation(.smooth) {
+                        if !shown.isWarmup { session.skipWarmup() } else if entry.isWarming { session.log(warmup: shown.set) }
+                        look = nil
+                    }
+                }
+                .buttonStyle(.primary)
+            } else if !entry.isWarming, let set = entry.next, entry.isOpen(set) {
                 Menu { RepChoices(goal: entry.goal) { reps in withAnimation(.smooth) { session.log(reps) } } } label: { Text(label) }
                     .menuStyle(.button).buttonStyle(.primary)
             } else {
                 Button(label) {
-                    if session.isDone { finish() } else { withAnimation(.smooth) { session.log() } }
+                    if session.isDone { finish() } else { withAnimation(.smooth) { if entry.isDone { session.goOn() } else { session.log() } } }
                 }
                 .buttonStyle(.primary)
-                .disabled(!session.isDone && entry.isDone)
             }
         }
         .atFoot()
@@ -181,7 +215,7 @@ struct LiftView: View {
     private var label: String {
         if session.isDone { return "Finish workout" }
         let e = session.entries[session.current]
-        guard let set = e.next else { return "Done" }
+        guard let set = e.next else { return "Next exercise" }
         if e.isWarming { return "Warm-up \(e.warmed + 1) done" }
         if e.plan.timed { return session.hold?.entry == session.current ? "Stop early" : "Start set \(set + 1)" }
         return "Set \(set + 1) done"
@@ -209,6 +243,7 @@ private struct RepChoices: View {
 
 private struct ExercisePage: View {
     let entry: LiftSession.Entry
+    let look: LiftSession.Look?
     let rack: Rack
     let isDeload: Bool
     /// It has beaten the best there was.
@@ -218,15 +253,22 @@ private struct ExercisePage: View {
     let put: (Int, Int?) -> Void
     let skip: ([Int]) -> Void
     let tapWarmup: (Int) -> Void
+    let skipWarmup: () -> Void
+    let lookAt: (Bool, Int) -> Void
     let showRecord: () -> Void
 
     private var isBarbell: Bool { entry.plan.equipment == "barbell" }
     private var unit: String { rack.unit }
+    /// Whether it is the warm-up that shows.
+    private var isWarmup: Bool { look?.isWarmup ?? entry.isWarming }
+    private var loaded: Double { entry.loaded(look) }
+    /// The weight to change is the one worked with, and the one that is next.
+    private var canAdjust: Bool { !isWarmup && (look == nil || look?.set == entry.next) }
 
     /// "5×5 at 225 lb", or "12, 10, 8, 6 up to 225 lb", then what there is to know about it.
     private var line: String {
         let top = entry.loads?.max() ?? entry.weight
-        let how = entry.loads.map { $0.first == top ? "from" : $0.last == top ? "up to" : "at up to" } ?? "at"
+        let how = entry.loads.map { $0.min() == top ? "at" : $0.first == top ? "from" : $0.last == top ? "up to" : "at up to" } ?? "at"
         let work = top > 0 ? "\(entry.plan.scheme) \(how) \(Format.number(top)) \(unit)" : entry.plan.scheme
         return ([isDeload ? "Deload" : "", work, entry.plan.note].filter { !$0.isEmpty }).joined(separator: ". ")
     }
@@ -238,17 +280,16 @@ private struct ExercisePage: View {
             Spacer(minLength: 12)
             if entry.weight > 0 || entry.plan.equipment != "bodyweight" {
                 HStack(spacing: 8) {
-                    // On the way up the weights are given; the one to change is the one worked with.
-                    if !entry.isWarming { RoundButton(symbol: "minus", label: "Less weight", size: 50) { withAnimation(.snappy) { adjust(false) } } }
+                    if canAdjust { RoundButton(symbol: "minus", label: "Less weight", size: 50) { withAnimation(.snappy) { adjust(false) } } }
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(Format.number(entry.loaded)).numeral(92, .bold).contentTransition(.numericText(value: entry.loaded))
+                        Text(Format.number(loaded)).numeral(92, .bold).contentTransition(.numericText(value: loaded))
                         Text(unit).font(.system(.body, design: .rounded, weight: .semibold))
                     }
                     .frame(maxWidth: .infinity)
-                    if !entry.isWarming { RoundButton(symbol: "plus", label: "More weight", size: 50) { withAnimation(.snappy) { adjust(true) } } }
+                    if canAdjust { RoundButton(symbol: "plus", label: "More weight", size: 50) { withAnimation(.snappy) { adjust(true) } } }
                 }
             }
-            if isBarbell { Barbell(plates: rack.plates(for: entry.loaded), unit: unit).padding(.top, 12) }
+            if isBarbell { Barbell(plates: rack.plates(for: loaded), unit: unit).padding(.top, 12) }
             Spacer(minLength: 12)
             sets
                 .padding(16)
@@ -258,17 +299,17 @@ private struct ExercisePage: View {
         .padding(.horizontal, 20)
     }
 
-    /// The warm-up, then the work: one of them at a time. A circle is a set, with its reps inside.
+    /// The warm-up, then the work: one of them at a time, with the other a tap away. A circle is a set, with its reps inside.
     private var sets: some View {
         Group {
-            if entry.isWarming {
-                group("Warm-up", "") {
+            if isWarmup {
+                group {
                     ForEach(entry.warmups.indices, id: \.self) { i in
-                        let set = entry.warmups[i], isDone = i < entry.warmed
-                        Button { withAnimation(.snappy) { tapWarmup(i) } } label: {
+                        let set = entry.warmups[i], isDone = i < entry.warm
+                        Button { withAnimation(.snappy) { if entry.isWarming, isDone || i == look?.set ?? entry.warmed { tapWarmup(i) } else { lookAt(true, i) } } } label: {
                             VStack(spacing: 6) {
-                                circle(set.reps, isDone: isDone, isFull: true, isNext: i == entry.warmed)
-                                Text("\(Format.number(set.weight)) \(unit)").monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                                circle(set.reps, isDone: isDone, isFull: true, isNext: i == look?.set ?? entry.warmed)
+                                weight(set.weight, isNext: i == look?.set ?? entry.warmed)
                             }
                             .contentShape(.rect)
                         }
@@ -276,16 +317,22 @@ private struct ExercisePage: View {
                         .accessibilityLabel("Warm-up \(i + 1), \(Format.number(set.weight)) \(unit), \(set.reps) reps, \(isDone ? "done" : "not done")")
                         .contentShape(.contextMenuPreview, .rect(cornerRadius: 12))
                         .contextMenu {
-                            Button("Skip the warm-up", systemImage: "forward.end") { withAnimation(.snappy) { tapWarmup(entry.warmups.count - 1) } }
+                            if entry.isWarming {
+                                Button("Skip the warm-up", systemImage: "forward.end") { withAnimation(.snappy, skipWarmup) }
+                            } else if !entry.isStarted {
+                                Button(isDone ? "Not done" : "Warm up after all", systemImage: "arrow.uturn.backward") { withAnimation(.snappy) { tapWarmup(i) } }
+                            }
                         }
                     }
                 }
             } else {
-                group("Work sets", entry.weight > 0 && entry.loads == nil ? "\(Format.number(entry.weight)) \(unit)" : "") {
+                group {
                     ForEach(entry.sets.indices, id: \.self) { i in
                         let done = entry.sets[i]
                         Group {
-                            if entry.isOpen(i) {
+                            if entry.isWarming {
+                                Button { withAnimation(.snappy) { lookAt(false, i) } } label: { workSet(i) }
+                            } else if entry.isOpen(i) {
                                 Menu {
                                     RepChoices(goal: entry.goal(i)) { reps in withAnimation(.snappy) { put(i, reps) } }
                                     Divider()
@@ -293,7 +340,7 @@ private struct ExercisePage: View {
                                 } label: { workSet(i) }
                             } else {
                                 Button { withAnimation(.snappy) { tap(i) } } label: { workSet(i) }
-                                    .contentShape(.contextMenuPreview, .rect(cornerRadius: entry.loads == nil ? 28 : 12))
+                                    .contentShape(.contextMenuPreview, .rect(cornerRadius: isWeighed ? 12 : 28))
                                     .contextMenu {
                                         // Straight to how many it was, where a tap takes off one at a time.
                                         Picker("How many", selection: Binding(get: { done }, set: { reps in withAnimation(.snappy) { put(i, reps) } })) {
@@ -334,23 +381,35 @@ private struct ExercisePage: View {
         }
     }
 
-    /// With its weight under it where they differ, as in the warm-up.
+    /// With its weight under it where they differ, and where there is a warm-up, so that nothing moves between the two.
+    private var isWeighed: Bool { entry.loads != nil || !entry.warmups.isEmpty }
+
     private func workSet(_ i: Int) -> some View {
         let done = entry.sets[i]
         return VStack(spacing: 6) {
-            circle(done ?? entry.goal(i), isDone: done != nil, isFull: (done ?? 0) >= entry.least(i), isNext: i == entry.next, isOpen: done == nil && entry.isOpen(i))
-            if entry.loads != nil {
-                Text(Format.number(entry.load(i)) + (entry.sets.count > 5 ? "" : " \(unit)")).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
+            circle(done ?? entry.goal(i), isDone: done != nil, isFull: (done ?? 0) >= entry.least(i), isNext: i == look?.set ?? entry.next, isOpen: done == nil && entry.isOpen(i))
+            if isWeighed {
+                weight(entry.load(i), isNext: i == look?.set ?? entry.next)
             }
         }
         .contentShape(.rect)
     }
 
-    private func group(_ name: String, _ detail: String, @ViewBuilder _ circles: () -> some View) -> some View {
+    /// Under a circle. The unit is by the big number above, and only the set that is next stands out.
+    private func weight(_ weight: Double, isNext: Bool) -> some View {
+        Text(Format.number(weight)).fontWeight(isNext ? .semibold : .regular).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            .foregroundStyle(isNext ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet)).contentTransition(.numericText())
+    }
+
+    private func group(@ViewBuilder _ circles: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(name).font(.headline)
-                Spacer()
+                if entry.warmups.isEmpty {
+                    Text("Work sets").font(.headline)
+                    Spacer()
+                } else {
+                    Switcher(options: [(true, "Warm-up"), (false, "Work sets")], value: Binding(get: { isWarmup }, set: { lookAt($0, $0 ? min(entry.warmed, entry.warmups.count - 1) : 0) }))
+                }
                 if isRecord {
                     Button(action: showRecord) {
                         Label("New record", systemImage: "medal.fill").fontWeight(.semibold).foregroundStyle(.tint).frame(minHeight: 44).contentShape(.rect)
@@ -360,8 +419,8 @@ private struct ExercisePage: View {
                     .padding(.vertical, -12)
                     .accessibilityHint("Shows what it beat")
                     .transition(.blurReplace)
-                } else {
-                    Text(detail).monospacedDigit().foregroundStyle(.quiet).contentTransition(.numericText()).transition(.blurReplace)
+                } else if entry.warmups.isEmpty, entry.weight > 0, entry.loads == nil {
+                    Text("\(Format.number(entry.weight)) \(unit)").monospacedDigit().foregroundStyle(.quiet).contentTransition(.numericText()).transition(.blurReplace)
                 }
             }
             HStack(alignment: .top, spacing: 10) { circles() }

@@ -8,6 +8,8 @@ struct Board: Codable, Equatable {
     var bed: Int
     var targets: Macros?
     var streak: Rewards.Streak?
+    /// For when the sun is up.
+    var place: Place?
 
     private static let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.co.xvyz.cue")
     private static let file = folder?.appending(path: "board.json")
@@ -26,6 +28,8 @@ struct Board: Codable, Equatable {
     }
 
     static func clear() { if let file { try? FileManager.default.removeItem(at: file) } }
+
+    func daylight(on day: String) -> Daylight? { place.flatMap { Daylight(day: day, at: $0) } }
 
     // MARK: From the widget to the app
 

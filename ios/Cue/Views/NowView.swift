@@ -51,9 +51,7 @@ struct NowView: View {
         let today = store.tasks.filter { $0.day == store.now.day }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SunArc(tasks: today, shown: shown?.task.id) { looking = $0.id }.frame(height: 170)
-                    // Clear of the horizon.
-                    .overlay(alignment: .bottom) { back.padding(.bottom, 50) }
+                SunArc(tasks: today, shown: shown?.task.id) { looking = $0?.id }.frame(height: 170)
                 Hero(focus: shown, isLooking: looking != nil, skip: { act("skip", $0) }, later: { store.move($0, to: $1); toNow() }) { sheet = .task($0) }
                     .padding(.horizontal, 16).padding(.top, 24)
                 VStack(alignment: .leading, spacing: 30) {
@@ -80,7 +78,7 @@ struct NowView: View {
             Group {
                 switch sheet {
                 case .task(let task): TaskSheet(id: task.id) { start($0) }
-                case .say: SayView()
+                case .say: SayView(topic: .now(shown?.task))
                 case .you: YouView()
                 case .progress: ProgressSheet()
                 case .rewards: NavigationStack { RewardsView().toolbarTitleDisplayMode(.inlineLarge) }
@@ -156,30 +154,14 @@ struct NowView: View {
         return DayRing(share: today.isEmpty ? 0 : Double(today.count { $0.status == .done }) / Double(today.count))
     }
 
-    /// Under the arc, once the sun has been moved.
-    private var back: some View {
-        ZStack {
-            if looking != nil {
-                Button { toNow() } label: {
-                    Label("Back to now", systemImage: "arrow.uturn.backward")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16).frame(height: 44).contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .transition(.blurReplace)
-            }
-        }
-        .animation(.smooth(duration: 0.3), value: looking == nil)
-    }
-
     private func bar(_ shown: Focus?) -> some View {
         GlassEffectContainer(spacing: 12) {
             HStack(spacing: 12) {
-                if isAway { RoundButton(symbol: "arrow.up", label: "Back to now") { toNow() } }
+                // Scrolled down the page, or with the sun moved.
+                if isAway || looking != nil { RoundButton(symbol: isAway ? "arrow.up" : "arrow.uturn.backward", label: "Back to now") { toNow() } }
                 if let task = shown?.task {
                     if task.status == .todo {
-                        Button { press(task) } label: { Text(task.action).contentTransition(.opacity) }
+                        Button { press(task) } label: { Text(store.action(task)).contentTransition(.opacity) }
                             .buttonStyle(.primary(isSolid: shown?.isDue == true))
                     } else {
                         Button("Not done") { store.undo(task); toNow() }.buttonStyle(.primary(isSolid: false))
@@ -229,12 +211,15 @@ struct NowView: View {
         // Something with a session, ticked off from the list, still counts as done as planned.
         var action = Action(op: op, task: task.id)
         if op == "done", case .lift(let detail) = task.detail {
-            var s = LiftSession(task: task.id, detail: detail, now: .now.addingTimeInterval(TimeInterval(-task.minutes * 60)))
-            s.fill()
-            action.lift = s.result()
+            if task.id == store.underWay, let saved = Files.read(LiftSession.self, Lifting.file), saved.hasAny { action.lift = saved.result() } else {
+                var s = LiftSession(task: task.id, detail: detail, now: .now.addingTimeInterval(TimeInterval(-task.minutes * 60)))
+                s.fill()
+                action.lift = s.result()
+            }
         }
         if op == "done", case .shop = task.detail { sheet = .task(task); return }
         if op == "done", case .weigh = task.detail { sheet = .task(task); return }
+        if task.id == store.underWay { Lifting.end() }
         taps += 1
         withAnimation(.smooth(duration: 0.5)) { store.perform(action) }
         if looking != nil { toNow() }

@@ -27,14 +27,22 @@ struct Attachments: Equatable {
 
     /// Adds what was chosen in Files. A picture becomes a photo, whatever format it is in.
     mutating func add(_ result: Result<[URL], Error>) throws {
-        for url in try result.get() {
-            let isOpen = url.startAccessingSecurityScopedResource()
-            defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
-            let bytes = try Data(contentsOf: url)
-            if let image = UIImage(data: bytes), let photo = Photo(image) { photos.append(photo); continue }
-            guard bytes.count < 8_000_000 else { throw Dictation.Trouble("\(url.lastPathComponent) is too large. Cue reads files up to 8 MB.") }
-            files.append(Upload(name: url.lastPathComponent, bytes: bytes))
-        }
+        for url in try result.get() { try add(url.lastPathComponent, url.picked()) }
+    }
+
+    mutating func add(_ name: String, _ bytes: Data) throws {
+        if let image = UIImage(data: bytes), let photo = Photo(image) { photos.append(photo); return }
+        guard bytes.count < 8_000_000 else { throw Dictation.Trouble("\(name) is too large. Cue reads files up to 8 MB.") }
+        files.append(Upload(name: name, bytes: bytes))
+    }
+}
+
+extension URL {
+    /// What is in a file chosen in Files, which may only be read when it is said to be.
+    func picked() throws -> Data {
+        let isOpen = startAccessingSecurityScopedResource()
+        defer { if isOpen { stopAccessingSecurityScopedResource() } }
+        return try Data(contentsOf: self)
     }
 }
 
@@ -43,8 +51,6 @@ struct AttachButton: View {
     @Binding var attached: Attachments
     /// With words, where it is what the page is about.
     var title: String?
-    /// As a row of a list, without a surface of its own.
-    var isRow = false
     var takesFiles = true
     var limit = 8
     @Environment(Store.self) private var store
@@ -59,9 +65,7 @@ struct AttachButton: View {
             if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo", systemImage: "camera") { isShooting = true } }
         } label: {
             Group {
-                if isRow, let title {
-                    Label(title, systemImage: "square.and.arrow.down").frame(maxWidth: .infinity, alignment: .leading)
-                } else if let title {
+                if let title {
                     Label(title, systemImage: takesFiles ? "paperclip" : "camera.fill").font(.headline).padding(.horizontal, 18).frame(height: 48)
                 } else {
                     Image(systemName: "plus").font(.system(size: 18, weight: .medium)).frame(width: 48, height: 48)
@@ -71,7 +75,7 @@ struct AttachButton: View {
         }
         .menuOrder(.fixed)
         .buttonStyle(.plain)
-        .background(.primary.opacity(isRow ? 0 : 0.07), in: .capsule)
+        .background(.primary.opacity(0.07), in: .capsule)
         .accessibilityLabel(title ?? "Add a photo or file")
         .fileImporter(isPresented: $isImporting, allowedContentTypes: Upload.types, allowsMultipleSelection: true) { result in
             do { try withAnimation(.smooth) { try attached.add(result) } } catch { store.problem = error.localizedDescription }
