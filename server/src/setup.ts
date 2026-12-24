@@ -67,7 +67,8 @@ export async function setUp(form: SetupForm) {
   // There to start from if they lift one day.
   set('program', program ? cleanProgram(program) : defaultProgram(units === 'imperial' ? 'lb' : 'kg'));
   if (gear) setGear(gear);
-  if (form.cycle) changeCycle({ on: true });
+  // The switch goes away when they change their sex back, but keeps what it was set to.
+  if (form.cycle && sex === 'female') changeCycle({ on: true });
   weigh(today(), weightKg);
   for (const { food, grams } of pantry) keep(food, grams, today());
 }

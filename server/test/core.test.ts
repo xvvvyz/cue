@@ -1381,6 +1381,14 @@ describe('only what they need', () => {
     expect(state().ready).toBe(true);
     expect(kinds()).toEqual(new Set(['wake', 'stretch', 'sleep']));
   });
+  test('the cycle is only tracked for who was asked about it', async () => {
+    const { birthYear, heightCm, units, goal, wake, train } = person;
+    const say = (sex: Profile['sex']) => setUp({ sex, cycle: true, birthYear, heightCm, units, goal, wake, train, weightKg: 0, zip: '', training: '', food: '', life: '', parts: ['sleep'] });
+    await say('male');
+    expect(cycleNow()).toBeNull();
+    await say('female');
+    expect(cycleNow()).not.toBeNull();
+  });
   test('goals keep to what was picked', () => {
     const race = { name: '10K', day: '2027-04-10', meters: 10_000 };
     const all = { goal: 'recomp' as const, races: [race], liftsPerWeek: 3, runsPerWeek: 3 };
