@@ -3,6 +3,7 @@ import type { Asked, Workout } from './db.ts';
 import { clamp, distanceUnit } from './numbers.ts';
 import { around, easyRun, intervals, tidy } from './races.ts';
 import { addDays, daysBetween, range, weekday } from './time.ts';
+import { words } from './words.ts';
 
 export type Session = { lift: boolean; run: RunType | null };
 
@@ -120,12 +121,13 @@ const loadOf = (p: Program, ex: Exercise, weight: number, percent: number) => (p
 const isAll = (p: Program, ex: Exercise, weight: number) => weight > 0 && !ex.timed && weight === weights(p, ex.equipment)?.at(-1);
 
 function describe(program: Program, ex: Exercise, weight: number) {
-  if (isAll(program, ex, weight)) return 'That’s all the weight you have, so on the last set do as many as you can.';
+  const { lift } = words();
+  if (isAll(program, ex, weight)) return lift.allThereIs;
   const fails = program.lifts[ex.name]?.fails ?? 0;
-  if (fails === 1) return 'Same weight as last time.';
-  if (fails === 2) return 'Third try. If it doesn’t go, it drops 10% next time.';
-  if (weight <= program.bar && isBar(ex.equipment)) return 'Just the bar. Own the form.';
-  return ex.work?.at(-1)?.plus ? 'On the last set, as many as you can.' : '';
+  if (fails === 1) return lift.again;
+  if (fails === 2) return lift.third;
+  if (weight <= program.bar && isBar(ex.equipment)) return lift.justTheBar;
+  return ex.work?.at(-1)?.plus ? lift.plus : '';
 }
 
 /** What the program has, by name. Where a name is there twice, the first counts. */
@@ -279,18 +281,18 @@ export const liftMinutes = (d: LiftDetail) =>
 
 /** StrongLifts 5×5, for someone who gives no program of their own. */
 export function defaultProgram(unit: 'lb' | 'kg'): Program {
+  const { workout, squat, bench, row, press, deadlift } = words().lift;
   const lb = unit === 'lb';
   const ex = (name: string, sets = 5): Exercise => ({ name, equipment: 'barbell', sets, reps: 5, repsMax: null, timed: false, rest: 180 });
   const lift = (l: number, k: number, inc: [number, number] = [5, 2.5]) => ({ weight: lb ? l : k, increment: lb ? inc[0] : inc[1], fails: 0 });
   return {
     name: 'StrongLifts 5×5', unit, bar: lb ? 45 : 20, next: 0,
     workouts: [
-      { name: 'Workout A', exercises: [ex('Squat'), ex('Bench Press'), ex('Barbell Row')] },
-      { name: 'Workout B', exercises: [ex('Squat'), ex('Overhead Press'), ex('Deadlift', 1)] },
+      { name: workout('A'), exercises: [ex(squat), ex(bench), ex(row)] },
+      { name: workout('B'), exercises: [ex(squat), ex(press), ex(deadlift, 1)] },
     ],
     lifts: {
-      Squat: lift(45, 20), 'Bench Press': lift(45, 20), 'Barbell Row': lift(65, 30),
-      'Overhead Press': lift(45, 20), Deadlift: lift(95, 40, [10, 5]),
+      [squat]: lift(45, 20), [bench]: lift(45, 20), [row]: lift(65, 30), [press]: lift(45, 20), [deadlift]: lift(95, 40, [10, 5]),
     },
   };
 }
@@ -319,11 +321,12 @@ export function weeklyKm(p: Profile, workouts: Workout[], today: string) {
 }
 
 export function runDetail(run: RunType, p: Profile, km: number, pace: number): RunDetail {
+  const { step } = words();
   const share = { easy: 1, quality: 1, long: 1.5, race: 1 };
   const n = Math.max(1, p.runsPerWeek);
   const units = n === 1 ? 1 : n + 0.5;
   const meters = tidy((km * 1000 * (n === 1 ? 1 : share[run])) / units, p.units);
-  if (run !== 'quality') return easyRun(run, run === 'long' ? 'Long and slow' : 'Easy', meters);
+  if (run !== 'quality') return easyRun(run, run === 'long' ? step.long : step.easy, meters);
   const work = Math.max(600, (meters / 1000) * pace - 900);
   return intervals(p.units, pace, { reps: clamp(Math.round(work / 300), 3, 6), seconds: 180, between: 120 });
 }

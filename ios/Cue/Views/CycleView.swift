@@ -52,7 +52,7 @@ struct CycleView: View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
                 if let day = cycle.day {
-                    Amount("Day \(day)", cycle.hormonal || !cycle.regular ? "of your cycle" : "of about \(cycle.length)")
+                    Amount(String(localized: "Day \(day)"), cycle.hormonal || !cycle.regular ? String(localized: "of your cycle") : String(localized: "of about \(cycle.length)"))
                     if cycle.phase != nil, !cycle.hormonal { CycleBar(cycle: cycle, today: store.now.day) }
                     if let line = outlook(cycle) { Prose(line).foregroundStyle(.quiet) }
                 } else {
@@ -76,8 +76,8 @@ struct CycleView: View {
     /// Why there is no telling when the next one is.
     private func outlook(_ cycle: Cycle) -> String? {
         if cycle.hormonal { return nil }
-        if !cycle.regular { return "Your cycles vary too much to say when the next one is." }
-        if let late = cycle.late { return "Your period is \(Format.count(late, "day")) late, so Cue leaves everything as usual until it starts." }
+        if !cycle.regular { return String(localized: "Your cycles vary too much to say when the next one is.") }
+        if let late = cycle.late { return Format.count(late, "Your period is 1 day late, so Cue leaves everything as usual until it starts.", "Your period is \(late) days late, so Cue leaves everything as usual until it starts.") }
         return nil
     }
 
@@ -90,7 +90,7 @@ struct CycleView: View {
             Section {
                 ForEach(cycles.prefix(6), id: \.period.id) { period, length in
                     HStack {
-                        Named(Format.date(period.from), period.guess == true ? "Started" : "\(Format.count(period.days, "day")) long")
+                        Named(Format.date(period.from), period.guess == true ? String(localized: "Started") : Format.count(period.days, "1 day long", "\(period.days) days long"))
                         Spacer()
                         if let length { Text("\(length)-day cycle").monospacedDigit().foregroundStyle(.quiet) }
                     }
@@ -142,7 +142,7 @@ private struct CycleBar: View {
 
     private var due: String? {
         guard let next = cycle.next else { return nil }
-        guard next > today, let from = Moment.day(next, plus: -cycle.margin), let to = Moment.day(next, plus: cycle.margin) else { return "any day now" }
+        guard next > today, let from = Moment.day(next, plus: -cycle.margin), let to = Moment.day(next, plus: cycle.margin) else { return String(localized: "any day now") }
         return Format.dates(max(today, from), to)
     }
 
@@ -210,7 +210,7 @@ private struct CycleMonth: View {
         VStack(spacing: 10) {
             HStack {
                 turn("chevron.left", "Month before", -1)
-                Text(first.formatted(.dateTime.month(.wide).year())).font(.headline).frame(maxWidth: .infinity)
+                Text(first.formatted(Date.FormatStyle(capitalizationContext: .beginningOfSentence).month(.wide).year())).font(.headline).frame(maxWidth: .infinity)
                 turn("chevron.right", "Next month", 1).disabled(month >= 1).opacity(month >= 1 ? 0.3 : 1)
             }
             // All of it at once: a lazy grid sizes itself again while the list scrolls, and the two never agree.
@@ -232,9 +232,9 @@ private struct CycleMonth: View {
         .sensoryFeedback(.selection, trigger: flows)
     }
 
-    private func turn(_ symbol: String, _ label: String, _ by: Int) -> some View {
+    private func turn(_ symbol: String, _ label: LocalizedStringResource, _ by: Int) -> some View {
         Button { withAnimation(.snappy) { month += by } } label: { Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect) }
-            .buttonStyle(.plain).foregroundStyle(.tint).accessibilityLabel(label)
+            .buttonStyle(.plain).foregroundStyle(.tint).accessibilityLabel(Text(label))
     }
 
     private func cell(_ n: Int, _ day: String, isExpected: Bool) -> some View {
@@ -286,11 +286,11 @@ private struct CycleImport: View {
         .navigationTitle("Import your periods")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json, .commaSeparatedText, .plainText]) { result in
-            do { try read(result.get()) } catch let e where !(e is CycleFile.Unknown) { store.problem = e.localizedDescription } catch { store.problem = "Cue can’t find periods in that file." }
+            do { try read(result.get()) } catch let e where !(e is CycleFile.Unknown) { store.problem = e.localizedDescription } catch { store.problem = String(localized: "Cue can’t find periods in that file.") }
         }
     }
 
-    private func how(_ name: String, _ line: String) -> some View {
+    private func how(_ name: String, _ line: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 2) { Text(name); Prose(line).font(.subheadline).foregroundStyle(.quiet) }.padding(.vertical, 2)
     }
 
@@ -308,15 +308,17 @@ private struct CycleImport: View {
         Task {
             do {
                 if let count = try await AppleHealth.shared.turnOnCycle() {
-                    if count > 0 { await tell(count, " from Apple Health") } else { store.problem = "Apple Health has no periods that Cue may read. Check Settings → Privacy & Security → Health → Cue." }
-                } else { store.problem = "Can’t reach your server. Is it on, and are you on its network?" }
+                    if count > 0 { await tell(count, fromHealth: true) } else { store.problem = String(localized: "Apple Health has no periods that Cue may read. Check Settings → Privacy & Security → Health → Cue.") }
+                } else { store.problem = String(localized: "Can’t reach your server. Is it on, and are you on its network?") }
             } catch { store.problem = error.localizedDescription }
             isBusy = false
         }
     }
 
-    private func tell(_ days: Int, _ from: String = "") async {
-        withAnimation { found = "Got \(Format.count(days, "day"))\(from)" }
+    private func tell(_ days: Int, fromHealth: Bool = false) async {
+        withAnimation {
+            found = fromHealth ? Format.count(days, "Got 1 day from Apple Health", "Got \(days) days from Apple Health") : Format.count(days, "Got 1 day", "Got \(days) days")
+        }
         await changed()
     }
 }

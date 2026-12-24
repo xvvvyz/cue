@@ -22,7 +22,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     private(set) var recorder: RunRecorder?
     private(set) var signal: Signal = .waiting
     private(set) var task: String?
-    private(set) var name = "Run"
+    private(set) var name = String(localized: "Run")
     private(set) var now = Date()
     private(set) var haptic = 0
 
@@ -65,7 +65,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
 
     func begin(task: CueTask?, steps: [RunDetail.Step]) {
         self.task = task?.id
-        name = task?.title ?? "Run"
+        name = task?.title ?? String(localized: "Run")
         recorder = RunRecorder(steps: steps, splitMeters: Format.unitMeters(imperial))
         haptic += 1
         if steps.count > 1, let first = steps.first { voice.say("\(first.label). \(first.cue)") }
@@ -147,13 +147,13 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
             switch event {
             case .split(let n, let seconds):
                 haptic += 1
-                voice.say("\(Format.count(n, imperial ? "mile" : "kilometer")). \(spoken(seconds)).")
+                voice.say("\(imperial ? Format.count(n, "1 mile", "\(n) miles") : Format.count(n, "1 kilometer", "\(n) kilometers")). \(spoken(seconds)).")
             case .step(let i):
                 haptic += 1
                 voice.say("\(recorder.steps[i].label). \(recorder.steps[i].cue)")
             case .stepsDone:
                 haptic += 1
-                voice.say("That’s the run. Finish when you’re ready.")
+                voice.say(String(localized: "That’s the run. Finish when you’re ready."))
             case .still, .moving: show(force: true)
             }
         }
@@ -161,7 +161,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
 
     private func spoken(_ seconds: Double) -> String {
         let s = Int(seconds.rounded())
-        return Format.count(s / 60, "minute") + (s % 60 == 0 ? "" : " \(s % 60)")
+        return Format.count(s / 60, "1 minute", "\(s / 60) minutes") + (s % 60 == 0 ? "" : " \(s % 60)")
     }
 
     private func save() {
@@ -176,10 +176,10 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         let moving = r.state == .running
         let seconds = r.seconds(at: .now)
         live.update(.init(
-            title: r.step.flatMap { r.steps.count > 1 ? $0.label : nil } ?? (moving ? name : "Paused"),
+            title: r.step.flatMap { r.steps.count > 1 ? $0.label : nil } ?? (moving ? name : String(localized: "Paused")),
             line: Format.rate(r.averagePace(at: .now), imperial: imperial),
             distance: Format.length(r.meters, imperial: imperial),
-            restEnds: nil, runningSince: moving ? Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - seconds).rounded()) : nil, frozen: Format.timer(seconds), button: r.state == .paused ? "Resume" : "Pause"
+            restEnds: nil, runningSince: moving ? Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - seconds).rounded()) : nil, frozen: Format.timer(seconds), button: r.state == .paused ? String(localized: "Resume") : String(localized: "Pause"), isPaused: r.state == .paused
         ))
     }
 }

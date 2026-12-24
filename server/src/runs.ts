@@ -5,6 +5,7 @@ import { distanceUnit } from './numbers.ts';
 import { bool, maybe, num, obj } from './schema.ts';
 import { addDays, civil, monday, weeksTo } from './time.ts';
 import { Bad, type RunResult, type RunType, type Task } from './types.ts';
+import { words } from './words.ts';
 
 // Runs, wherever they come from: recorded by the phone, read off a treadmill, or from a watch.
 
@@ -12,7 +13,7 @@ const within = (n: unknown, low: number, high: number) => (typeof n === 'number'
 
 /** Only what makes sense, so one bad number does not follow someone around. */
 function clean(r: RunResult): RunResult {
-  if (!(r.meters >= 0 && r.meters < 500_000 && r.seconds > 0 && r.endedAt >= r.startedAt)) throw new Bad('Check the distance and the time.');
+  if (!(r.meters >= 0 && r.meters < 500_000 && r.seconds > 0 && r.endedAt >= r.startedAt)) throw new Bad(words().run.check);
   return {
     startedAt: r.startedAt, endedAt: r.endedAt, meters: r.meters, seconds: r.seconds, points: Array.isArray(r.points) ? r.points : [],
     ...(r.treadmill && { treadmill: true }), climb: within(r.climb, 0, 20_000), incline: within(r.incline, 0, 40), hr: within(r.hr, 40, 230), kcal: within(r.kcal, 1, 20_000), efforts: r.efforts,
@@ -38,9 +39,10 @@ export function knownRun(day: string, r: Span & { hr?: number; kcal?: number }) 
 
 /** "Morning run", for one that was not planned. */
 function nameOf(run: RunResult) {
-  if (run.treadmill) return 'Treadmill run';
+  const { run: say } = words();
+  if (run.treadmill) return say.treadmill;
   const h = civil(run.startedAt, tz()).minute / 60;
-  return `${h < 4 || h >= 21 ? 'Night' : h < 11 ? 'Morning' : h < 14 ? 'Midday' : h < 17 ? 'Afternoon' : 'Evening'} run`;
+  return h < 4 || h >= 21 ? say.night : h < 11 ? say.morning : h < 14 ? say.midday : h < 17 ? say.afternoon : say.evening;
 }
 
 /** Puts a run on record. Without a task it takes the place of the one planned that day. */
@@ -148,6 +150,6 @@ export function fromScreen(s: Screen, units: 'imperial' | 'metric') {
   const unit = distanceUnit(s.unit ? (s.unit === 'mi' ? 'imperial' : 'metric') : units).meters;
   const distance = s.distance ?? (s.speed && s.seconds ? (s.speed * s.seconds) / 3600 : null);
   const seconds = s.seconds ?? (s.speed && s.distance ? (s.distance / s.speed) * 3600 : null);
-  if (!s.readable || (!distance && !seconds)) throw new Bad('Cue couldn’t read that. Try again closer up, without glare, or type it in.');
+  if (!s.readable || (!distance && !seconds)) throw new Bad(words().run.unread);
   return { meters: distance ? Math.round(distance * unit) : null, seconds: seconds ? Math.round(seconds) : null, incline: s.incline, hr: s.hr, kcal: s.kcal };
 }

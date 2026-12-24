@@ -3,6 +3,7 @@ import { programOn } from './day.ts';
 import { taskOf } from './runs.ts';
 import { advance, exercisesOf } from './training.ts';
 import { Bad, type LiftResult, type LiftSet } from './types.ts';
+import { words } from './words.ts';
 
 // Lifting, looking back: every workout there has been, and putting right what was logged wrong.
 
@@ -31,7 +32,7 @@ const areWarmups = (all: unknown): all is LiftSet[] => Array.isArray(all) && all
 
 function corrected(was: Entry, now: Entry | undefined): Entry {
   if (now?.name !== was.name) return was;
-  if (!isWeight(now.weight) || !areReps(now.reps) || (now.weights && !(now.weights.length === now.reps.length && now.weights.every(isWeight))) || (now.warmups && !areWarmups(now.warmups))) throw new Bad('Check the weight and the reps.');
+  if (!isWeight(now.weight) || !areReps(now.reps) || (now.weights && !(now.weights.length === now.reps.length && now.weights.every(isWeight))) || (now.warmups && !areWarmups(now.warmups))) throw new Bad(words().lift.check);
   // Set by set, or not at all.
   const { at, warmAt, ...rest } = was;
   const times = { ...(at?.length === now.reps.length && { at }), ...(warmAt && warmAt.length === (now.warmups ?? was.warmups)?.length && { warmAt }) };

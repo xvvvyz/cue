@@ -10,27 +10,26 @@ import {
   afterBreak, assume, distance, easeBack, easyPace, liftMinutes, nextLift, runDetail, runMinutes, weeklyKm, type Ease,
 } from './training.ts';
 import { awayLift, easing, isAway, personOn, tripOn, trips } from './trips.ts';
-import { plans, type DayHealth, type LiftDetail, type Plan, type PlannedMeal, type Prep, type Profile, type Race, type Recipe, type RunDetail, type RunType, type ShopItem, type Slot, type Task } from './types.ts';
+import { plans, type DayHealth, type LiftDetail, type Plan, type PlannedMeal, type Prep, type Profile, type Race, type Recipe, type RunDetail, type RunType, type ShopItem, type Task } from './types.ts';
+import { words } from './words.ts';
 
 /** `waits`: a dinner that needs the day's groceries. */
 type Draft = Omit<Task, 'status' | 'doneAt' | 'pinned' | 'day'> & { waits?: boolean };
 
 /** What a run is called. */
 function runName(d: Pick<RunDetail, 'run' | 'steps'>) {
-  if (d.run === 'long') return 'Long run';
-  if (d.run === 'race') return 'Race';
-  if (d.run === 'easy') return 'Easy run';
-  return d.steps[0]?.kind === 'steady' ? 'Run with strides' : d.steps.some((s) => s.label.startsWith('Race pace')) ? 'Race pace run' : 'Intervals';
+  const { run, step } = words();
+  if (d.run !== 'quality') return run[d.run];
+  return d.steps[0]?.kind === 'steady' ? run.strides : d.steps.some((s) => s.label.startsWith(step.racePace)) ? run.atRacePace : run.intervals;
 }
 
-const SLOT_TITLE: Record<Slot, string> = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' };
-
 function mealDraft(plan: Plan, r: Recipe, meal: PlannedMeal, day: string, minute: number, until: number, note: string): Draft {
+  const { meals, portions } = words();
   if (r.out) {
     const n = meal.servings;
     const { kcal, protein, carbs, fat } = r.out.macros;
     return {
-      id: `${day}:${meal.slot}`, minute, until, minutes: 30, kind: 'meal', title: r.name, note: [SLOT_TITLE[meal.slot], r.out.where].filter(Boolean).join(' · '),
+      id: `${day}:${meal.slot}`, minute, until, minutes: 30, kind: 'meal', title: r.name, note: [meals[meal.slot], r.out.where].filter(Boolean).join(' · '),
       detail: {
         type: 'meal', slot: meal.slot, out: true, macros: { kcal: Math.round(kcal * n), protein: Math.round(protein * n), carbs: Math.round(carbs * n), fat: Math.round(fat * n) },
         items: r.out.items.map((name) => ({ name, amount: '' })), steps: r.steps, use: {},
@@ -38,10 +37,10 @@ function mealDraft(plan: Plan, r: Recipe, meal: PlannedMeal, day: string, minute
     };
   }
   return {
-    id: `${day}:${meal.slot}`, minute, until, minutes: r.batch ? 5 : Math.max(2, r.minutes), kind: 'meal', title: r.name, note: note || SLOT_TITLE[meal.slot],
+    id: `${day}:${meal.slot}`, minute, until, minutes: r.batch ? 5 : Math.max(2, r.minutes), kind: 'meal', title: r.name, note: [meals[meal.slot], note].filter(Boolean).join(' · '),
     detail: {
       type: 'meal', slot: meal.slot, macros: macrosOf(plan, r.ingredients, meal.servings),
-      items: r.batch ? [{ name: r.name, amount: meal.servings === 1 ? '1 portion' : `${Number(meal.servings.toFixed(2))} portions` }] : itemsOf(plan, r, meal.servings),
+      items: r.batch ? [{ name: r.name, amount: portions(Number(meal.servings.toFixed(2))) }] : itemsOf(plan, r, meal.servings),
       steps: r.batch ? [r.serve].filter(Boolean) : r.steps,
       use: r.batch ? { [portionKey(r.id)]: meal.servings } : gramsOf(r, meal.servings),
     },
@@ -49,9 +48,10 @@ function mealDraft(plan: Plan, r: Recipe, meal: PlannedMeal, day: string, minute
 }
 
 function shopDraft(plan: Plan, id: string, minute: number, items: ShopItem[], extra: boolean): Draft {
+  const { shop } = words();
   return {
     id, minute, until: 21 * 60 + 30, minutes: extra ? 15 : 35, kind: 'shop',
-    title: extra ? `Pick up ${items.length === 1 ? items[0]!.name.toLowerCase() : `${items.length} things`}` : 'Groceries',
+    title: extra ? shop.pickUp(items.length === 1 ? items[0]!.name.toLowerCase() : shop.things(items.length)) : shop.title,
     ...shopList({ store: plan.store.name, address: plan.store.address, why: plan.store.why, items, ...(plan.market && !extra && { market: plan.market }) }),
   };
 }
@@ -100,6 +100,7 @@ export const layOut = db.transaction(() => {
 
 /** Lifts and runs. How long they take gives each day its shape. */
 function addTraining({ p, today, last, drafts, shapes, settled, missed }: Days, health: DayHealth[], ready: Readiness) {
+  const { lift: say, run: sayRun } = words();
   const program = get('program');
   const workouts = workoutsSince(addDays(today, -60));
   const week = trainingWeek(p, today);
@@ -130,7 +131,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, missed }: Days, 
     const lift = nextLift(ahead, ease);
     ahead = assume(ahead, lift);
     lately = day;
-    const why = tapers ? 'Race week, lighter on purpose' : ease === 'deload' ? 'Deload week, lighter on purpose' : ease ? `${tired}, so 10% lighter` : share < 1 ? `Back after a break, so ${Math.round((1 - share) * 100)}% lighter` : '';
+    const why = tapers ? say.raceWeek : ease === 'deload' ? say.deload : ease ? say.tired(tired!) : share < 1 ? say.back(Math.round((1 - share) * 100)) : '';
     return { lift, why };
   };
   const runOn = (day: string, run: RunType, race: Race | null): RunDetail => {
@@ -164,17 +165,17 @@ function addTraining({ p, today, last, drafts, shapes, settled, missed }: Days, 
       const { lift, why } = lifting;
       drafts.get(day)!.push({
         id: `${day}:lift`, minute: shape.train, until: bed - 60, minutes: liftTime, kind: 'lift', title: lift.workout,
-        note: [why, `${why ? 'about' : 'About'} ${duration(liftTime)}`].filter(Boolean).join(' · '), detail: lift,
+        note: why ? `${why} · ${say.aboutToo(duration(liftTime))}` : say.about(duration(liftTime)), detail: lift,
       });
     }
     if (detail) {
       // The long run is the one that says how far off the race is.
       const goal = run === 'long' ? racesAhead(day)[0] : undefined;
       const weeks = goal ? Math.round(daysBetween(day, goal.day) / 7) : 0;
-      const togo = weeks ? ` · ${weeks} ${weeks === 1 ? 'week' : 'weeks'} to go` : '';
       drafts.get(day)!.push({
         id: `${day}:run`, minute: shape.train + liftTime, until: bed - 60, minutes: runTime, kind: 'run', title: race?.name ?? runName(detail),
-        note: eased ? `Moved from a hard run. ${tired}, so keep it easy.` : `${distance(detail.meters, p.units, race ? 2 : 1)} · ${race ? `starts at ${clock(race.start)}` : `about ${duration(runTime)}`}${togo}`, detail,
+        detail,
+        note: eased ? sayRun.eased(tired!) : [distance(detail.meters, p.units, race ? 2 : 1), race ? sayRun.startsAt(clock(race.start)) : say.aboutToo(duration(runTime)), weeks && sayRun.togo(weeks)].filter(Boolean).join(' · '),
       });
     }
   }
@@ -182,6 +183,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, missed }: Days, 
 
 /** Getting up, the scale, stretching and going to bed. */
 function addRest({ p, today, last, drafts, shapes }: Days, health: DayHealth[], ready: Readiness) {
+  const { rest: say } = words();
   const week = trainingWeek(p, today);
   const weights = weighIns(addDays(today, -5));
   const slept = health.find((h) => h.day === today)?.sleepMinutes;
@@ -190,38 +192,39 @@ function addRest({ p, today, last, drafts, shapes }: Days, health: DayHealth[], 
     const stretch = stretchFor(week.get(day));
     const shift = easing(day);
     if (plans(p, 'sleep')) drafts.get(day)!.push({
-      id: `${day}:stretch`, minute: bed - 65, until: bed, minutes: stretchMinutes(stretch), kind: 'stretch', title: 'Stretch',
-      note: `About ${stretchMinutes(stretch)} min`, detail: stretch,
+      id: `${day}:stretch`, minute: bed - 65, until: bed, minutes: stretchMinutes(stretch), kind: 'stretch', title: say.stretch,
+      note: say.minutes(stretchMinutes(stretch)), detail: stretch,
     }, {
-      id: `${day}:sleep`, minute: bed - 40, until: 1440 + 240, minutes: 40, kind: 'sleep', title: 'Wind down', note: `Lights out at ${clock(bed)}`,
-      detail: { type: 'simple', steps: ['Screens away, lights low', `Bedroom cool, around ${p.units === 'imperial' ? '65°F' : '18°C'}`, 'Phone on its charger, out of reach'] },
+      id: `${day}:sleep`, minute: bed - 40, until: 1440 + 240, minutes: 40, kind: 'sleep', title: say.windDown, note: say.lightsOut(clock(bed)),
+      detail: { type: 'simple', steps: say.evening(p.units === 'imperial' ? '65°F' : '18°C') },
     }, {
-      id: `${day}:wake`, minute: wake, until: wake + 240, minutes: 10, kind: 'wake', title: 'Get up',
-      note: day === today && slept ? `You slept ${duration(slept)}. ${ready?.line ?? ''}`.trim() : shift > 0 ? 'Your body clock is behind. Daylight now helps most.' : shift < 0 ? 'You’ll wake early for a few days. Get evening light.' : 'Water, then daylight',
-      detail: { type: 'simple', steps: ['A big glass of water.', 'Ten minutes outside, or by the brightest window. It sets tonight’s sleep.'] },
+      id: `${day}:wake`, minute: wake, until: wake + 240, minutes: 10, kind: 'wake', title: say.getUp,
+      note: day === today && slept ? `${say.slept(duration(slept))} ${ready?.line ?? ''}`.trim() : shift > 0 ? say.late : shift < 0 ? say.early : say.daylight,
+      detail: { type: 'simple', steps: say.morning },
     });
     const weighed = weights.some((w) => w.day > addDays(day, -5) && w.day <= day);
     // The scale is there to put the calories right.
     if (plans(p, 'food') && weekday(day) === 1 && !weighed && !tripOn(day)) {
-      drafts.get(day)!.push({ id: `${day}:weigh`, minute: wake + 5, until: 12 * 60, minutes: 1, kind: 'weigh', title: 'Step on the scale', note: 'Before breakfast', detail: { type: 'weigh', last: p.weightKg } });
+      drafts.get(day)!.push({ id: `${day}:weigh`, minute: wake + 5, until: 12 * 60, minutes: 1, kind: 'weigh', title: say.scale, note: say.fasted, detail: { type: 'weigh', last: p.weightKg } });
     }
   }
 }
 
 /** The evening before a trip. */
 function addPacking({ p, today, last, drafts, shapes }: Days) {
+  const { pack } = words();
   for (const trip of trips()) {
     const eve = addDays(trip.leave, -1);
     if (eve < today || eve > last) continue;
     const { bed } = shapes.get(eve)!;
     const spoils = pantry().filter((s) => s.location !== 'freezer' && s.location !== 'pantry' && s.expires && s.expires <= trip.back).map((s) => s.name.toLowerCase());
     drafts.get(eve)!.push({
-      id: `${eve}:pack`, minute: bed - 135, until: bed, minutes: 20, kind: 'pack', title: 'Pack', note: trip.place,
+      id: `${eve}:pack`, minute: bed - 135, until: bed, minutes: 20, kind: 'pack', title: pack.title, note: trip.place,
       detail: {
         type: 'simple', steps: [
-          p.runsPerWeek ? 'Running shoes and training clothes' : p.liftsPerWeek ? 'Training clothes' : 'Clothes and chargers',
-          ...(plans(p, 'food') ? ['Something with protein for the journey'] : []),
-          ...(spoils.length ? [`Freeze or finish what won’t keep: ${spoils.slice(0, 6).join(', ')}`] : []),
+          p.runsPerWeek ? pack.runner : p.liftsPerWeek ? pack.lifter : pack.other,
+          ...(plans(p, 'food') ? [pack.food] : []),
+          ...(spoils.length ? [pack.spoils(spoils.slice(0, 6).join(', '))] : []),
         ],
       },
     });
@@ -237,6 +240,7 @@ const prepOn = (plan: Plan, day: string) => (isAway(day) ? [] : plan.prep.filter
 const recipeOf = (plan: Plan, prep: Prep) => (prep.recipe ? plan.recipes[prep.recipe] : undefined);
 
 function addMeals({ today, last, drafts, shapes, settled }: Days, plan: Plan) {
+  const { lastCoffee, makes } = words();
   const have = new Set(pantry().map((s) => s.key));
   for (const day of range(today, last)) {
     const shape = shapes.get(day)!;
@@ -244,7 +248,7 @@ function addMeals({ today, last, drafts, shapes, settled }: Days, plan: Plan) {
     for (const { meal, recipe } of mealsOn(plan, day)) {
       const at = shape[meal.slot];
       const next = { breakfast: shape.lunch, lunch: shape.snack, snack: shape.dinner, dinner: shape.bed }[meal.slot];
-      const note = meal.slot === 'lunch' && shape.bed - 600 > at ? `Lunch · Last coffee by ${clock(shape.bed - 540)}` : '';
+      const note = meal.slot === 'lunch' && shape.bed - 600 > at ? lastCoffee(clock(shape.bed - 540)) : '';
       // A dinner made of today's groceries waits for them.
       const waits = meal.slot === 'dinner' && plan.shops.includes(day) && !settled(`${day}:shop`) && recipe.ingredients.some((i) => !have.has(i.food));
       out.push({ ...mealDraft(plan, recipe, meal, day, at, Math.max(next, at + 60), note), waits });
@@ -254,7 +258,7 @@ function addMeals({ today, last, drafts, shapes, settled }: Days, plan: Plan) {
       const r = recipeOf(plan, prep);
       out.push({
         id: `prep:${prep.id}`, minute: cook, until: 21 * 60 + 30, minutes: prep.minutes, kind: 'prep', title: prep.title,
-        note: r ? `Makes ${Math.round(prep.servings)} portions` : duration(prep.minutes),
+        note: r ? makes(Math.round(prep.servings)) : duration(prep.minutes),
         detail: {
           type: 'prep', items: r ? itemsOf(plan, r, prep.servings) : [], steps: r ? r.steps : prep.steps,
           use: r ? gramsOf(r, prep.servings) : {}, makes: r ? { recipe: r.id, servings: prep.servings } : null, storage: r?.storage ?? '',
@@ -304,6 +308,7 @@ const HOME_AFTER = 45;
 
 /** Fresh food for later in the week goes in the freezer, once they are home with it. */
 function addFreezing({ today, minute, drafts, shapes }: Days) {
+  const { freeze } = words();
   // A list can be ticked off on the day before or after the one it was for.
   for (const shop of tasksBetween(addDays(today, -1), addDays(today, 1))) {
     if (shop.detail.type !== 'shop' || shop.status !== 'done' || !shop.doneAt) continue;
@@ -317,8 +322,8 @@ function addFreezing({ today, minute, drafts, shapes }: Days) {
     const at = taskById(id)?.task.minute ?? Math.max(home.minute, minute + 5);
     drafts.get(today)!.push({
       id, minute: at, until: shapes.get(today)!.bed, minutes: 5, kind: 'freeze',
-      title: names.length > 2 ? `Freeze ${names.length} things` : `Freeze the ${some(names)}`,
-      note: names.length > 2 ? some(names, names.length) : 'For later in the week',
+      title: names.length > 2 ? freeze.several(names.length) : freeze.title(some(names)),
+      note: names.length > 2 ? some(names, names.length) : freeze.note,
       detail: { type: 'simple', steps: [] },
     });
   }

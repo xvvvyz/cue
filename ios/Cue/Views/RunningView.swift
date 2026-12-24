@@ -46,17 +46,17 @@ struct RunningView: View {
     }
 
     private func summary(_ w: Running.Week) -> String {
-        ([Format.count(w.runs, "run"), Format.duration(w.seconds / 60)] + (w.climb >= 10 ? ["\(Format.climb(w.climb, imperial: imperial)) up"] : [])).joined(separator: " · ")
+        ([Format.count(w.runs, "1 run", "\(w.runs) runs"), Format.duration(w.seconds / 60)] + (w.climb >= 10 ? [String(localized: "\(Format.climb(w.climb, imperial: imperial)) up")] : [])).joined(separator: " · ")
     }
 
     private func total(_ s: Running.Sum) -> String {
-        "\(Int((s.meters / Format.unitMeters(imperial)).rounded()).formatted()) \(unit) · \(Format.count(s.runs, "run"))"
+        "\(Int((s.meters / Format.unitMeters(imperial)).rounded()).formatted()) \(unit) · \(Format.count(s.runs, "1 run", "\(s.runs) runs"))"
     }
 
     @ViewBuilder
     private func records(_ r: Running) -> some View {
         ForEach(r.records.named, id: \.name) { name, best in record(name, Format.timer(best.seconds), best.day, best.id, r) }
-        if let far = r.longest { record("Longest", Format.length(far.meters, imperial: imperial), far.day, far.id, r) }
+        if let far = r.longest { record(String(localized: "Longest"), Format.length(far.meters, imperial: imperial), far.day, far.id, r) }
     }
 
     @ViewBuilder

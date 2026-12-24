@@ -15,7 +15,7 @@ struct Demo: Codable, Equatable {
     /// Once it is turned on.
     var cycle: CycleLog?
 
-    private static let noServer = "This is the demo. On your own server, Cue takes it from here."
+    private static var noServer: String { String(localized: "This is the demo. On your own server, Cue takes it from here.") }
 
     /// Moved in time so that the day it was made on is today, with what comes before now done.
     init(_ data: Data, now: Moment, calendar: Calendar = .current) throws {
@@ -90,7 +90,7 @@ struct Demo: Codable, Equatable {
             now.rough = new.rough ?? snapshot.cycle?.rough ?? false
             snapshot.cycle = now
         case "run":
-            guard let run = (runs + running.runs).first(where: { $0.id == query || $0.task == query }) else { throw Refusal(text: "That run is gone.") }
+            guard let run = (runs + running.runs).first(where: { $0.id == query || $0.task == query }) else { throw Refusal(text: String(localized: "That run is gone.")) }
             return try send(run)
         case "act": for action in try read([String: [Action]].self)["actions"] ?? [] { apply(action) }
         case "profile": try change(with: body)
@@ -188,7 +188,7 @@ struct Demo: Codable, Equatable {
 
     private mutating func add(_ run: RunResult, id: String, task: CueTask?) {
         let new = RunItem(
-            id: id, day: day, name: task?.title ?? (run.treadmill == true ? "Treadmill run" : "Run"), startedAt: run.startedAt, endedAt: run.endedAt, meters: run.meters, seconds: run.seconds,
+            id: id, day: day, name: task?.title ?? (run.treadmill == true ? String(localized: "Treadmill run") : String(localized: "Run")), startedAt: run.startedAt, endedAt: run.endedAt, meters: run.meters, seconds: run.seconds,
             treadmill: run.treadmill == true, mapped: run.points.count > 1, climb: run.climb, incline: run.incline, hr: run.hr, kcal: run.kcal, task: task?.id
         )
         running.runs.insert(new, at: 0)

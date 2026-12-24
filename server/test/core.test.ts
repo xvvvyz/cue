@@ -14,7 +14,7 @@ const { cleanGoals } = await import('../src/goals.ts');
 const { setUp } = await import('../src/setup.ts');
 const { state, wipe } = await import('../src/state.ts');
 const { targets, weightTrend, adaptedOffset, readiness, bedtime } = await import('../src/body.ts');
-const { buy, fraction, shopping } = await import('../src/kitchen.ts');
+const { amount, buy, fraction, shopping, some } = await import('../src/kitchen.ts');
 const { dayState, describeRewards, outline, rewards, streak } = await import('../src/rewards.ts');
 const { dayShape } = await import('../src/day.ts');
 const { now } = await import('../src/now.ts');
@@ -25,6 +25,7 @@ const { settle, tripFor } = await import('../src/receipt.ts');
 const { cleanProgram } = await import('../src/program.ts');
 const { apply } = await import('../src/say.ts');
 const { addDays, moment, range } = await import('../src/time.ts');
+const { langOf, words } = await import('../src/words.ts');
 const { advance, afterBreak, assume, deloadWeek, defaultProgram, easeBack, nextLift, planTraining, warmups, runDetail } = await import('../src/training.ts');
 import type { Food, Plan, Profile } from '../src/types.ts';
 
@@ -1448,5 +1449,53 @@ describe('devices', () => {
     expect(authorized(from(lost))).toBe(false);
     expect(authorized(from(mine))).toBe(true);
     expect(() => removeDevice(list[0]!.id)).toThrow('gone');
+  });
+});
+
+describe('spanish', () => {
+  beforeEach(() => { clock(); wipe(); set('tz', 'America/Los_Angeles'); set('profile', person); set('lang', 'es'); set('program', defaultProgram('lb')); });
+  afterEach(() => set('lang', null));
+
+  test('follows the phone, and is English for any other', () => {
+    expect(['es-MX', 'es', 'en-US', 'fr', null].map(langOf)).toEqual(['es', 'es', 'en', 'en', 'en']);
+  });
+
+  test('nothing is left out or left in English', () => {
+    const same: string[] = [];
+    const walk = (a: unknown, b: unknown, path: string) => {
+      if (typeof a === 'string') { if (a === b) same.push(path); expect((b as string).trim()).not.toBe(''); } else if (a && typeof a === 'object') for (const k of Object.keys(a)) walk(a[k as never], b![k as never], `${path}.${k}`);
+    };
+    walk(words('en'), words('es'), '');
+    expect(same).toEqual(['.meals.extra']);
+  });
+
+  test('a day is laid out in it, and again when the phone changes', () => {
+    layOut();
+    const titles = () => new Set(tasksBetween('2026-12-22', '2026-12-28').map((t) => t.title));
+    expect(titles()).toContain('Estiramiento');
+    expect(titles()).toContain('Rutina A');
+    expect(titles()).not.toContain('Stretch');
+    set('lang', 'en');
+    layOut();
+    expect(titles()).toContain('Stretch');
+    expect(titles()).not.toContain('Estiramiento');
+  });
+
+  test('names, amounts and hours read as they are said', () => {
+    expect(some(['Pan', 'Hígado'])).toBe('pan e hígado');
+    expect(some(['Leche', 'Pan', 'Huevos', 'Arroz'])).toBe('leche, pan y 2 más');
+    const of = (qty: number, unit: string) => amount({ food: 'x', grams: 100, qty, unit }, 1);
+    expect([of(2, 'taza'), of(1, 'taza'), of(2, 'porción'), of(3, 'unidad'), of(2, 'g')]).toEqual(['2 tazas · 100 g', '1 taza · 100 g', '2 porciones · 100 g', '3 unidades · 100 g', '100 g']);
+    expect(words('es').duration(1, 5)).toBe('1 h 5 min');
+    expect(words('es').rest.lightsOut('10 PM')).toBe('Apaga la luz a las 10 PM');
+    expect(words('es').rest.lightsOut('1:30 AM')).toBe('Apaga la luz a la 1:30 AM');
+  });
+
+  test('cooked food knows the freezer in it', () => {
+    const r = { id: 'chili', name: 'Chili', minutes: 40, batch: true, ingredients: [], steps: [], serve: '', storage: 'Recipiente hermético en el congelador hasta 3 meses.' };
+    set('plan', { start: '2026-12-22', end: '2026-12-28', store: { name: '', address: '', why: '' }, shops: [], foods: {}, recipes: { chili: r }, days: {}, prep: [{ id: 'a', day: '2026-12-22', title: 'Cocina chili', minutes: 40, recipe: 'chili', servings: 4, steps: [] }] });
+    layOut();
+    act({ id: 'es-cook', at: Date.now(), op: 'done', task: 'prep:a' });
+    expect(pantry().find((s) => s.name === 'Chili')?.location).toBe('freezer');
   });
 });

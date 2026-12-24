@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { db, get, set } from './db.ts';
 import { Bad } from './types.ts';
+import { words } from './words.ts';
 
 /** Which phones may come in. The first one to a new server does. After that a phone needs a code, from a paired phone or the server itself. */
 export type Device = { id: string; name: string; at: number; seen: number | null; isThis: boolean };
@@ -33,8 +34,8 @@ export const devices = (req?: Request): Device[] =>
 /** Whoever has it cannot come in from then on. Not the one asking, who would lock themselves out. */
 export function removeDevice(id: string, req?: Request) {
   const row = rows().find((r) => idOf(r.token) === id);
-  if (!row) throw new Bad('That device is gone already.');
-  if (req && row.token === tokenOf(req)) throw new Bad('That is the phone you are holding.');
+  if (!row) throw new Bad(words().phone.gone);
+  if (req && row.token === tokenOf(req)) throw new Bad(words().phone.own);
   db.query('DELETE FROM devices WHERE token = ?').run(row.token);
 }
 
@@ -53,13 +54,14 @@ export function newCode() {
 export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 function check(said: unknown) {
-  if (typeof said !== 'string' || !said) throw new NeedsCode('This server asks for a code.');
+  const { phone: say } = words();
+  if (typeof said !== 'string' || !said) throw new NeedsCode(say.needsCode);
   const p = get('pairing');
-  if (!p || p.until < Date.now()) throw new Bad('That code has run out. Get a new one.');
-  if (p.wrong >= TRIES) throw new Bad('Too many wrong codes. Get a new one.');
+  if (!p || p.until < Date.now()) throw new Bad(say.old);
+  if (p.wrong >= TRIES) throw new Bad(say.tooMany);
   if (said.replace(/\D/g, '') !== p.code) {
     set('pairing', { ...p, wrong: p.wrong + 1 });
-    throw new Bad('That’s not the code.');
+    throw new Bad(say.wrong);
   }
 }
 

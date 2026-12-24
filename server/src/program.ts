@@ -5,6 +5,7 @@ import { bool, list, maybe, num, obj, pick, str } from './schema.ts';
 import { addDays } from './time.ts';
 import { DELOAD_EVERY, defaultProgram, plateStep } from './training.ts';
 import type { Exercise, Gear, Program, WorkSet } from './types.ts';
+import { words } from './words.ts';
 
 // The lifting program, as Claude reads it from what someone says or sends.
 
@@ -107,7 +108,7 @@ export function cleanProgram(raw: RawProgram): Program {
   }
   const workouts = raw.workouts.filter((w) => w.exercises.length).map((w) => ({
     // "A" reads as a workout only with the word in front.
-    name: w.name.length < 3 ? `Workout ${w.name}` : w.name,
+    name: w.name.length < 3 ? words().lift.workout(w.name) : w.name,
     exercises: w.exercises.map(cleanExercise),
   }));
   if (!workouts.length) return defaultProgram(raw.unit);

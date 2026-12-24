@@ -4,6 +4,7 @@ import { portionKey } from './kitchen.ts';
 import { lastName, subject, tell } from './progress.ts';
 import { addDays } from './time.ts';
 import type { Food, Plan, PlannedMeal, Prep, Recipe, Slot } from './types.ts';
+import { words } from './words.ts';
 
 // What planning a week at home and planning a trip have in common.
 
@@ -41,7 +42,7 @@ export async function askForPlan<T>({ name, system, prompt, schema, timeoutMs, c
     console.log(`${name}: ${wrong.length} problems, round ${round}`, wrong.slice(0, 4));
     if (round === 3) {
       const fatal = wrong.find((w) => !isLivable(w));
-      if (fatal) throw new Error(`The ${name} did not hold together: ${fatal}`);
+      if (fatal) throw new Error(words().claude.plan(fatal));
       return value;
     }
     ({ value, session } = await ask<T>({

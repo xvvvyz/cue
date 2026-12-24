@@ -4,7 +4,7 @@ import SwiftUI
 struct PlanSteps: View {
     let busy: Busy?
 
-    static let names = ["Reading what you told Cue", "Looking up food near you", "Writing your meals", "Checking the numbers"]
+    static let names: [LocalizedStringResource] = ["Reading what you told Cue", "Looking up food near you", "Writing your meals", "Checking the numbers"]
 
     var body: some View {
         let stage = busy?.stage ?? 0

@@ -50,7 +50,7 @@ struct RewardsView: View {
             }
             if s.best > s.days {
                 Divider()
-                LabeledContent("Best", value: Format.count(s.best, "day"))
+                LabeledContent("Best", value: Format.days(s.best))
             }
         }
         .padding(.vertical, 8)
@@ -62,12 +62,12 @@ struct RewardsView: View {
         let now = r.weeks.last!, shown = r.weeks.first { $0.day == picked } ?? now
         return VStack(alignment: .leading, spacing: 0) {
             Amount(Format.duration(shown.minutes), shown.day == now.day ? "trained this week" : "trained, week of \(Format.date(shown.day))")
-            WeekBars(weeks: r.weeks.map { Point(day: $0.day, value: $0.minutes / 60) }, unit: "h", picked: $picked)
+            WeekBars(weeks: r.weeks.map { Point(day: $0.day, value: $0.minutes / 60) }, isHours: true, picked: $picked)
             Divider().padding(.vertical, 14)
             Figures([
-                (r.week.left > 0 ? "\(r.week.workouts) of \(r.week.workouts + r.week.left)" : "\(r.week.workouts)", "Workouts"),
+                (r.week.left > 0 ? String(localized: "\(r.week.workouts) of \(r.week.workouts + r.week.left)") : "\(r.week.workouts)", "Workouts"),
                 r.week.lifted > 0 ? ("\(Int(r.week.lifted).formatted()) \(unit)", "Lifted") : nil,
-                r.week.meters > 0 ? (Format.length(r.week.meters, imperial: imperial, places: 1), "Run") : nil,
+                r.week.meters > 0 ? (Format.length(r.week.meters, imperial: imperial, places: 1), LocalizedStringResource("week.run", defaultValue: "Run")) : nil,
             ].compactMap(\.self))
         }
         .padding(.vertical, 8)
@@ -97,7 +97,7 @@ struct RewardsView: View {
     private func records(_ r: Rewards) -> some View {
         ForEach(r.lifts) { l in RecordRow(name: l.name, value: l.line(unit), day: l.day) { LiftPreview(name: l.name, weight: l.weight) } }
         ForEach(r.records.named, id: \.name) { name, best in RecordRow(name: name, value: Format.timer(best.seconds), day: best.day) { RoutePreview(run: best.id) } }
-        if let far = r.longest { RecordRow(name: "Longest run", value: Format.length(far.meters, imperial: imperial), day: far.day) { RoutePreview(run: far.id) } }
+        if let far = r.longest { RecordRow(name: String(localized: "Longest run"), value: Format.length(far.meters, imperial: imperial), day: far.day) { RoutePreview(run: far.id) } }
     }
 }
 
@@ -105,6 +105,15 @@ struct RewardsView: View {
 private struct DayDot: View {
     let day: Rewards.Day
     @Environment(Store.self) private var store
+
+    private var state: LocalizedStringResource {
+        switch day.state {
+        case "kept": "On plan"
+        case "open": "Not yet"
+        case "missed": "Missed"
+        default: "Day off"
+        }
+    }
 
     var body: some View {
         let date = Moment.date(day: day.day, minute: 720) ?? .now
@@ -124,6 +133,6 @@ private struct DayDot: View {
         }
         .accessibilityElement()
         .accessibilityLabel(date.formatted(.dateTime.weekday(.wide)))
-        .accessibilityValue(["kept": "On plan", "open": "Not yet", "missed": "Missed"][day.state] ?? "Off")
+        .accessibilityValue(Text(state))
     }
 }

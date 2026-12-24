@@ -16,4 +16,4 @@ export function lastName(json: string) {
 
 /** What a search is about, without the words that are only there for the search engine. */
 export const subject = (query: string) =>
-  query.split(/[;\n]/)[0]!.replace(/["“”]/g, '').replace(/\b(20\d\d|prices?|cost|nutrition(al)?|facts?|label|calories|protein|fat|carbs|macros|per (lb|oz|serving)|grams?|store|address|hours|site:\S+)\b/gi, ' ').replace(/\s+/g, ' ').trim() || null;
+  query.split(/[;\n]/)[0]!.replace(/["“”]/g, '').replace(/\b(20\d\d|prices?|cost|nutrition(al)?|facts?|label|calories|protein|fat|carbs|macros|per (lb|oz|serving)|grams?|store|address|hours|precios?|nutrici[oó]n(al)?|calor[ií]as|prote[ií]na|etiqueta|tienda|direcci[oó]n|horario|site:\S+)\b/gi, ' ').replace(/\s+/g, ' ').trim() || null;

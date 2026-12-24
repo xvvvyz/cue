@@ -70,7 +70,7 @@ private struct BodyFields: View {
         }
         UnitsPicker(units: $form.units)
         Picker("Height", selection: Binding(get: { Int((form.heightCm / (imperial ? 2.54 : 1)).rounded()) }, set: { form.heightCm = Double($0) * (imperial ? 2.54 : 1) })) {
-            ForEach(imperial ? 48...84 : 120...215, id: \.self) { Text(imperial ? "\($0 / 12)′ \($0 % 12)″" : "\($0) cm").tag($0) }
+            ForEach(imperial ? 48...84 : 120...215, id: \.self) { Text(verbatim: imperial ? "\($0 / 12)′ \($0 % 12)″" : "\($0) cm").tag($0) }
         }
         NumberField("Weight", $weight, imperial ? "lb" : "kg")
             .onAppear(perform: showWeight)
@@ -79,13 +79,13 @@ private struct BodyFields: View {
         // What Cue plans is counted already.
         if !(form.has(.lift) && form.has(.run)) {
             Picker(form.trains ? "Other exercise" : "Exercise", selection: $form.exerciseDays) {
-                ForEach(0...7, id: \.self) { Text($0 == 0 ? "None" : Format.count($0, "day") + " a week").tag($0) }
+                ForEach(0...7, id: \.self) { n in Text(n == 0 ? String(localized: "None") : Format.count(n, "1 day a week", "\(n) days a week")).tag(n) }
             }
         }
     }
 
-    private func fill(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action).foregroundStyle(.tint).disabled(isAsking)
+    private func fill(_ title: LocalizedStringResource, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label { Text(title) } icon: { Image(systemName: symbol) } }.foregroundStyle(.tint).disabled(isAsking)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
@@ -140,7 +140,7 @@ struct FoodStart: View {
     }
 
     var body: some View {
-        SheetForm(title: "Plan my food", canSave: form.isReady, save: save) {
+        SheetForm(title: String(localized: "Plan my food"), canSave: form.isReady, save: save) {
             Section {
                 TextField("", text: $form.food, axis: .vertical).lineLimit(3...8).accessibilityLabel("What do you eat?").example(SetupForm.foodExample, in: form.food)
             } header: { Heading("What do you eat?").inList() }

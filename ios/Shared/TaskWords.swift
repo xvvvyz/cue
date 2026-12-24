@@ -2,7 +2,7 @@ import Foundation
 
 extension CueTask {
     /// What pressing the button does, in the words of the task.
-    var action: String {
+    var action: LocalizedStringResource {
         switch kind {
         case "wake": "I’m up"
         case "weigh": "Enter weight"
@@ -18,9 +18,9 @@ extension CueTask {
     }
 
     /// What kind of thing it is, in a word.
-    var label: String {
+    var label: LocalizedStringResource {
         switch detail {
-        case .meal(let d): d.slot == "extra" ? "Extra" : d.slot.capitalized
+        case .meal(let d): ["breakfast": "Breakfast", "lunch": "Lunch", "snack": "Snack", "dinner": "Dinner"][d.slot] ?? "Extra"
         case .prep: minutes > 5 ? "Cook" : "Kitchen"
         case .shop: "Shop"
         case .lift: "Lift"
@@ -50,7 +50,7 @@ extension CueTask {
         switch detail {
         case .meal(let d):
             // The slot goes without saying. What follows it, if anything, is worth keeping.
-            let numbers = "\(Int(d.macros.kcal.rounded())) kcal · \(Int(d.macros.protein.rounded())) g protein"
+            let numbers = String(localized: "\(Int(d.macros.kcal.rounded())) kcal · \(Int(d.macros.protein.rounded())) g protein")
             // Where to get it has a line to itself.
             return ([numbers] + parts.dropFirst()).joined(separator: d.out == true ? "\n" : " · ")
         // And so has the store.
@@ -62,7 +62,7 @@ extension CueTask {
     /// The summary where there is room for a few words only.
     var brief: String {
         switch detail {
-        case .meal(let d): "\(Int(d.macros.kcal.rounded())) kcal, \(Int(d.macros.protein.rounded())) g protein"
+        case .meal(let d): String(localized: "\(Int(d.macros.kcal.rounded())) kcal, \(Int(d.macros.protein.rounded())) g protein")
         case .lift(let d): d.exercises.map(\.name).joined(separator: ", ")
         default: ""
         }
@@ -79,13 +79,16 @@ extension CueTask {
     }
 
     /// What there is to see by opening it.
-    var more: String? {
+    func more(hidden: Int) -> LocalizedStringResource? {
+        let isRecipe: Bool
         switch detail {
-        case .meal(let d): d.steps.isEmpty ? nil : d.out == true ? "Details" : "Recipe"
-        case .prep(let d): d.steps.isEmpty ? nil : "Recipe"
-        case .lift, .run, .stretch: "Details"
-        default: nil
+        case .meal(let d): if d.steps.isEmpty { return nil }; isRecipe = d.out != true
+        case .prep(let d): if d.steps.isEmpty { return nil }; isRecipe = true
+        case .lift, .run, .stretch: isRecipe = false
+        default: return nil
         }
+        if hidden > 0 { return isRecipe ? "\(hidden) more, and the recipe" : "\(hidden) more, and the details" }
+        return isRecipe ? "Recipe" : "Details"
     }
 
     /// Done with one tap, as opposed to something to open and go through.

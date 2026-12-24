@@ -65,7 +65,7 @@ struct RunView: View {
         VStack(alignment: .leading, spacing: 0) {
             RoundButton(symbol: "xmark", label: "Close", size: 44) { tracker.stop(); dismiss() }
             Spacer()
-            Prose(task?.title ?? "Run").display()
+            Prose(task?.title ?? String(localized: "Run")).display()
             if let detail {
                 ItemList(items: detail.lines(imperial: imperial), isRuled: true).padding(.horizontal, 16).padding(.vertical, 2).card().padding(.top, 16)
                 if detail.steps.count == 1, let cue = detail.steps.first?.cue { Prose(cue).padding(.top, 14) }
@@ -154,7 +154,7 @@ struct RunView: View {
         .padding(.top, 4)
     }
 
-    private func figure(_ value: String, _ name: String) -> some View {
+    private func figure(_ value: String, _ name: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).numeral(34)
             Text(name)
@@ -184,5 +184,5 @@ struct RunView: View {
         .sensoryFeedback(.success, trigger: finished != nil, condition: { _, _ in honors?.title != nil })
     }
 
-    private var finishedName: String { task?.title ?? store.tasks.first { $0.id == finishedTask }?.title ?? "Run" }
+    private var finishedName: String { task?.title ?? store.tasks.first { $0.id == finishedTask }?.title ?? String(localized: "Run") }
 }

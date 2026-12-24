@@ -8,7 +8,8 @@ struct SheetSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringResource, @ViewBuilder content: () -> Content) { self.init(String(localized: title), content: content) }
+    @_disfavoredOverload init(_ title: String, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
     }
@@ -60,7 +61,8 @@ struct Amount: View {
     let value: String
     let name: String
 
-    init(_ value: String, _ name: String) {
+    init(_ value: String, _ name: LocalizedStringResource) { self.init(value, String(localized: name)) }
+    @_disfavoredOverload init(_ value: String, _ name: String) {
         self.value = value
         self.name = name
     }
@@ -79,7 +81,8 @@ struct Named: View {
     let name: String
     let line: String?
 
-    init(_ name: String, _ line: String?) {
+    init(_ name: LocalizedStringResource, _ line: LocalizedStringResource?) { self.init(String(localized: name), line.map { String(localized: $0) }) }
+    @_disfavoredOverload init(_ name: String, _ line: String?) {
         self.name = name
         self.line = line
     }
@@ -95,7 +98,8 @@ struct Named: View {
 /// A row for what is on its way.
 struct Waiting: View {
     let what: String
-    init(_ what: String) { self.what = what }
+    init(_ what: LocalizedStringResource) { self.what = String(localized: what) }
+    @_disfavoredOverload init(_ what: String) { self.what = what }
 
     var body: some View { HStack(alignment: .firstLine, spacing: 12) { ProgressView(); Text(what).isFirstLine() } }
 }
@@ -126,15 +130,15 @@ struct ItemList: View {
 
 /// Up to three numbers in a row, under the large one of a card.
 struct Figures: View {
-    let all: [(String, String)]
+    let all: [(String, LocalizedStringResource)]
     @Environment(\.dynamicTypeSize) private var type
-    init(_ all: [(String, String)]) { self.all = all }
+    init(_ all: [(String, LocalizedStringResource)]) { self.all = all }
 
     var body: some View {
         // Under each other when the text is very large.
         if type.isAccessibilitySize {
             VStack(spacing: 10) {
-                ForEach(all, id: \.1) { value, name in
+                ForEach(all, id: \.1.key) { value, name in
                     HStack { Text(name).foregroundStyle(.quiet); Spacer(); Text(value).figure() }.accessibilityElement(children: .combine)
                 }
             }
@@ -147,7 +151,7 @@ struct Figures: View {
             ForEach(0..<3, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(i < all.count ? all[i].0 : "").figure()
-                    Text(i < all.count ? all[i].1 : "").font(.subheadline).foregroundStyle(.quiet)
+                    Text(i < all.count ? String(localized: all[i].1) : "").font(.subheadline).foregroundStyle(.quiet)
                 }
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -161,7 +165,7 @@ struct Figures: View {
 /// The weeks so far as bars, this one in full colour. A finger on them picks another, for the number above to follow.
 struct WeekBars: View {
     let weeks: [Point]
-    var unit = ""
+    var isHours = false
     @Binding var picked: String?
     /// What to say of the week under the bars, across from where they begin.
     var note: String?
@@ -176,7 +180,7 @@ struct WeekBars: View {
             .chartXSelection(value: $picked)
             .sensoryFeedback(.selection, trigger: picked) { _, new in new != nil }
             .chartXAxis(.hidden)
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(Format.number(n) + unit).font(.subheadline) } } } }
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(isHours ? String(localized: "\(Format.number(n))h") : Format.number(n)).font(.subheadline) } } } }
             .frame(height: note == nil ? 100 : 120)
             .accessibilityHidden(true)
             if let note, let first = weeks.first {
@@ -222,7 +226,7 @@ struct ChartPoint<X: Plottable>: ChartContent {
 
 /// One of a few, side by side, in the size of the text around it.
 struct Switcher<Value: Hashable>: View {
-    let options: [(Value, String)]
+    let options: [(Value, LocalizedStringResource)]
     @Binding var value: Value
     @Namespace private var space
 
@@ -274,23 +278,23 @@ struct Chevron: View {
 
 /// A number to type, with its unit after it.
 struct NumberField: View {
-    let name: String
+    let name: LocalizedStringResource
     @Binding var text: String
     let unit: String
 
-    init(_ name: String, _ text: Binding<String>, _ unit: String) {
+    init(_ name: LocalizedStringResource, _ text: Binding<String>, _ unit: String) {
         self.name = name
         _text = text
         self.unit = unit
     }
 
     var body: some View {
-        LabeledContent(name) {
+        LabeledContent {
             HStack(spacing: 4) {
                 TextField("0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
                 Text(unit).foregroundStyle(.quiet)
             }
-        }
+        } label: { Text(name) }
     }
 }
 
@@ -319,12 +323,12 @@ struct TrainPicker: View {
 
 /// A time typed as digits: 2847 becomes 28:47 as it goes.
 struct ClockField: View {
-    let prompt: String
+    let prompt: LocalizedStringResource
     @Binding var seconds: Double?
     @State private var text = ""
 
     var body: some View {
-        TextField(prompt, text: $text)
+        TextField(text: $text) { Text(prompt) }
             .keyboardType(.numberPad).multilineTextAlignment(.trailing).monospacedDigit()
             .onAppear { text = seconds.map(Format.timer) ?? "" }
             .onChange(of: text) {

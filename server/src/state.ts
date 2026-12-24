@@ -55,4 +55,4 @@ export function revision(s: ReturnType<typeof state>) {
   return Bun.hash(JSON.stringify({ ...s, minute: 0 })).toString(36);
 }
 
-export const wipe = () => db.exec('DELETE FROM kv WHERE key NOT IN (\'tz\', \'home\', \'pairing\', \'cycle\'); DELETE FROM tasks; DELETE FROM pantry; DELETE FROM applied;');
+export const wipe = () => db.exec('DELETE FROM kv WHERE key NOT IN (\'tz\', \'lang\', \'home\', \'pairing\', \'cycle\'); DELETE FROM tasks; DELETE FROM pantry; DELETE FROM applied;');

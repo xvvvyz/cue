@@ -4,6 +4,7 @@ import { clamp } from './numbers.ts';
 import { fedFor } from './races.ts';
 import { addDays, daysBetween } from './time.ts';
 import { plans, type DayHealth, type Macros, type Profile } from './types.ts';
+import { words } from './words.ts';
 
 /** Milligrams of iron a day for women who may have periods, who need the most. Null for everyone else, who get enough. */
 export function ironFor(p: Profile, day: string) {
@@ -61,7 +62,8 @@ export type Readiness = { level: 'good' | 'ok'; line: string } | { level: 'low';
  * In the second half of the cycle the heart beats faster and more evenly by itself, so there it takes more to say something.
  */
 export function readiness(p: Profile, health: DayHealth[], today: string): Readiness {
-  if (isRough(today)) return { level: 'low', line: 'Take it easy today: it’s a rough one.', why: 'A rough day' };
+  const { list, ready: say } = words();
+  if (isRough(today)) return { level: 'low', line: say.rough, why: say.roughWhy };
   const usual = phaseOn(today, today) === 'second' ? { hrv: 0.76, rhr: 7 } : { hrv: 0.8, rhr: 5 };
   const now = health.find((h) => h.day === today);
   if (!now?.sleepMinutes) return null;
@@ -72,12 +74,12 @@ export function readiness(p: Profile, health: DayHealth[], today: string): Readi
   let strain = 0;
   const why: string[] = [];
   const short = p.sleepNeed - now.sleepMinutes;
-  if (short > 120) { strain += 2; why.push('short sleep'); } else if (short > 60) { strain += 1; why.push('light sleep'); }
-  if (hrv && now.hrv && now.hrv < hrv * usual.hrv) { strain += 1; why.push('low HRV'); }
-  if (rhr && now.restingHr && now.restingHr > rhr + usual.rhr) { strain += 1; why.push('raised heart rate'); }
-  if (strain >= 2) return { level: 'low', line: `Take it easy today: ${why.join(' and ')}.`, why: 'You’re under-recovered' };
-  if (strain === 1) return { level: 'ok', line: `A little under par: ${why[0]}.` };
-  return { level: 'good', line: 'Well recovered.' };
+  if (short > 120) { strain += 2; why.push(say.shortSleep); } else if (short > 60) { strain += 1; why.push(say.lightSleep); }
+  if (hrv && now.hrv && now.hrv < hrv * usual.hrv) { strain += 1; why.push(say.hrv); }
+  if (rhr && now.restingHr && now.restingHr > rhr + usual.rhr) { strain += 1; why.push(say.heart); }
+  if (strain >= 2) return { level: 'low', line: say.easy(list(why)), why: say.lowWhy };
+  if (strain === 1) return { level: 'ok', line: say.under(why[0]!) };
+  return { level: 'good', line: say.good };
 }
 
 /** Bedtime. Tonight's is up to 30 minutes earlier after nights that ran short, when there is a watch to say so. */

@@ -23,6 +23,7 @@ struct SessionActivity: ActivityAttributes {
         var progress: Double?
         /// What the button for the next set says. Nil when there is none left.
         var button: String?
+        var isPaused = false
 
         /// When what is shown stops being true. The system draws it again then, with the app asleep.
         var changes: Date? { [holdEnds, restEnds].compactMap(\.self).filter { $0 > .now }.min() }

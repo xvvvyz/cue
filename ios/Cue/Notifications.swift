@@ -12,11 +12,11 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
 
     func setUp() {
         Self.center.delegate = self
-        let done = UNNotificationAction(identifier: "done", title: "Done")
-        let later = UNNotificationAction(identifier: "later", title: "In 30 minutes")
+        let done = UNNotificationAction(identifier: "done", title: String(localized: "Done"))
+        let later = UNNotificationAction(identifier: "later", title: String(localized: "In 30 minutes"))
         Self.center.setNotificationCategories([
             UNNotificationCategory(identifier: "quick", actions: [done, later], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "set", actions: [UNNotificationAction(identifier: "log", title: "Set done")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "set", actions: [UNNotificationAction(identifier: "log", title: String(localized: "Set done"))], intentIdentifiers: []),
             UNNotificationCategory(identifier: "open", actions: [later], intentIdentifiers: []),
         ])
     }

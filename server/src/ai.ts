@@ -1,7 +1,8 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DATA_DIR } from './db.ts';
+import { DATA_DIR, get } from './db.ts';
+import { words } from './words.ts';
 
 // Claude, on the subscription the token in CLAUDE_CODE_OAUTH_TOKEN belongs to.
 // It has the web and nothing else: no files, no shell, no settings of the host.
@@ -30,8 +31,14 @@ type Ask = {
 
 export class ClaudeError extends Error {}
 
+/** Added to whatever is asked of it, for someone whose phone is in Spanish. */
+const SPANISH = `
+
+Their phone is in Spanish, so write everything they will read in Spanish: names of foods, meals, recipes, workouts and races, steps, notes, replies. Natural Latin American Spanish that is at home in any country, with "tú", as short as it would be in English, and with a capital only at the start. Kitchen measures too, in the singular: "taza", "cda", "cdta", "filete", "diente".
+What the app reads stays as described: keys and ids in English, "whole" as a measure, the section of the store as one of the English words given, and times as in "9:30 AM". Products and pack sizes stay as they are on the package, stores and places as they are called there, and an exercise, food or note that has a name already keeps it word for word.`;
+
 export async function ask<T>({ system, prompt, schema, images = [], web, effort = 'medium', timeoutMs = 180_000, resume, onSearch, onWrite }: Ask): Promise<{ value: T; session: string }> {
-  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN && !process.env.ANTHROPIC_API_KEY) throw new ClaudeError('Claude isn’t connected. Set CLAUDE_CODE_OAUTH_TOKEN on the server.');
+  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN && !process.env.ANTHROPIC_API_KEY) throw new ClaudeError(words().claude.off);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
   const tools = web ? ['WebSearch', 'WebFetch'] : [];
@@ -55,7 +62,7 @@ export async function ask<T>({ system, prompt, schema, images = [], web, effort 
     for await (const m of query({
       prompt: once(),
       options: {
-        model: MODEL, systemPrompt: system, effort, tools, allowedTools: tools, permissionMode: 'dontAsk',
+        model: MODEL, systemPrompt: get('lang') === 'es' ? system + SPANISH : system, effort, tools, allowedTools: tools, permissionMode: 'dontAsk',
         settingSources: [], maxTurns: web ? 60 : 8, outputFormat: { type: 'json_schema', schema }, abortController: abort, cwd: HOME, resume, includePartialMessages: !!onWrite,
         env: {
           PATH: process.env.PATH, HOME, CLAUDE_CONFIG_DIR: HOME, TZ: process.env.TZ,
@@ -77,9 +84,9 @@ export async function ask<T>({ system, prompt, schema, images = [], web, effort 
       const text = m.subtype === 'success' ? m.result : m.errors?.join(' ') || m.subtype;
       throw new ClaudeError(explain(text));
     }
-    throw new ClaudeError('Claude stopped without an answer.');
+    throw new ClaudeError(words().claude.stopped);
   } catch (e) {
-    if (abort.signal.aborted) throw new ClaudeError('Claude took too long. Try again.');
+    if (abort.signal.aborted) throw new ClaudeError(words().claude.slow);
     if (e instanceof ClaudeError) throw e;
     throw new ClaudeError(explain(String((e as Error).message ?? e)));
   } finally {
@@ -89,7 +96,8 @@ export async function ask<T>({ system, prompt, schema, images = [], web, effort 
 }
 
 function explain(text: string) {
-  if (/limit/i.test(text) && /(usage|rate|hit|reached|session|week)/i.test(text)) return `Claude’s limit is reached. ${text}`.slice(0, 200);
-  if (/401|authenticat|oauth|token/i.test(text)) return 'Claude refused the sign-in token. It may have expired.';
-  return text.slice(0, 200) || 'Claude could not answer.';
+  const { claude: say } = words();
+  if (/limit/i.test(text) && /(usage|rate|hit|reached|session|week)/i.test(text)) return say.limit(text).slice(0, 200);
+  if (/401|authenticat|oauth|token/i.test(text)) return say.token;
+  return text.slice(0, 200) || say.silent;
 }

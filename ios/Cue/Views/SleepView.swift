@@ -19,7 +19,7 @@ struct SleepView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Switcher(options: [(7, "Week"), (30, "Month"), (90, "3 months")], value: $days).padding(.bottom, 18)
                         if nights.isEmpty { Prose("No sleep on record for these days.") } else {
-                            Amount(Format.duration(night?.minutes ?? nights.average(\.minutes) ?? 0), night.map { Format.day($0.day, today: store.now.day) } ?? "a night")
+                            Amount(Format.duration(night?.minutes ?? nights.average(\.minutes) ?? 0), night.map { Format.day($0.day, today: store.now.day) } ?? String(localized: "a night"))
                             lengths(nights, night).frame(height: 170).padding(.top, 16)
                             Divider().padding(.vertical, 14)
                             Figures(figures(night.map { [$0] } ?? nights))
@@ -108,7 +108,7 @@ struct SleepView: View {
 
     private func clock(_ minute: Double) -> String { Format.clock((Int(minute.rounded()) % 1440 + 1440) % 1440) }
 
-    private func figures(_ nights: [Night]) -> [(String, String)] {
+    private func figures(_ nights: [Night]) -> [(String, LocalizedStringResource)] {
         [
             nights.average { $0.bed() }.map { (clock($0), "Asleep") },
             nights.average { $0.woke() }.map { (clock($0), "Awake") },

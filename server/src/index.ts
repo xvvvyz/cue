@@ -18,6 +18,7 @@ import { dropTrip, moveTo, putTrip, whyReplan } from './trips.ts';
 import { validTz } from './time.ts';
 import { Bad, PARTS, type Gear, type Profile, type Trip } from './types.ts';
 import { logApple, nights, workouts, type AppleHealth } from './watch.ts';
+import { langOf, words } from './words.ts';
 
 const PORT = Number(process.env.PORT ?? 4050);
 
@@ -27,7 +28,7 @@ const EDITABLE = ['goal', 'aim', 'units', 'wake', 'sleepNeed', 'train', 'work', 
 
 /** For what makes no sense before there is a person. */
 function mustBeSetUp() {
-  if (!get('profile')) throw new Bad('Finish setting up first.');
+  if (!get('profile')) throw new Bad(words().no.setUp);
 }
 
 async function api(req: Request, url: URL): Promise<Response> {
@@ -47,6 +48,9 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (news) reply(news);
     layOut();
   }
+  // What is laid out is written in it. An older app is in English and does not say so.
+  const lang = langOf(req.headers.get('x-language'));
+  if (lang !== (get('lang') ?? 'en')) { set('lang', lang); layOut(); }
 
   switch (route) {
     case 'GET /api/state': {
@@ -66,7 +70,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     case 'POST /api/setup': {
       // A phone with an older app has all of it.
       const form = { parts: PARTS, ...(await body<Omit<SetupForm, 'parts'> & Partial<SetupForm>>()) };
-      if (!form.parts.length) throw new Bad('Pick something for Cue to plan.');
+      if (!form.parts.length) throw new Bad(words().no.part);
       checkBody(form, form.parts.includes('food'));
       readFiles(form.files ?? []); // Anything unreadable is said now, not a minute into the wait.
       if (!planning()) void startSetup({ ...form, images: form.images?.slice(0, 10), programImages: form.programImages?.slice(0, 8) });
@@ -74,7 +78,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     case 'POST /api/say': {
       const { text = '', images = [], files = [] } = await body<{ text?: string; images?: Image[]; files?: Upload[] }>();
-      if (!text.trim() && !images.length && !files.length) throw new Bad('Say something first.');
+      if (!text.trim() && !images.length && !files.length) throw new Bad(words().no.words);
       mustBeSetUp();
       const read = readFiles(files);
       void startSay([text.slice(0, 8000), read.text].filter(Boolean).join('\n\n'), images.slice(0, 8), read.pdfs);
@@ -82,7 +86,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     case 'POST /api/receipt': {
       const { images = [], task = null } = await body<{ images?: Image[]; task?: string | null }>();
-      if (!images.length) throw new Bad('There is no photo.');
+      if (!images.length) throw new Bad(words().no.photo);
       mustBeSetUp();
       void startReceipt(images.slice(0, 8), task);
       return show();
@@ -133,11 +137,11 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     case 'GET /api/run': {
       const run = runPage(url.searchParams.get('id') ?? '');
-      return run ? json(run) : json({ error: 'That run is gone.' }, 404);
+      return run ? json(run) : json({ error: words().run.gone }, 404);
     }
     case 'POST /api/run/read': {
       const { images = [] } = await body<{ images?: Image[] }>();
-      if (!images.length) throw new Bad('There is no photo.');
+      if (!images.length) throw new Bad(words().no.photo);
       return json(await readTreadmill(images.slice(0, 4)));
     }
     case 'POST /api/program': {
@@ -174,14 +178,17 @@ const server = Bun.serve({
       if (url.pathname === '/health') return json({ ok: true });
       if (url.pathname.startsWith('/api/')) return await api(req, url);
       if (url.pathname === '/icon.png') return icon();
-      if (url.pathname === '/') return page('Open this on your iPhone', 'Open Cue', `cue://pair?host=${encodeURIComponent(url.host)}`);
+      if (url.pathname === '/') {
+        const lang = langOf(req.headers.get('accept-language')), { open, openCue } = words(lang).phone;
+        return page(lang, open, openCue, `cue://pair?host=${encodeURIComponent(url.host)}`);
+      }
       return json({ error: 'Not found.' }, 404);
     } catch (e) {
       if (e instanceof NeedsCode) return json({ error: e.message }, 403);
       if (e instanceof Bad) return json({ error: e.message }, 400);
       if (e instanceof ClaudeError) return json({ error: e.message }, 502);
       console.error(req.method, url.pathname, e);
-      return json({ error: 'Something went wrong on the server.' }, 500);
+      return json({ error: words().no.server }, 500);
     }
   },
 });

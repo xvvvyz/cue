@@ -8,7 +8,7 @@ struct LocationRow: View {
     @State private var isExplaining = false
     @Environment(\.openURL) private var openURL
 
-    private var state: String {
+    private var state: LocalizedStringResource {
         here.isOffForAll ? "Off on this iPhone" : here.isOn ? "On" : here.status == .notDetermined ? "Off" : "Off for Cue"
     }
 
@@ -21,7 +21,7 @@ struct LocationRow: View {
                 .foregroundStyle(.tint)
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             } else if isSetup {
-                LabeledContent("Location", value: "On")
+                LabeledContent("Location") { Text("On") }
             } else {
                 Button(action: press) {
                     LabeledContent { HStack(spacing: 10) { Text(state); Chevron() } } label: { Label("Location", systemImage: "location") }.contentShape(.rect)

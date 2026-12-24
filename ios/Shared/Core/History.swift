@@ -67,8 +67,8 @@ func byMonth<T>(_ all: [T], today: String, day: (T) -> String) -> [(name: String
     for item in all {
         let on = day(item), key = on.prefix(7)
         if out.last?.key != key {
-            let isThisYear = key.prefix(4) == today.prefix(4)
-            out.append((key, Moment.date(day: on, minute: 720)?.formatted(isThisYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year()) ?? String(key), []))
+            let style = Date.FormatStyle(capitalizationContext: .beginningOfSentence), isThisYear = key.prefix(4) == today.prefix(4)
+            out.append((key, Moment.date(day: on, minute: 720)?.formatted(isThisYear ? style.month(.wide) : style.month(.wide).year()) ?? String(key), []))
         }
         out[out.count - 1].items.append(item)
     }

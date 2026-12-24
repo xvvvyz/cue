@@ -191,7 +191,7 @@ struct LiftView: View {
             let entry = session.entries[session.current], shown = session.shown(look, of: session.current)
             if let shown, !session.isDone {
                 // About the set on the bar above, and never about another.
-                Button(shown.isWarmup && entry.isWarming ? "Warm-up \(shown.set + 1) done" : !shown.isWarmup ? "Start work sets" : entry.next.map { "Back to set \($0 + 1)" } ?? "Back to work sets") {
+                Button(back(from: shown, entry)) {
                     withAnimation(.smooth) {
                         if !shown.isWarmup { session.skipWarmup() } else if entry.isWarming { session.log(warmup: shown.set) }
                         look = nil
@@ -211,8 +211,15 @@ struct LiftView: View {
         .atFoot()
     }
 
+    private func back(from shown: LiftSession.Look, _ entry: LiftSession.Entry) -> LocalizedStringResource {
+        if !shown.isWarmup { return "Start work sets" }
+        if entry.isWarming { return "Warm-up \(shown.set + 1) done" }
+        guard let next = entry.next else { return "Back to work sets" }
+        return "Back to set \(next + 1)"
+    }
+
     /// Which one, so that a second press by mistake is seen. The circles say how many there are, and the reps.
-    private var label: String {
+    private var label: LocalizedStringResource {
         if session.isDone { return "Finish workout" }
         let e = session.entries[session.current]
         guard let set = e.next else { return "Next exercise" }
@@ -237,7 +244,7 @@ private struct RepChoices: View {
     let pick: (Int) -> Void
 
     var body: some View {
-        ForEach(max(1, goal - 3)...goal + 12, id: \.self) { n in Button(Format.count(n, "rep")) { pick(n) } }
+        ForEach(max(1, goal - 3)...goal + 12, id: \.self) { n in Button(Format.reps(n)) { pick(n) } }
     }
 }
 
@@ -268,9 +275,13 @@ private struct ExercisePage: View {
     /// "5×5 at 225 lb", or "12, 10, 8, 6 up to 225 lb", then what there is to know about it.
     private var line: String {
         let top = entry.loads?.max() ?? entry.weight
-        let how = entry.loads.map { $0.min() == top ? "at" : $0.first == top ? "from" : $0.last == top ? "up to" : "at up to" } ?? "at"
-        let work = top > 0 ? "\(entry.plan.scheme) \(how) \(Format.number(top)) \(unit)" : entry.plan.scheme
-        return ([isDeload ? "Deload" : "", work, entry.plan.note].filter { !$0.isEmpty }).joined(separator: ". ")
+        let sets = entry.plan.scheme, most = "\(Format.number(top)) \(unit)"
+        let work = if top <= 0 { sets }
+            else if entry.loads.map({ $0.min() == top }) ?? true { String(localized: "\(sets) at \(most)") }
+            else if entry.loads?.first == top { String(localized: "\(sets) from \(most)") }
+            else if entry.loads?.last == top { String(localized: "\(sets) up to \(most)") }
+            else { String(localized: "\(sets) at up to \(most)") }
+        return ([isDeload ? String(localized: "Deload") : "", work, entry.plan.note].filter { !$0.isEmpty }).joined(separator: ". ")
     }
 
     var body: some View {
@@ -314,7 +325,7 @@ private struct ExercisePage: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Warm-up \(i + 1), \(Format.number(set.weight)) \(unit), \(set.reps) reps, \(isDone ? "done" : "not done")")
+                        .accessibilityLabel("Warm-up \(i + 1), \(Format.number(set.weight)) \(unit), \(Format.reps(set.reps)), \(isDone ? String(localized: "done") : String(localized: "not done"))")
                         .contentShape(.contextMenuPreview, .rect(cornerRadius: 12))
                         .contextMenu {
                             if entry.isWarming {
@@ -344,7 +355,7 @@ private struct ExercisePage: View {
                                     .contextMenu {
                                         // Straight to how many it was, where a tap takes off one at a time.
                                         Picker("How many", selection: Binding(get: { done }, set: { reps in withAnimation(.snappy) { put(i, reps) } })) {
-                                            ForEach(counts(i), id: \.self) { n in Text(entry.plan.timed ? "\(n) seconds" : Format.count(n, "rep")).tag(Int?.some(n)) }
+                                            ForEach(counts(i), id: \.self) { n in Text(entry.plan.timed ? String(localized: "\(n) seconds") : Format.reps(n)).tag(Int?.some(n)) }
                                         }
                                         .pickerStyle(.inline)
                                         .labelsHidden()
@@ -353,7 +364,7 @@ private struct ExercisePage: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Set \(i + 1), \(entry.loads == nil ? "" : "\(Format.number(entry.load(i))) \(unit), ")\(done.map { "\($0) reps" } ?? "not done")")
+                        .accessibilityLabel(Text(verbatim: [String(localized: "Set \(i + 1)"), entry.loads == nil ? "" : "\(Format.number(entry.load(i))) \(unit)", done.map(Format.reps) ?? String(localized: "not done")].filter { !$0.isEmpty }.joined(separator: ", ")))
                     }
                 }
             }
@@ -408,7 +419,7 @@ private struct ExercisePage: View {
                     Text("Work sets").font(.headline)
                     Spacer()
                 } else {
-                    Switcher(options: [(true, "Warm-up"), (false, "Work sets")], value: Binding(get: { isWarmup }, set: { lookAt($0, $0 ? min(entry.warmed, entry.warmups.count - 1) : 0) }))
+                    Switcher(options: [(true, LocalizedStringResource("lift.warmup", defaultValue: "Warm-up")), (false, "Work sets")], value: Binding(get: { isWarmup }, set: { lookAt($0, $0 ? min(entry.warmed, entry.warmups.count - 1) : 0) }))
                 }
                 if isRecord {
                     Button(action: showRecord) {

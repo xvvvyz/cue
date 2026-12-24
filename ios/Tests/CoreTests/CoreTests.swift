@@ -9,9 +9,37 @@ func task(_ id: String, day: String = "2026-12-22", _ minute: Int, until: Int, k
 }
 
 /// What the app brings along is made by a real server, so it stands for what one sends.
-private func demo(_ now: Moment) throws -> Demo {
-    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Cue/demo.json")
-    return try Demo(Data(contentsOf: url), now: now)
+private func demo(_ now: Moment, _ language: String = "en") throws -> Demo {
+    try Demo(Data(contentsOf: ios("Cue/\(language).lproj/demo.json")), now: now)
+}
+
+/// A file of the app, from the folder it is in.
+private func ios(_ path: String) -> URL { URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../\(path)") }
+
+@Test(arguments: ["Shared/Localizable", "Cue/InfoPlist", "Cue/AppShortcuts"])
+func everythingIsAlsoInSpanish(_ name: String) throws {
+    struct Catalog: Decodable {
+        struct Unit: Decodable { var value: String? }
+        struct Words: Decodable { var stringUnit: Unit? }
+        struct Entry: Decodable { var shouldTranslate: Bool?; var localizations: [String: Words]? }
+        var strings: [String: Entry]
+    }
+    /// The numbers and names that go in, whatever the order.
+    func gaps(_ text: String) -> [String] { text.matches(of: #/%(?:\d+\$)?(lld|@|%)/#).map { String($0.1) }.sorted() }
+    let all = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: ios("\(name).xcstrings"))).strings.filter { $0.value.shouldTranslate != false }
+    #expect(!all.isEmpty)
+    for (key, entry) in all {
+        let es = entry.localizations?["es"], en = entry.localizations?["en"]?.stringUnit?.value ?? key
+        #expect(es != nil, "\(key)")
+        if let text = es?.stringUnit?.value { #expect(!text.isEmpty && gaps(text) == gaps(en), "\(key)") }
+    }
+}
+
+@Test func theDemoIsTheSameInSpanish() throws {
+    let now = Moment(day: "2026-12-24", minute: 300), en = try demo(now).snapshot, es = try demo(now, "es").snapshot
+    #expect(en.tasks.map(\.id) == es.tasks.map(\.id) && en.tasks.map(\.kind) == es.tasks.map(\.kind))
+    #expect(en.kitchen.map(\.key) == es.kitchen.map(\.key) && en.targets == es.targets)
+    #expect(es.tasks.contains { $0.title == "Desayuno" || $0.note == "Desayuno" })
 }
 
 @Test func readsWhatTheServerSends() throws {

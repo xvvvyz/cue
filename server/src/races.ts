@@ -4,6 +4,7 @@ import { today } from './now.ts';
 import { clamp, distanceUnit } from './numbers.ts';
 import { addDays, daysBetween, isDay } from './time.ts';
 import { Bad, type Goal, type Profile, type Race, type RunDetail, type RunStep, type RunType } from './types.ts';
+import { words } from './words.ts';
 
 // Training for a race, worked back from its day: long runs build past the distance (or as
 // near as is sensible for a long one), hard running gets closer to race pace, then it eases
@@ -19,12 +20,12 @@ export const raceOn = (day: string, list = races()) => list.find((r) => r.day ==
 /** A race as the phone or Claude gives it, made safe to plan with. */
 export function cleanRace(raw: Partial<Race>): Race {
   const { day = '', meters = 0, target } = raw;
-  if (!isDay(day)) throw new Bad('Pick the day of your race.');
-  if (daysBetween(today(), day) > 800) throw new Bad('That race is more than two years away.');
-  if (!(meters >= 400 && meters <= 250_000)) throw new Bad('Check the distance of your race.');
+  if (!isDay(day)) throw new Bad(words().race.day);
+  if (daysBetween(today(), day) > 800) throw new Bad(words().race.far);
+  if (!(meters >= 400 && meters <= 250_000)) throw new Bad(words().race.distance);
   const start = Number(raw.start ?? 480);
   return {
-    id: raw.id || randomUUID(), name: (raw.name ?? '').trim().slice(0, 60) || 'Race', day, meters: Math.round(meters),
+    id: raw.id || randomUUID(), name: (raw.name ?? '').trim().slice(0, 60) || words().run.race, day, meters: Math.round(meters),
     start: start >= 0 && start < 1440 ? Math.round(start) : 480,
     // Between a world record and a slow walk.
     target: target && target / meters > 0.13 && target / meters < 1.5 ? Math.round(target) : null,
@@ -139,11 +140,10 @@ export function around(day: string, list = races()) {
 export function outlook(p: Runner, race: Race, workouts: Ran[], from: string): { weeks: Week[]; line: string | null } {
   const weeks = course(p, race, workouts, from);
   const long = weeks.filter((w) => w.long > 0 && w.phase !== 'taper');
-  const say = (m: number) => `${Number((m / distanceUnit(p.units).meters).toFixed(1))}`;
-  const unit = p.units === 'imperial' ? 'miles' : 'km';
-  if (!long.length) return { weeks, line: 'It’s close, so training only keeps you fresh for it.' };
+  const { race: say } = words();
+  if (!long.length) return { weeks, line: say.close };
   const best = Math.max(...long.map((w) => w.long));
-  if (best < longest(race.meters) * 0.8) return { weeks, line: `That’s soon for the distance. Your long run reaches ${say(best)} ${unit}, so start slow and walk when you need to.` };
+  if (best < longest(race.meters) * 0.8) return { weeks, line: say.soon(`${Number((best / distanceUnit(p.units).meters).toFixed(1))}`, p.units === 'imperial') };
   return { weeks, line: null };
 }
 
@@ -152,55 +152,57 @@ export function outlook(p: Runner, race: Race, workouts: Ran[], from: string): {
 
 const pace = (perMeter: number, units: Profile['units']) => {
   const s = Math.round(perMeter * distanceUnit(units).meters);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} a ${units === 'imperial' ? 'mile' : 'kilometer'}`;
+  return words().run.pace(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, units === 'imperial');
 };
 const step = (kind: RunStep['kind'], label: string, by: { seconds?: number; meters?: number }, cue: string): RunStep => ({ kind, label, seconds: by.seconds ?? null, meters: by.meters ?? null, cue });
-const EASY = 'Slow enough to talk in full sentences.';
 
 /** All of it at a pace that is easy to keep up. */
 export const easyRun = (run: RunType, label: string, meters: number): RunDetail =>
-  ({ type: 'run', run, meters, steps: [step('steady', label, { meters }, EASY)] });
+  ({ type: 'run', run, meters, steps: [step('steady', label, { meters }, words().step.easyCue)] });
 
 /** Hard bits with a rest between them, after a warm-up and before a cool-down. `pace` is the easy one, in seconds a kilometre. */
-export function intervals(units: Profile['units'], pace: number, { reps, seconds, between, name = 'Hard', cue = 'Hard but even. A few words at most.' }: { reps: number; seconds: number; between: number; name?: string; cue?: string }): RunDetail {
-  const steps = [step('warm', 'Warm up', { seconds: 600 }, 'Easy jog. Finish with a few quick strides.')];
+export function intervals(units: Profile['units'], pace: number, { reps, seconds, between, name = words().step.hard, cue = words().step.hardCue }: { reps: number; seconds: number; between: number; name?: string; cue?: string }): RunDetail {
+  const { step: say } = words();
+  const steps = [step('warm', say.warm, { seconds: 600 }, say.warmCue)];
   for (let i = 1; i <= reps; i++) {
-    steps.push(step('hard', `${name} ${i} of ${reps}`, { seconds }, cue));
-    if (i < reps) steps.push(step('easy', 'Recover', { seconds: between }, 'Jog or walk. Let your breathing settle.'));
+    steps.push(step('hard', say.rep(name, i, reps), { seconds }, cue));
+    if (i < reps) steps.push(step('easy', say.recover, { seconds: between }, say.recoverCue));
   }
-  steps.push(step('cool', 'Cool down', { seconds: 300 }, 'Bring it down gently.'));
+  steps.push(step('cool', say.cool, { seconds: 300 }, say.coolCue));
   return { type: 'run', run: 'quality', meters: tidy((steps.reduce((s, x) => s + x.seconds!, 0) / pace) * 1000, units), steps };
 }
 
 export function raceDetail(race: Race, units: Profile['units']): RunDetail {
-  const cue = race.target ? `${pace(race.target / race.meters, units)} gets you there. Start a touch slower.` : 'Start easier than feels right. Save something for the end.';
-  return { type: 'run', run: 'race', meters: race.meters, steps: [step('steady', 'Race', { meters: race.meters }, cue)] };
+  const { run, step: say } = words();
+  const cue = race.target ? say.targetCue(pace(race.target / race.meters, units)) : say.raceCue;
+  return { type: 'run', run: 'race', meters: race.meters, steps: [step('steady', run.race, { meters: race.meters }, cue)] };
 }
 
 /** One run of a week on the way to a race. */
 export function buildRun(run: RunType, p: Pick<Profile, 'units' | 'runsPerWeek'>, { race, week }: { race: Race; week: Week }, easy: number): RunDetail {
+  const { step: say } = words();
   const n = Math.max(1, p.runsPerWeek);
   // At what they aim for, if they do; else by feel.
-  const effort = race.target ? `${pace(race.target / race.meters, p.units)}.` : 'Hard but steady. You could say a few words.';
+  const effort = race.target ? `${pace(race.target / race.meters, p.units)}.` : say.racePaceCue;
   if (run === 'long') {
     // Every other week near the race, the end of it goes at the pace of the race.
     const fast = week.phase === 'pace' && race.meters <= 45_000 && (daysBetween(week.to, race.day) / 7) % 2 === 0 ? tidy(week.long * 0.2, p.units) : 0;
-    if (!fast) return easyRun(run, 'Long and slow', week.long);
-    return { type: 'run', run, meters: week.long, steps: [step('steady', 'Long and slow', { meters: week.long - fast }, EASY), step('hard', 'Race pace', { meters: fast }, effort)] };
+    if (!fast) return easyRun(run, say.long, week.long);
+    return { type: 'run', run, meters: week.long, steps: [step('steady', say.long, { meters: week.long - fast }, say.easyCue), step('hard', say.racePace, { meters: fast }, effort)] };
   }
   const rest = tidy(Math.min((week.total - week.long) / Math.max(1, week.long ? n - 1 : n), 14_000), p.units);
-  if (run === 'easy' || run === 'race') return easyRun('easy', 'Easy', rest);
+  if (run === 'easy' || run === 'race') return easyRun('easy', say.easy, rest);
   if (week.phase === 'base') {
     // Easy, with a few quick bits at the end: speed without the strain.
-    const steps = [step('steady', 'Easy', { meters: rest }, EASY)];
-    for (let i = 1; i <= 4; i++) steps.push(step('hard', `Stride ${i} of 4`, { seconds: 20 }, 'Quick and light, not a sprint.'), step('easy', 'Recover', { seconds: 60 }, 'Walk or jog.'));
+    const steps = [step('steady', say.easy, { meters: rest }, say.easyCue)];
+    for (let i = 1; i <= 4; i++) steps.push(step('hard', say.rep(say.stride, i, 4), { seconds: 20 }, say.strideCue), step('easy', say.recover, { seconds: 60 }, say.walkCue));
     return { type: 'run', run, meters: rest + 1000, steps };
   }
   const spare = Math.max(0, (rest / 1000) * easy - 900);
   const [reps, seconds, between] = week.phase === 'race' ? [3, 60, 90] : week.phase === 'taper' ? [3, 180, 120]
     : week.phase === 'pace' && race.meters > 6000 ? [clamp(Math.round(spare / 600), 2, 4), 480, 120]
       : [clamp(Math.round(spare / 300), 3, 6), 180, 120];
-  return intervals(p.units, easy, { reps, seconds, between, ...(week.phase !== 'build' && { name: 'Race pace', cue: effort }) });
+  return intervals(p.units, easy, { reps, seconds, between, ...(week.phase !== 'build' && { name: say.racePace, cue: effort }) });
 }
 
 // ---------------------------------------------------------------------------

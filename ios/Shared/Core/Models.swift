@@ -110,9 +110,9 @@ struct Busy: Codable, Equatable {
 
     var title: String {
         switch kind {
-        case "say": "Thinking"
-        case "receipt": "Reading your receipt"
-        default: "Planning your food"
+        case "say": String(localized: "Thinking")
+        case "receipt": String(localized: "Reading your receipt")
+        default: String(localized: "Planning your food")
         }
     }
 }
@@ -194,7 +194,7 @@ enum Part: String, Codable, CaseIterable, Identifiable {
     case food, lift, run, sleep
     var id: Self { self }
 
-    var name: String {
+    var name: LocalizedStringResource {
         switch self {
         case .food: "Food"
         case .lift: "Lifting"
@@ -203,7 +203,7 @@ enum Part: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var about: String {
+    var about: LocalizedStringResource {
         switch self {
         case .food: "Meals, groceries and cooking"
         case .lift: "Every set, rep and weight"
@@ -379,13 +379,16 @@ struct ShopDetail: Codable, Equatable {
     /// For who likes to go: everything is at the store too.
     var market: Market?
 
-    /// In the order a store is walked: fresh first, frozen last.
+    /// The parts of a store, in the order it is walked: fresh first, frozen last. From the server they are always in English.
+    private static let walk: [(section: String, name: LocalizedStringResource)] = [
+        ("Produce", "Produce"), ("Bakery", "Bakery"), ("Meat", "Meat"), ("Seafood", "Seafood"), ("Dairy", "Dairy"), ("Pantry", "Pantry"), ("Spices", "Spices"), ("Frozen", "Frozen"),
+    ]
+
     var sections: [(name: String, items: [Entry])] {
-        let order = ["produce", "bakery", "meat", "seafood", "dairy", "pantry", "spices", "frozen"]
-        func rank(_ s: String) -> Int { order.firstIndex { s.lowercased().contains($0) } ?? 5 }
+        func rank(_ s: String) -> Int { Self.walk.firstIndex { s.localizedCaseInsensitiveContains($0.section) } ?? 5 }
         return Dictionary(grouping: items, by: \.section)
             .sorted { (rank($0.key), $0.key) < (rank($1.key), $1.key) }
-            .map { ($0.key, $0.value) }
+            .map { section, items in (Self.walk.first { $0.section == section }.map { String(localized: $0.name) } ?? section, items) }
     }
 }
 

@@ -1,6 +1,8 @@
 // A day runs from 4 am to 4 am, so what is done after midnight counts for the
 // evening it belongs to. Minutes past 1440 are those small hours.
 
+import { words } from './words.ts';
+
 const ROLLOVER = 240;
 const formats = new Map<string, Intl.DateTimeFormat>();
 
@@ -61,7 +63,7 @@ export function range(start: string, end: string) {
 
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** 390 as "6:30 AM". */
+/** 390 as "6:30 AM", in any language: the phone turns it into what its clock says. */
 export function clock(minute: number) {
   const m = ((Math.round(minute) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
@@ -71,5 +73,5 @@ export function clock(minute: number) {
 
 export function duration(minutes: number) {
   const m = Math.round(minutes);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+  return words().duration(Math.floor(m / 60), m % 60);
 }

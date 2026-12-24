@@ -40,7 +40,7 @@ struct Hero: View {
                         // Level with the menu, if there is one.
                         .frame(minHeight: task.status == .todo ? 34 : nil)
                     }
-                    Prose(task.title).display().accessibilityLabel("\(task.label), \(task.title)")
+                    Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)"))
                 }
                 Spacer(minLength: 0)
                 if task.status == .todo { menu(task).padding(.vertical, -5) }
@@ -52,10 +52,10 @@ struct Hero: View {
                 // One more line is shown rather than saying there is one more.
                 ItemList(items: Array(lines.prefix(lines.count == 5 ? 5 : 4))).padding(.top, 20)
             }
-            if let more = task.more {
+            if let more = task.more(hidden: lines.count > 5 ? lines.count - 4 : 0) {
                 Button { open(task) } label: {
                     HStack(spacing: 4) {
-                        Text(lines.count > 5 ? "\(lines.count - 4) more, and the \(more.lowercased())" : more)
+                        Text(more)
                         Image(systemName: "chevron.right").imageScale(.small)
                     }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(store.accent)
@@ -96,7 +96,7 @@ struct Hero: View {
         if isLooking { return time }
         if focus.isDue { return nil }
         let wait = task.minute - now.minute
-        return wait <= 90 ? "In \(wait) min" : "At \(time)"
+        return wait <= 90 ? String(localized: "In \(wait) min") : String(localized: "At \(time)")
     }
 }
 
@@ -104,9 +104,9 @@ private extension Store {
     /// What the day came to, for the end of it. Only what went well: the rest is in the list below.
     var recap: [Item] {
         let done = tasks.filter { $0.day == now.day && $0.status == .done }
-        var lines = done.filter { ["lift", "run"].contains($0.kind) }.map { Item(name: $0.title, amount: "Done") }
-        if let target = snapshot?.targets?.protein, target > 0, eaten.protein >= target * 0.9 { lines.append(Item(name: "Protein", amount: "\(Int(eaten.protein)) g")) }
-        if let streak = snapshot?.rewards?.streak, streak.week.last?.state == "kept" { lines.append(Item(name: "On plan", amount: Format.count(streak.days, "day") + (streak.days == 1 ? "" : " in a row"))) }
+        var lines = done.filter { ["lift", "run"].contains($0.kind) }.map { Item(name: $0.title, amount: String(localized: "Done")) }
+        if let target = snapshot?.targets?.protein, target > 0, eaten.protein >= target * 0.9 { lines.append(Item(name: String(localized: "Protein"), amount: "\(Int(eaten.protein)) g")) }
+        if let streak = snapshot?.rewards?.streak, streak.week.last?.state == "kept" { lines.append(Item(name: String(localized: "On plan"), amount: Format.count(streak.days, "1 day", "\(streak.days) days in a row"))) }
         return lines
     }
 }

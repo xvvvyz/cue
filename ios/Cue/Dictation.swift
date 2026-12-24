@@ -24,8 +24,8 @@ final class Dictation {
         guard phase == .off else { return }
         phase = .starting
         do {
-            guard await AVAudioApplication.requestRecordPermission() else { throw Trouble("Cue can’t hear you. Turn on the microphone in Settings → Apps → Cue.") }
-            guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: .current) else { throw Trouble("Dictation isn’t available in your language on this iPhone.") }
+            guard await AVAudioApplication.requestRecordPermission() else { throw Trouble(String(localized: "Cue can’t hear you. Turn on the microphone in Settings → Apps → Cue.")) }
+            guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: .current) else { throw Trouble(String(localized: "Dictation isn’t available in your language on this iPhone.")) }
             let transcriber = DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
             // The language is downloaded once, if the phone does not have it.
             if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await request.downloadAndInstall() }
@@ -36,7 +36,7 @@ final class Dictation {
             try AVAudioSession.sharedInstance().setActive(true)
             let natural = engine.inputNode.outputFormat(forBus: 0)
             guard natural.sampleRate > 0, let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber], considering: natural),
-                  let converter = AVAudioConverter(from: natural, to: format) else { throw Trouble("The microphone isn’t available right now.") }
+                  let converter = AVAudioConverter(from: natural, to: format) else { throw Trouble(String(localized: "The microphone isn’t available right now.")) }
             guard phase == .starting else { release(); return }
             let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
             let analyzer = SpeechAnalyzer(modules: [transcriber])

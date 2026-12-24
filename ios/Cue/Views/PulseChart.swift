@@ -21,7 +21,7 @@ struct PulseChart: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(Format.bpm(picked?.bpm ?? pulse.average)).figure()
-                Text(picked.map { p in during?.name ?? (stops.contains { $0.contains(p.seconds) } ? "standing still" : "at \(Format.timer(p.seconds))") } ?? "on average, \(Int(pulse.highest.rounded())) at its highest").font(.subheadline).monospacedDigit().foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
+                Text(picked.map { p in during?.name ?? (stops.contains { $0.contains(p.seconds) } ? String(localized: "standing still") : String(localized: "at \(Format.timer(p.seconds))")) } ?? String(localized: "on average, \(Int(pulse.highest.rounded())) at its highest")).font(.subheadline).monospacedDigit().foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
             }
             .accessibilityElement(children: .combine)
             Chart {

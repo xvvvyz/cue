@@ -14,7 +14,7 @@ struct MedalSheet: View {
             if let medal = medals.first, medals.count == 1 {
                 MedalView(medal: medal, size: 190).modifier(Pop(isShown: isShown))
                 Text(medal.name).display().multilineTextAlignment(.center).padding(.top, 28)
-                Text(medal.day.map { Format.day($0, today: store.now.day) } ?? "\(Int(medal.share * 100))% there").font(.headline).underTitle()
+                Text(medal.day.map { Format.day($0, today: store.now.day) } ?? String(localized: "\(Int(medal.share * 100))% there")).font(.headline).underTitle()
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12, alignment: .top)], spacing: 20) {
                     ForEach(Array(medals.prefix(6).enumerated()), id: \.element.id) { i, medal in
@@ -48,7 +48,7 @@ struct RecordSheet: View {
 
     private var medal: Rewards.Medal {
         let best = record.new
-        return .init(id: "record", kind: "record", value: best.weight > 0 && !best.timed ? Format.number(best.weight) : "\(best.reps)", name: "New record", day: best.day, share: 1)
+        return .init(id: "record", kind: "record", value: best.weight > 0 && !best.timed ? Format.number(best.weight) : "\(best.reps)", name: String(localized: "New record"), day: best.day, share: 1)
     }
 
     var body: some View {
@@ -56,9 +56,9 @@ struct RecordSheet: View {
             Spacer(minLength: 24)
             MedalView(medal: medal, size: 170).modifier(Pop(isShown: isShown))
             Text(record.new.line(record.unit)).display().multilineTextAlignment(.center).padding(.top, 24)
-            Text("\(record.new.name), \(record.gain)").font(.headline).multilineTextAlignment(.center).underTitle()
+            Text(verbatim: "\(record.new.name), \(record.gain)").font(.headline).multilineTextAlignment(.center).underTitle()
             Spacer(minLength: 24)
-            RecordRow(name: "Best before", value: record.old.line(record.unit), day: record.old.day) { LiftPreview(name: record.old.name, weight: record.old.weight) }
+            RecordRow(name: String(localized: "Best before"), value: record.old.line(record.unit), day: record.old.day) { LiftPreview(name: record.old.name, weight: record.old.weight) }
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .card()
         }
