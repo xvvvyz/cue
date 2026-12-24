@@ -1,15 +1,16 @@
 import {
-  db, dropWorkout, get, pantry, putStock, putTask, putWeight, putWorkout, set, setUndo, taskById, weighIns, workoutById, type Undo,
+  db, dropTask, dropWorkout, get, pantry, putStock, putTask, putWeight, putWorkout, set, setUndo, taskById, weighIns, workoutById, workoutsSince, type Undo,
 } from './db.ts';
-import { programOn } from './day.ts';
+import { AHEAD, programOn } from './day.ts';
 import { buy, consume, goodOf, portionKey, recipeOfPortion, shopItem, shopList } from './kitchen.ts';
 import { fixLift, liftsAfter } from './lifts.ts';
 import { dayOf, today } from './now.ts';
+import { raceOn } from './races.ts';
 import { saveRun, taskOf } from './runs.ts';
 import { layOut } from './tasks.ts';
-import { addDays } from './time.ts';
+import { addDays, isDay } from './time.ts';
 import { advance } from './training.ts';
-import type { Food, LiftResult, RunResult, Task } from './types.ts';
+import { Bad, STRENGTH, type Food, type LiftResult, type RunResult, type Task } from './types.ts';
 
 export type Action = {
   /** Made by the phone, so sending it twice does it once. */
@@ -19,7 +20,8 @@ export type Action = {
 } & (
   | { op: 'done'; task: string; missing?: string[]; weightKg?: number; lift?: LiftResult; run?: RunResult }
   | { op: 'skip' | 'undo'; task: string }
-  | { op: 'move'; task: string; minute: number }
+  /** To another time, and for training also to another day. */
+  | { op: 'move'; task: string; minute: number; day?: string | null }
   | { op: 'run'; run: RunResult }
   /** Deletes a run. */
   | { op: 'drop'; key: string }
@@ -53,6 +55,7 @@ export const act = db.transaction((a: Action): { missing: string[] } => {
     else if (a.op === 'done' && a.run) saveRun(a.id, a.run, null);
     else if (a.op === 'skip' && task.status === 'todo') skip(task);
     else if (a.op === 'undo' && task.status !== 'todo') takeBack(task, undo);
+    else if (a.op === 'move' && task.status === 'todo' && a.day && a.day !== task.day) moveTo(task, a.day, a.minute);
     else if (a.op === 'move' && task.status === 'todo') putTask({ ...task, minute: a.minute, until: Math.max(task.until, a.minute + 60), pinned: true });
   }
   layOut();
@@ -103,6 +106,8 @@ function complete(task: Task, a: Extract<Action, { op: 'done' }>) {
       set('program', advance(programOn(program, day), lift));
     }
     undo.workout = a.id;
+    // The watch was on for it, and knows less.
+    for (const w of workoutsSince(day, 'other', day)) if (w.data.type === STRENGTH) dropWorkout(w.id);
     putWorkout({
       id: a.id, day, kind: 'lift', name: d.workout, startedAt: lift.startedAt, endedAt: lift.endedAt,
       data: { ...lift, away: d.away ?? false, unit: d.unit },
@@ -163,6 +168,25 @@ function putOff(task: Task, from: string, to: string, isBack: boolean) {
     const moved = plan.prep.find((x) => x.id === old);
     if (moved) set('plan', { ...plan, prep: [...plan.prep.filter((x) => x.id !== old), { ...moved, id: next, day: to }] });
   }
+}
+
+/** Moves training to another day. The program keeps its order, so whatever is next is done first. */
+function moveTo(task: Task, day: string, minute: number) {
+  const { kind, detail } = task;
+  if (kind !== 'lift' && kind !== 'run') throw new Bad('Only workouts and runs can move to another day.');
+  const now = today();
+  if (!isDay(day) || day < now || day >= addDays(now, AHEAD)) throw new Bad('Training can only move to a day in the coming week.');
+  if ((detail.type === 'run' && detail.run === 'race') || raceOn(day)) throw new Bad('A race keeps its day, and has it to itself.');
+  const until = get('profile')?.restUntil;
+  if (until && day <= until) throw new Bad('You’re resting that day. Tell me when you’re better, and I’ll move it.');
+  const id = `${day}:${kind}`;
+  if (taskById(id)?.task.status === 'done' || workoutsSince(day, kind, day).length) throw new Bad(`You already have a ${kind === 'lift' ? 'workout' : 'run'} done that day.`);
+  const asked = Object.fromEntries(Object.entries(get('asked') ?? {}).filter(([d]) => d >= now));
+  const [off, on] = detail.type === 'run' ? [{ run: null }, { run: detail.run }] : [{ lift: false }, { lift: true }];
+  set('asked', { ...asked, [task.day]: { ...asked[task.day], ...off }, [day]: { ...asked[day], ...on } });
+  dropTask(task.id);
+  putTask({ ...task, id, day, minute, until: Math.max(task.until, minute + 60), pinned: true });
+  setUndo(id, null);
 }
 
 function skip(task: Task) {

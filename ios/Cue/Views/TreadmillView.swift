@@ -4,9 +4,9 @@ import SwiftUI
 
 /// A run on a treadmill: photograph its screen, look over the numbers, save. Or type them.
 struct TreadmillView: View {
-    /// The planned run it takes the place of, when it was opened from one.
-    var task: CueTask?
-    var saved: () -> Void = {}
+    /// The planned run it takes the place of, when there is one.
+    let task: CueTask?
+    let saved: () -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var distance = ""

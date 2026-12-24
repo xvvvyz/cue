@@ -58,6 +58,8 @@ export type Food = {
   section: string;
   location: Location;
   shelfLifeDays: number;
+  /** In season near them when it was planned. */
+  season?: boolean;
   per100: Macros;
 };
 
@@ -117,10 +119,14 @@ export type Prep = {
   steps: string[];
 };
 
+/** A farmers market, for the ones who like to go. Everything is at the store as well. */
+export type Market = { name: string; address: string; /** "Saturday, 9 AM to 1 PM" */ when: string };
+
 export type Plan = {
   start: string;
   end: string;
   store: { name: string; address: string; why: string };
+  market?: Market | null;
   shops: string[];
   foods: Record<string, Food>;
   recipes: Record<string, Recipe>;
@@ -234,9 +240,10 @@ export type ShopItem = {
   section: string;
   /** Always empty. An older app cannot read a list without it. */
   store: '';
+  season?: true;
 };
 
-export type ShopDetail = { type: 'shop'; store: string; address: string; why: string; total: number; items: ShopItem[] };
+export type ShopDetail = { type: 'shop'; store: string; address: string; why: string; total: number; items: ShopItem[]; market?: Market };
 
 export type StretchDetail = { type: 'stretch'; holds: { name: string; cue: string; seconds: number; sides: boolean }[] };
 
@@ -271,8 +278,8 @@ export type LiftResult = {
   startedAt: number;
   endedAt: number;
   deload?: boolean;
-  /** `weights` is what each set was done with, where they differ. */
-  exercises: { name: string; weight: number; target: number; reps: number[]; weights?: number[] }[];
+  /** `weights` is what each set was done with, where they differ. `warmups` were done before them, and count for nothing. `at` and `warmAt` are when each was done. */
+  exercises: { name: string; weight: number; target: number; reps: number[]; weights?: number[]; warmups?: LiftSet[]; at?: (number | null)[]; warmAt?: (number | null)[] }[];
 };
 
 /**
@@ -309,6 +316,9 @@ export type DayHealth = {
   restingHr?: number;
   steps?: number;
 };
+
+/** What Apple Health and the watch call lifting. */
+export const STRENGTH = 'strength';
 
 /** A mistake in the request. Its message is shown as is. */
 export class Bad extends Error {}

@@ -71,7 +71,7 @@ private func demo(_ now: Moment) throws -> Demo {
 
 @Test func liftsAreListedByMonth() throws {
     let lifts = Lifts(lifts: try demo(Moment(day: "2027-01-24", minute: 300)).lifts)
-    #expect(lifts.months(today: "2027-01-24").map(\.name) == ["January", "December 2026", "November 2026"])
+    #expect(byMonth(lifts.lifts, today: "2027-01-24", day: \.day).map(\.name) == ["January", "December 2026", "November 2026"])
     let entry = LiftItem.Entry(name: "Row", weight: 50, target: 8, reps: [8, 8, 0], weights: [40, 50, 60], equipment: "dumbbell")
     #expect(entry.top == 50 && entry.moved == 2 * (320 + 400) && entry.line == "8, 8")
     #expect(LiftItem.line([60, 60], timed: true) == "2×60 s" && LiftItem.line([0, 0], timed: false) == "Not done")
@@ -153,7 +153,11 @@ func lift(_ names: [String], sets: Int = 2) -> LiftDetail {
     #expect(lb.plates(for: 235) == [45, 45, 5])
     #expect(lb.plates(for: 45).isEmpty)
     #expect(lb.plates(for: 247.5) == [45, 45, 10, 1.25])
-    #expect(Rack(bar: 20, unit: "kg").plates(for: 62.5) == [20, 1.25])
+    // Kilos are 20, 10, 5 and 2.5. What was lifted elsewhere still shows as it was.
+    let kg = Rack(bar: 20, unit: "kg")
+    #expect(kg.plates(for: 95) == [20, 10, 5, 2.5] && kg.plates(for: 120) == [20, 20, 10] && kg.plates(for: 62.5) == [20, 1.25])
+    #expect(kg.next(60, up: true, "barbell") == 65 && kg.next(20, up: false, "barbell") == 20 && kg.fit(62.5, "barbell") == 60)
+    #expect(kg.working(60, adding: 2.5, "barbell") == (60, 5) && kg.warmups(to: 100).allSatisfy { $0.weight.truncatingRemainder(dividingBy: 5) == 0 })
 }
 
 /// Someone running north at a steady speed, one position a second, with some noise.
@@ -477,4 +481,189 @@ private func pyramid(_ work: [WorkSet] = [.init(percent: 70, reps: 12), .init(pe
     #expect(s.entries[0].loads == [135, 165, 200, 115])
     s.adjust(0, up: true)
     #expect(s.entries[0].loads![0] == 145)
+}
+
+private func calendar(_ zone: String) -> Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: zone)!; return c }
+
+private struct Almanac { let day: String, latitude: Double, longitude: Double, zone: String, rise: Int, set: Int }
+
+@Test func theSunIsTheOneOutside() throws {
+    let almanac: [Almanac] = [
+        .init(day: "2026-12-21", latitude: 40.7, longitude: -74, zone: "America/New_York", rise: 437, set: 992),
+        .init(day: "2026-06-21", latitude: 40.7, longitude: -74, zone: "America/New_York", rise: 325, set: 1231),
+        .init(day: "2026-06-21", latitude: 51.5, longitude: -0.1, zone: "Europe/London", rise: 283, set: 1281),
+        .init(day: "2026-12-21", latitude: -33.9, longitude: 151.2, zone: "Australia/Sydney", rise: 341, set: 1205),
+        // It goes down after midnight.
+        .init(day: "2026-06-21", latitude: 64.1, longitude: -21.9, zone: "Atlantic/Reykjavik", rise: 175, set: 1444),
+    ]
+    for a in almanac {
+        let d = try #require(Daylight(day: a.day, at: Place(latitude: a.latitude, longitude: a.longitude), calendar: calendar(a.zone)))
+        #expect(abs(d.rise - a.rise) <= 3 && abs(d.set - a.set) <= 3, "\(a.zone): \(d)")
+        #expect(!d.isUp(d.rise - 1) && d.isUp(d.rise) && d.isUp(d.set - 1) && !d.isUp(d.set))
+    }
+}
+
+@Test func theSunOnDaysThatAreUnlikeOthers() throws {
+    let tromso = Place(latitude: 69.6, longitude: 18.9), oslo = calendar("Europe/Oslo")
+    #expect(Daylight(day: "2026-06-21", at: tromso, calendar: oslo) == nil && Daylight(day: "2026-12-21", at: tromso, calendar: oslo) == nil)
+    // The day the clocks go forward: an hour later, and no more than that.
+    let york = Place(latitude: 40.7, longitude: -74), zone = calendar("America/New_York")
+    let before = try #require(Daylight(day: "2026-03-07", at: york, calendar: zone)), after = try #require(Daylight(day: "2026-03-08", at: york, calendar: zone))
+    #expect((57...60).contains(after.rise - before.rise) && (60...63).contains(after.set - before.set))
+}
+
+@Test func theSunIsOnTheHorizonWhenItRisesAndSets() {
+    // Up half an hour before waking, and down some hours before bed.
+    let c = Course(Daylight(wake: 390, bed: 1335), wake: 390, bed: 1335)
+    #expect(c.rise < 0 && c.crossings.count == 1 && abs(c.crossings[0] - c.set) < 1e-9)
+    #expect(c.phase(0).isUp && !c.phase(1).isUp)
+    #expect(abs(c.phase(c.set - 1e-9).at - 1) < 1e-6 && abs(c.phase(c.set + 1e-9).at + 1) < 1e-6)
+    #expect(abs(c.phase((c.rise + c.set) / 2).at) < 1e-9)
+    // The moon goes down where the sun comes up.
+    #expect(abs(c.phase(c.rise - 1e-9).at - 1) < 1e-6 && !c.phase(c.rise - 1e-9).isUp)
+}
+
+@Test func theDemoHasNightsAndWorkouts() throws {
+    var d = try demo(Moment(day: "2027-01-24", minute: 600))
+    let sleep = try JSONDecoder().decode(Sleep.self, from: d.answer("sleep", nil)!)
+    #expect(sleep.last(7, today: "2027-01-24").count == 7 && sleep.nights.count > 25)
+    #expect(sleep.nights.allSatisfy { n in n.bed()! < 60 && n.woke()! > 360 && n.woke()! - n.bed()! >= n.minutes })
+    let all = try JSONDecoder().decode(Workouts.self, from: d.answer("workouts", nil)!)
+    #expect(all.workouts.count == d.lifts.count + d.running.runs.count && all.weeks.count == d.running.weeks.count && all.weeks.contains { $0.count > 2 && $0.minutes > 60 })
+    #expect([Night]().average(\.minutes) == nil && [Night(day: "a", minutes: 400), Night(day: "b", minutes: 500, hrv: 50)].average(\.hrv) == 50)
+}
+
+@Test func anotherSetCanBeLookedAt() {
+    let rack = Rack(bar: 45, unit: "lb")
+    var d = lift(["Squat"], sets: 3)
+    d.exercises[0].warmups = rack.warmups(to: 225)
+    d.exercises[0].weight = 225
+    var s = LiftSession(task: "t", detail: d, rack: rack)
+    let work = LiftSession.Look(entry: 0, isWarmup: false, set: 0), third = LiftSession.Look(entry: 0, isWarmup: true, set: 2)
+    #expect(s.entries[0].loaded(nil) == 45 && s.entries[0].loaded(s.shown(work, of: 0)) == 225 && s.entries[0].loaded(s.shown(third, of: 0)) == 170)
+    // What is next anyway is no look, nor is one at another exercise.
+    #expect(s.shown(.init(entry: 0, isWarmup: true, set: 0), of: 0) == nil && s.shown(work, of: 1) == nil && s.shown(.init(entry: 0, isWarmup: true, set: 9), of: 0) == nil)
+    s.log(warmup: 2)
+    #expect(s.entries[0].warmed == 3 && s.entries[0].isWarming && s.restEnds == nil)
+    s.log(warmup: 3)
+    #expect(!s.entries[0].isWarming && s.restEnds != nil && s.shown(work, of: 0) == nil)
+    s.log()
+    // Back at the warm-up afterwards, nothing is undone.
+    #expect(s.entries[0].loaded(s.shown(third, of: 0)) == 170 && s.entries[0].loaded(nil) == 225 && s.entries[0].sets[0] == 5)
+}
+
+@Test func aFinishedExerciseMakesWay() {
+    var s = LiftSession(task: "t", detail: lift(["Squat", "Press", "Row"], sets: 1))
+    s.goOn()
+    #expect(s.current == 0)
+    // On its circle it stays, so that reps can be taken off, until told to go on.
+    s.tap(0, 0); s.tap(0, 0)
+    #expect(s.current == 0 && s.entries[0].sets == [4])
+    s.goOn()
+    #expect(s.current == 1)
+    // Past the end it goes back to what was left out, and with nothing left it stays.
+    s.current = 2; s.tap(2, 0); s.goOn()
+    #expect(s.current == 1)
+    s.tap(1, 0); s.goOn()
+    #expect(s.current == 1 && s.isDone)
+}
+
+@Test func thePlaceIsKeptAndMovesWithTheClocks() throws {
+    func calendar(_ zone: String) -> Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: zone)!; return c }
+    let york = Place(latitude: 40.7, longitude: -74, zone: TimeZone(identifier: "America/New_York")), plain = Place(latitude: 40.7, longitude: -74)
+    // At home nothing changes, in winter or in summer.
+    for day in ["2026-12-23", "2026-07-01"] {
+        #expect(Daylight(day: day, at: york, calendar: calendar("America/New_York")) == Daylight(day: day, at: plain, calendar: calendar("America/New_York")))
+    }
+    // In another zone the sun is still up by day: within the hour of what it is in Los Angeles.
+    let there = try #require(Daylight(day: "2026-12-23", at: york, calendar: calendar("America/Los_Angeles")))
+    let angeles = try #require(Daylight(day: "2026-12-23", at: Place(latitude: 34.05, longitude: -118.24), calendar: calendar("America/Los_Angeles")))
+    #expect(abs(there.set - angeles.set) < 60 && abs(there.rise - angeles.rise) < 60)
+    // One kept from before it said its zone is read as it was.
+    #expect(try JSONDecoder().decode(Place.self, from: Data(#"{"latitude":40.7,"longitude":-74}"#.utf8)) == plain)
+}
+
+@Test func onlyTheWarmupThatWasDoneIsKept() {
+    var s = LiftSession(task: "t", detail: LiftDetail(workout: "A", unit: "kg", exercises: [.init(name: "Squat", equipment: "barbell", sets: 2, reps: 5, repsMax: nil, timed: false, rest: 180, weight: 100, warmups: Rack(bar: 20, unit: "kg").warmups(to: 100), note: "")]))
+    let all = s.entries[0].warmups
+    #expect(all.count > 2)
+    s.log(); s.skipWarmup(); s.skipWarmup()
+    #expect(!s.entries[0].isWarming && s.result().exercises[0].warmups == Array(all.prefix(1)))
+    // Another weight does not bring the rest of it back.
+    s.load(0, 140)
+    #expect(!s.entries[0].isWarming)
+    // After all, from where it was left.
+    s.tapWarmup(0, 2)
+    #expect(s.entries[0].isWarming && s.entries[0].warmed == 1)
+    s.log(); s.load(0, 100); s.skipWarmup(); s.log()
+    #expect(s.result().exercises[0].warmups?.count == 2)
+}
+
+@Test func theMoonIsTheOneOutside() {
+    func moon(_ utc: String, _ place: Place? = nil) -> Moon { Moon(at: ISO8601DateFormatter().date(from: utc)!, from: place) }
+    /// How far apart on the round, in days.
+    func off(_ moon: Moon, _ phase: Double) -> Double { let d = abs(moon.phase - phase); return min(d, 1 - d) * 29.53 }
+    #expect(off(moon("2024-04-08T18:21:00Z"), 0) < 0.15)
+    #expect(off(moon("2025-03-14T06:55:00Z"), 0.5) < 0.15)
+    #expect(off(moon("2026-12-24T01:28:00Z"), 0.5) < 0.15)
+    // Growing it is lit on the right, in the north.
+    #expect(moon("2025-03-07T00:00:00Z").isLitRight && !moon("2025-03-20T00:00:00Z").isLitRight)
+    #expect(!moon("2025-03-07T00:00:00Z", Place(latitude: -33.9, longitude: 151.2)).isLitRight)
+}
+
+@Test func thePulseOfAWorkout() throws {
+    #expect(Pulse([.init(seconds: 0, bpm: 90, high: 92)]) == nil)
+    let pulse = try #require(Pulse([(30, 120, 125), (0, 100, 104), (60, 140, 151), (90, 120, 122)].map { .init(seconds: $0.0, bpm: $0.1, high: $0.2) }))
+    #expect(pulse.average == 120 && pulse.highest == 151 && pulse.beats.first?.bpm == 100)
+    #expect(Pulse.step(2000) == 20 && Pulse.step(60) == 10)
+    #expect(pulse.isSteady(over: 60) && !pulse.isSteady(over: 2000))
+}
+
+@Test func periodsAreReadFromOtherApps() throws {
+    func read(_ text: String) throws -> [String: Int] { Dictionary(uniqueKeysWithValues: try CycleFile.read(Data(text.utf8), today: "2026-12-22").map { ($0.day, $0.flow) }) }
+    let flo = #"{"operationalData":{"cycles":[{"period_start_date":"2026-11-20 00:00:00.0","period_end_date":"2026-11-22 00:00:00.0","period_intensity":"{\"0\":1,\"1\":3}"},{"period_start_date":"2026-12-20","period_end_date":"2027-02-20"},{"period_start_date":null}]}}"#
+    #expect(try read(flo) == ["2026-11-20": 2, "2026-11-21": 4, "2026-11-22": 3, "2026-12-20": 3, "2026-12-21": 3, "2026-12-22": 3])
+    let clue = #"[{"date":"2026-12-01","type":"period","value":{"option":"very_heavy"}},{"date":"2026-12-02","type":"period","value":[{"option":"light"}]},{"date":"2026-12-03","type":"spotting","value":{}},{"date":"2026-12-04","type":"pain","value":{"option":"heavy"}}]"#
+    #expect(try read(clue) == ["2026-12-01": 4, "2026-12-02": 2, "2026-12-03": 1])
+    let drip = "date,note.value,bleeding.value\n2026-12-05,\"tired, sore\",2\n2026-12-06,,0\n2026-12-07,,\n"
+    #expect(try read(drip) == ["2026-12-05": 3, "2026-12-06": 1])
+    #expect(throws: CycleFile.Unknown.self) { try read("{}") }
+    #expect(throws: CycleFile.Unknown.self) { try read("hello") }
+}
+
+@Test func setsKeepWhenTheyWereDone() throws {
+    let entry = LiftDetail.Entry(name: "Squat", equipment: "barbell", sets: 2, reps: 5, repsMax: nil, timed: false, rest: 180, weight: 135, warmups: [.init(weight: 45, reps: 5), .init(weight: 95, reps: 5)], note: "")
+    let start = Date(timeIntervalSince1970: 1_000_000)
+    var s = LiftSession(task: "t", detail: LiftDetail(workout: "A", unit: "lb", exercises: [entry]), now: start)
+    s.log(now: start + 60)
+    s.log(now: start + 120)
+    s.log(now: start + 300)
+    s.put(0, 1, 4, now: start + 600)
+    let result = s.result(now: start + 700).exercises[0]
+    #expect(result.warmAt == [1_000_060_000, 1_000_120_000])
+    #expect(result.at == [1_000_300_000, 1_000_600_000])
+    s.put(0, 1, nil)
+    #expect(s.result().exercises[0].at == [1_000_300_000, nil])
+    let item = LiftItem(id: "x", day: "2026-12-22", name: "A", startedAt: start.epoch, endedAt: (start + 700).epoch, unit: "lb", deload: false, exercises: [.init(name: "Squat", weight: 135, target: 5, reps: [5, 4], at: result.at, warmAt: result.warmAt)])
+    #expect(item.marks.map(\.name) == ["Squat, warm-up 1", "Squat, warm-up 2", "Squat, set 1", "Squat, set 2"])
+    #expect(item.marks.last?.seconds == 600)
+    let pulse = try #require(Pulse((0..<70).map { .init(seconds: Double($0) * 10, bpm: 100 + Double($0), high: 105 + Double($0)) }))
+    #expect(pulse.peaks(item.marks).map(\.bpm) == [168])
+    #expect(pulse.bpm(at: 15) == 101.5)
+    #expect(Pulse.mark(near: 310, in: item.marks, within: 25)?.name == "Squat, set 1")
+    #expect(Pulse.mark(near: 400, in: item.marks, within: 25) == nil)
+}
+
+@Test func stopsOfARunAreFound() {
+    // Still for a minute halfway.
+    let points = (0...400).map { i -> [Double] in let t = Double(i * 5), moving = i <= 200 ? t : t - 55; return [i <= 200 ? t : t + 5, 45, 7 + moving * 0.00004, 10, moving, moving * 3] }
+    let stats = RunStats(points: points, splitMeters: 1000)
+    #expect(stats.stops.count == 1 && stats.stops[0].lowerBound == 1000)
+    #expect(stats.splits.first.map { abs($0.at - 1000 / 3) < 1 } == true)
+}
+
+@Test func theNearestIsFoundAndTheLastNightsAre() {
+    #expect([1.0, 4, 9].nearest(6) { $0 } == 4 && [Double]().nearest(6) { $0 } == nil)
+    let sleep = Sleep(nights: ["2026-12-15", "2026-12-16", "2026-12-22", "2026-12-23"].map { Night(day: $0, minutes: 480) })
+    #expect(sleep.last(7, today: "2026-12-22").map(\.day) == ["2026-12-16", "2026-12-22"])
 }

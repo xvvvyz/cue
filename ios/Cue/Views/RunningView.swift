@@ -3,8 +3,9 @@ import SwiftUI
 /// All the running: this week, the weeks before, records, and every run.
 struct RunningView: View {
     @Environment(Store.self) private var store
-    @State private var running = Files.read(Running.self, "running.json")
-    @State private var isAdding = false
+    @State private var running: Running?
+    /// The week a finger is on.
+    @State private var picked: String?
 
     private var imperial: Bool { store.isImperial }
     private var unit: String { Format.unit(imperial) }
@@ -21,51 +22,25 @@ struct RunningView: View {
                     LabeledContent("All time", value: total(r.total))
                 } header: { Heading("Totals").inList() }
                 Section {
-                    ForEach(r.runs) { run in NavigationLink(value: run) { row(run) } }
+                    ForEach(r.runs) { run in NavigationLink { RunPage(run: run, changed: load) } label: { row(run) } }
                 } header: { Heading("Runs").inList() }
             } else if running == nil {
                 Section { Waiting("Getting your runs") }
             } else {
-                Section {
-                    Text("No runs yet").font(.headline).padding(.vertical, 6)
-                    Button("Log a treadmill run", systemImage: "camera") { isAdding = true }.foregroundStyle(.tint)
-                }
+                Section { Text("No runs yet").font(.headline).padding(.vertical, 6) }
             }
         }
         .navigationTitle("Running")
-        .navigationDestination(for: RunItem.self) { RunPage(run: $0) { await load() } }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { isAdding = true } label: { BarSymbol("plus") }.accessibilityLabel("Log a treadmill run")
-            }
-        }
-        .over($isAdding) { TreadmillView() }
-        .onChange(of: isAdding) { if !isAdding { Task { await load() } } }
-        .task { await load() }
-        .refreshable { await load() }
+        .keeps($running, .runs)
     }
 
-    private func load() async {
-        await store.flush()
-        guard let new: Running = await store.fetch("runs", quietly: running != nil) else { return }
-        withAnimation(.smooth) { running = new }
-        Files.write(new, "running.json")
-    }
+    private func load() async { await store.renew($running, .runs) }
 
     private func week(_ r: Running) -> some View {
-        let w = r.weeks.last!
+        let w = r.weeks.first { $0.day == picked } ?? r.weeks.last!, isNow = w.day == r.weeks.last?.day
         return VStack(alignment: .leading, spacing: 0) {
-            Amount(Format.distance(w.meters, imperial: imperial, places: 1), r.togo > 0 ? "of \(Format.length(w.meters + r.togo, imperial: imperial, places: 1)) this week" : "\(unit) this week")
-            WeekBars(weeks: r.weeks.map { Point(day: $0.day, value: $0.meters / Format.unitMeters(imperial)) })
-                .frame(height: 120)
-                .padding(.top, 16)
-                .accessibilityHidden(true)
-            HStack {
-                Text(Moment.date(day: r.weeks[0].day, minute: 720)?.formatted(.dateTime.month(.abbreviated).day()) ?? "")
-                Spacer()
-                Text(summary(w))
-            }
-            .font(.subheadline).foregroundStyle(.quiet).padding(.top, 8)
+            Amount(Format.distance(w.meters, imperial: imperial, places: 1), !isNow ? "\(unit), week of \(Format.date(w.day))" : r.togo > 0 ? "of \(Format.length(w.meters + r.togo, imperial: imperial, places: 1)) this week" : "\(unit) this week")
+            WeekBars(weeks: r.weeks.map { Point(day: $0.day, value: $0.meters / Format.unitMeters(imperial)) }, picked: $picked, note: summary(w))
         }
         .padding(.vertical, 8)
     }
@@ -87,7 +62,7 @@ struct RunningView: View {
     @ViewBuilder
     private func record(_ name: String, _ value: String, _ day: String, _ id: String, _ r: Running) -> some View {
         if let run = r.runs.first(where: { $0.id == id }) {
-            NavigationLink(value: run) {
+            NavigationLink { RunPage(run: run, changed: load) } label: {
                 // Level with the chevron the list puts beside it.
                 RecordRow(name: name, value: value, day: day) { RoutePreview(run: id, width: 32) }
             }
@@ -106,7 +81,7 @@ struct RunningView: View {
 // MARK: - One run
 
 /// A run from the list, with its route once that has arrived.
-private struct RunPage: View {
+struct RunPage: View {
     @State var run: RunItem
     let changed: () async -> Void
     @Environment(Store.self) private var store
@@ -130,11 +105,9 @@ private struct RunPage: View {
             let whole: RunItem? = run.points == nil ? await store.fetch("run?id=\(run.id)") : nil
             withAnimation(.smooth) { if let whole { run = whole }; isLoaded = true }
         }
-        .confirmationDialog("Delete this run?", isPresented: $isDeleting, titleVisibility: .visible) {
-            Button("Delete run", role: .destructive) {
-                store.perform(Action(op: "drop", task: run.task, key: run.id))
-                Task { await changed(); dismiss() }
-            }
-        } message: { Text("If it was in your plan, it’s on your list again.") }
+        .asking("Delete this run?", "If it was in your plan, it’s on your list again.", isPresented: $isDeleting, Choice("Delete run", .destructive) {
+            store.perform(Action(op: "drop", task: run.task, key: run.id))
+            Task { await changed(); dismiss() }
+        }, Choice("Cancel", .plain))
     }
 }

@@ -3,8 +3,6 @@ import SwiftUI
 /// The lifting program: the weights as they are now, and when they get easier.
 struct ProgramView: View {
     @Environment(Store.self) private var store
-    @State private var topic: Topic?
-    @State private var attached = Attachments()
 
     var body: some View {
         CardList(isHeaded: store.snapshot?.deload == nil) {
@@ -25,10 +23,11 @@ struct ProgramView: View {
                     } header: { Heading(i == p.next ? "\(w.name), next" : w.name).inList() }
                 }
                 Section {
-                    LabeledContent("Bar", value: "\(Format.number(p.bar)) \(p.unit)")
-                    LabeledContent("Plates", value: p.gear?.plates.map(plates) ?? "All")
-                    LabeledContent("Dumbbells", value: p.gear?.dumbbells.map(sizes) ?? "All")
-                    Button("Tell Cue what you have", systemImage: "mic") { topic = .gear }.foregroundStyle(.tint)
+                    Picker("Bar", selection: Binding(get: { p.bar }, set: { n in Task { await store.ask("program", ["bar": n]) } })) {
+                        ForEach(Array(Set(p.unit == "kg" ? [20, 15, 10, 7.5] : [45, 35, 25, 15]).union([p.bar])).sorted(by: >), id: \.self) { Text("\(Format.number($0)) \(p.unit)").tag($0) }
+                    }
+                    NavigationLink { PlatesView(program: p) } label: { LabeledContent("Plates", value: p.gear?.plates.map(plates) ?? (p.unit == "kg" ? "20, 10, 5, 2.5" : "All")) }
+                    NavigationLink { DumbbellsView(program: p) } label: { LabeledContent("Dumbbells", value: p.gear?.dumbbells.map(sizes) ?? "All") }
                 } header: { Heading("Equipment").inList() }
                 Section {
                     Picker("Deload", selection: Binding(get: { p.deloadEvery ?? 6 }, set: { n in Task { await store.ask("program", ["deloadEvery": n]) } })) {
@@ -39,19 +38,9 @@ struct ProgramView: View {
                     Button(isOn ? "End the deload" : "Deload this week") { Task { await store.ask("program", ["deload": !isOn]) } }.foregroundStyle(.tint)
                 } header: { Heading("Recovery").inList() }
             }
-            Section {
-                if store.snapshot?.program != nil { Button("Change something", systemImage: "mic") { topic = .program }.foregroundStyle(.tint) }
-                AttachButton(attached: $attached, title: store.snapshot?.program == nil ? "Import a program" : "Import another program", isRow: true).foregroundStyle(.tint)
-            }
         }
         .navigationTitle(store.snapshot?.program?.name ?? "Program")
-        .asks($topic)
-        .onChange(of: attached) {
-            guard !attached.isEmpty else { return }
-            let new = attached
-            attached = Attachments()
-            Task { try? await Task.sleep(for: .seconds(0.6)); topic = .importing(new) }
-        }
+        .changes(.program)
     }
 
     /// "2×45, 4×10"

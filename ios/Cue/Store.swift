@@ -24,6 +24,16 @@ final class Store {
     var problem: String?
     /// The minute being looked at with the sun, instead of now.
     var glance: Int?
+    /// Roughly where the phone is, for the sun.
+    var place: Place? = Files.read(Place.self, "place.json") {
+        didSet {
+            guard place != oldValue else { return }
+            Files.write(place, "place.json")
+            showOnWidgets()
+        }
+    }
+    /// The workout that was started and not finished, whether or not its page is open.
+    var underWay: String?
     /// A sheet or a session is over the page.
     var isCovered = false
     /// The box to say something in is over a sheet.
@@ -57,7 +67,13 @@ final class Store {
         lookForMedals()
     }
 
-    var focus: Focus? { tasks.focus(at: now) }
+    /// What to do now. A workout in the middle of it stays that, whatever else has come due.
+    var focus: Focus? {
+        if let task = tasks.first(where: { $0.id == underWay }), task.status == .todo { return Focus(task: task, isDue: true) }
+        return tasks.focus(at: now)
+    }
+    /// What the button of a task says.
+    func action(_ task: CueTask) -> String { task.id == underWay ? "Continue" : task.action }
     func plans(_ part: Part) -> Bool { snapshot?.profile?.plans(part) ?? true }
     var eaten: Macros { tasks.eaten(on: now.day) }
     var isDemo: Bool { demo != nil }
@@ -254,7 +270,7 @@ final class Store {
 
     private func showOnWidgets() {
         let new = snapshot.flatMap { $0.ready ? $0 : nil }.map { s in
-            Board(tasks: tasks.filter { $0.day >= now.day && Moment.days(from: now.day, to: $0.day) < 3 }, wake: s.wake ?? s.profile?.wake ?? 390, bed: s.bed ?? 1335, targets: s.targets, streak: s.rewards?.streak)
+            Board(tasks: tasks.filter { $0.day >= now.day && Moment.days(from: now.day, to: $0.day) < 3 }, wake: s.wake ?? s.profile?.wake ?? 390, bed: s.bed ?? 1335, targets: s.targets, streak: s.rewards?.streak, place: place)
         }
         guard new != board else { return }
         board = new
@@ -290,11 +306,26 @@ final class Store {
         }
     }
 
+    /// Gets what a page shows anew, and keeps it for the next time the page opens.
+    func renew<T: Codable>(_ shown: Binding<T?>, _ page: Kept) async {
+        await flush()
+        guard let new: T = await fetch(page.rawValue, quietly: shown.wrappedValue != nil) else { return }
+        withAnimation(.smooth) { shown.wrappedValue = new }
+        Files.write(new, page.file)
+    }
+
     /// Sends something nobody is waiting for, so a failure is only tried again later.
     func send(_ log: HealthLog, isHistory: Bool = false) async -> Bool {
         await flush()
         guard let new: Snapshot = try? await call("POST", isHistory ? "apple/history" : "apple", encode(log)) else { return false }
         adopt(new, isHistory: isHistory)
+        return true
+    }
+
+    /// Likewise, for anything else.
+    func send(_ path: String, _ body: some Encodable) async -> Bool {
+        guard let new: Snapshot = try? await call("POST", path, encode(body)) else { return false }
+        adopt(new)
         return true
     }
 
@@ -365,13 +396,14 @@ final class Store {
         kitchen = Attachments()
         program = Attachments()
         Self.forget()
+        underWay = nil
         rebuild()
     }
 
     /// Nothing from one server belongs on the next.
     private static func forget() {
-        for file in ["snapshot.json", "outbox.json", "running.json", "lifts.json", Lifting.file, seenFile, demoFile] { Files.delete(file) }
-        for key in ["setup", SetupView.agreed, AppleHealth.filled] { UserDefaults.standard.removeObject(forKey: key) }
+        for file in ["snapshot.json", "outbox.json", Lifting.file, seenFile, demoFile] + Kept.allCases.map(\.file) { Files.delete(file) }
+        for key in ["setup", SetupView.agreed, AppleHealth.filled, AppleHealth.cycle] { UserDefaults.standard.removeObject(forKey: key) }
         Notifications.schedule([])
     }
 

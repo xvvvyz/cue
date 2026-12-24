@@ -11,6 +11,7 @@ export const SLOTS: Slot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 
 export type Answer = {
   store: Plan['store'];
+  market?: Plan['market'];
   foods: Food[];
   recipes: Recipe[];
   days: { date: string; meals: PlannedMeal[] }[];
@@ -66,6 +67,7 @@ export function merge(old: Plan | null, a: Answer, shop: string | null, start: s
     start: old && Object.keys(keepDays).length ? old.start : start,
     end,
     store: a.store,
+    market: a.market?.name ? a.market : null,
     shops: [...new Set([...(old?.shops ?? []).filter((d) => d >= today && d < (shop ?? start)), ...(shop ? [shop] : [])])].sort(),
     foods: { ...known, ...(old?.foods ?? {}), ...Object.fromEntries(a.foods.map((f) => [f.key, f])) },
     recipes: {

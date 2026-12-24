@@ -100,14 +100,14 @@ export function keep(food: Food, grams: number, day: string) {
 const packsFor = (f: Food, grams: number) => Math.max(1, Math.ceil(grams / f.packGrams - 0.07));
 
 export const shopItem = (f: Food, packs: number): ShopItem =>
-  ({ food: f.key, name: f.name, product: f.product, packs, packLabel: f.packLabel, price: f.price, section: f.section, store: '' });
+  ({ food: f.key, name: f.name, product: f.product, packs, packLabel: f.packLabel, price: f.price, section: f.section, store: '', ...(f.season && { season: true }) });
 
 /** A list, and the line that sums it up. */
 export function shopList(d: Omit<ShopDetail, 'type' | 'total'>): { note: string; detail: ShopDetail } {
   const total = Math.round(d.items.reduce((s, i) => s + (i.price ?? 0) * i.packs, 0));
   return {
     note: `${d.store} · ${d.items.length} ${d.items.length === 1 ? 'item' : 'items'}${total ? ` · about $${total}` : ''}`,
-    detail: { type: 'shop', store: d.store, address: d.address, why: d.why, total, items: d.items },
+    detail: { type: 'shop', store: d.store, address: d.address, why: d.why, total, items: d.items, ...(d.market && { market: d.market }) },
   };
 }
 

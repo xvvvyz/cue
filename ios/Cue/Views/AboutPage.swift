@@ -9,9 +9,14 @@ struct AboutPage: View {
             Group {
                 if form.has(.food) { Section { BodyFields(form: $form) } header: { title } }
                 Section {
-                    DatePicker("Wake up", selection: $form.wake.clock, displayedComponents: .hourAndMinute)
+                    WakePicker(time: $form.wake)
                     if form.trains { TrainPicker(time: $form.train) }
-                    if form.has(.food) { ZipField(zip: $form.zip) } else if form.trains { UnitsPicker(units: $form.units) }
+                    if form.has(.food) { ZipField(zip: $form.zip) } else {
+                        SexPicker(sex: $form.sex)
+                        if form.trains { UnitsPicker(units: $form.units) }
+                    }
+                    if form.sex == "female" { Toggle(isOn: $form.cycle) { Named("Plan around my cycle", "Kept on your server") } }
+                    LocationRow(isSetup: true)
                 } header: { if !form.has(.food) { title } }
             }
             .listRowBackground(CardFill())
@@ -28,6 +33,11 @@ struct AboutPage: View {
     }
 }
 
+private struct SexPicker: View {
+    @Binding var sex: String
+    var body: some View { Picker("Sex", selection: $sex) { Text("Male").tag("male"); Text("Female").tag("female") } }
+}
+
 private struct UnitsPicker: View {
     @Binding var units: String
     var body: some View { Picker("Units", selection: $units) { Text("Pounds, miles").tag("imperial"); Text("Kilos, kilometers").tag("metric") } }
@@ -37,7 +47,7 @@ private struct ZipField: View {
     @Binding var zip: String
     var body: some View {
         LabeledContent("ZIP code") {
-            TextField("For your grocery store", text: $zip).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing)
+            TextField("For your grocery store", text: $zip).textContentType(.postalCode).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing)
         }
     }
 }
@@ -54,7 +64,7 @@ private struct BodyFields: View {
 
     var body: some View {
         if AppleHealth.isAvailable, !AppleHealth.shared.isOn { fill("Fill in from Apple Health", "heart", useHealth) }
-        Picker("Sex", selection: $form.sex) { Text("Male").tag("male"); Text("Female").tag("female") }
+        SexPicker(sex: $form.sex)
         Picker("Born", selection: $form.birthYear) {
             ForEach((Self.thisYear - 95...Self.thisYear - 14).reversed(), id: \.self) { Text(String($0)).tag($0) }
         }

@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - The sky
 
-/// The sky at this hour, set by when the person wakes and sleeps rather than by the
-/// weather. Everything takes its colours from it: the light, the surfaces, the accent.
+/// The sky at this hour, set by when the sun is up rather than by the weather. Everything
+/// takes its colours from it: the light, the surfaces, the accent.
 /// Neighbouring hues only: blue by day, through lilac and pink, to indigo.
 struct Sky: Equatable {
     /// Deep overhead, bright at the horizon, and paper below it, where the words are.
@@ -12,26 +12,26 @@ struct Sky: Equatable {
     let accent: Color.Resolved
     let isDark: Bool
 
-    init(minute: Int, wake: Int, bed: Int) {
-        // Minutes from waking, up to a day.
-        let t = Double((minute - wake + 2880) % 1440)
-        let night = Double(max(600, bed - wake))
-        let dusk = night - 170
+    init(minute: Int, daylight: Daylight) {
+        // Minutes from sunrise, up to a day.
+        let t = Double(daylight.since(minute))
+        let dusk = Double(daylight.length)
+        // On a short day the colours follow each other sooner, and in a short night likewise.
+        let day = min(1, dusk / 460), night = min(1, (1440 - dusk) / 240)
         typealias Stop = (at: Double, colors: [UInt32])
         let stops: [Stop] = [
-            (0, [0x8AABF2, 0xFFDFCF, 0xFFF9F5, 0x3560D4]),
-            (80, [0x559FEA, 0xCBE4F8, 0xF7FAFD, 0x0A66D6]),
-            (240, [0x3A8FE8, 0xB9DCF8, 0xF5F9FD, 0x0A66D6]),
-            (night - 340, [0x4B99E6, 0xCFE3F1, 0xF8FAFC, 0x0F67CC]),
-            (night - 250, [0x739FEE, 0xF6DFE4, 0xFDF9F9, 0x2F62D2]),
+            (0, [0x7F9DEC, 0xFFD5CB, 0xFFF7F3, 0x3560D4]),
+            (30 * day, [0x8AABF2, 0xFFDFCF, 0xFFF9F5, 0x3560D4]),
+            (110 * day, [0x559FEA, 0xCBE4F8, 0xF7FAFD, 0x0A66D6]),
+            (270 * day, [0x3A8FE8, 0xB9DCF8, 0xF5F9FD, 0x0A66D6]),
+            (dusk - 170 * day, [0x4B99E6, 0xCFE3F1, 0xF8FAFC, 0x0F67CC]),
+            (dusk - 80 * day, [0x739FEE, 0xF6DFE4, 0xFDF9F9, 0x2F62D2]),
             (dusk - 1, [0xA598EE, 0xFFCAD4, 0xFFF5F4, 0x5A50C8]),
             (dusk, [0x262A6B, 0x65509A, 0x1C1B40, 0x8E83F4]),
-            (night - 90, [0x0C1238, 0x34326B, 0x10132B, 0x7C7BF0]),
-            (night, [0x04060F, 0x131A3C, 0x080B18, 0x6C74EA]),
-            (1360, [0x04060F, 0x131A3C, 0x080B18, 0x6C74EA]),
-            (1409, [0x262A6B, 0x65509A, 0x1C1B40, 0x8E83F4]),
-            (1410, [0x7F9DEC, 0xFFD5CB, 0xFFF7F3, 0x3560D4]),
-            (1440, [0x8AABF2, 0xFFDFCF, 0xFFF9F5, 0x3560D4]),
+            (dusk + 80 * night, [0x0C1238, 0x34326B, 0x10132B, 0x7C7BF0]),
+            (dusk + 170 * night, [0x04060F, 0x131A3C, 0x080B18, 0x6C74EA]),
+            (1440 - 50 * night, [0x04060F, 0x131A3C, 0x080B18, 0x6C74EA]),
+            (1440, [0x262A6B, 0x65509A, 0x1C1B40, 0x8E83F4]),
         ]
         let i = max(0, (stops.firstIndex { $0.at > t } ?? stops.count - 1) - 1)
         let a = stops[i], b = stops[min(i + 1, stops.count - 1)]
@@ -40,7 +40,7 @@ struct Sky: Equatable {
         horizon = Self.mix(a.colors[1], b.colors[1], f)
         ground = Self.mix(a.colors[2], b.colors[2], f)
         accent = Self.mix(a.colors[3], b.colors[3], f)
-        isDark = t >= dusk && t < 1410
+        isDark = !daylight.isUp(minute)
     }
 
     private static func mix(_ a: UInt32, _ b: UInt32, _ f: Double) -> Color.Resolved {
@@ -81,18 +81,26 @@ private struct Stars: View {
 // MARK: - The sun on its way
 
 /// The path the sun takes from waking to bed: part of a circle, so that it is calm all
-/// the way over. Left to right is time, evenly.
+/// the way over. Left to right is time, evenly. With a course the sun is on the horizon when
+/// the one outside is, and the moon goes the same way after it, lower.
 struct Orbit {
     /// The margin of the page, and half a dot, so that the first one lines up with the words.
     static let inset: CGFloat = 24
     private static let above: CGFloat = 24, below: CGFloat = 36
 
-    static func point(_ f: Double, in size: CGSize) -> CGPoint {
+    static func point(_ f: Double, in size: CGSize, course: Course? = nil) -> CGPoint {
         let half = max(1, size.width / 2 - inset)
         let rise = max(1, min(size.height - above - below, half * 0.62))
         let radius = (half * half + rise * rise) / (2 * rise)
-        let x = (f * 2 - 1) * half
-        return CGPoint(x: size.width / 2 + x, y: size.height - below - (sqrt(radius * radius - x * x) - radius + rise))
+        let phase = course?.phase(f) ?? (at: f * 2 - 1, isUp: true, length: 1)
+        let across = phase.at * half
+        var height = (sqrt(radius * radius - across * across) - radius + rise) * (phase.isUp ? 1 : 0.6)
+        if course != nil {
+            // The nearer the horizon the flatter, so that it swings through there and does not bounce off.
+            let away = (1 - abs(phase.at)) * phase.length * half, bend = half * 0.09
+            height *= away / hypot(away, bend)
+        }
+        return CGPoint(x: size.width / 2 + (f * 2 - 1) * half, y: size.height - below - height)
     }
 
     static func fraction(_ x: CGFloat, in size: CGSize) -> Double {
@@ -101,13 +109,12 @@ struct Orbit {
 }
 
 private struct ArcLine: Shape {
+    var course: Course?
+
     func path(in rect: CGRect) -> Path {
-        Path { p in
-            for i in 0...80 {
-                let at = Orbit.point(Double(i) / 80, in: rect.size)
-                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
-            }
-        }
+        // Down to the horizon exactly, where it gets there.
+        let steps = ((0...240).map { Double($0) / 240 } + (course?.crossings ?? [])).sorted()
+        return Path { $0.addLines(steps.map { Orbit.point($0, in: rect.size, course: course) }) }
     }
 }
 
@@ -123,20 +130,37 @@ private struct Passed: Shape {
 
 /// The sun, or after dusk the moon. A shape, so that it travels along the arc and not across it.
 private struct Orb: Shape {
+    enum Part { case whole, lit(Moon), seas }
+
     var f: Double
     var radius: CGFloat
-    var isMoon = false
+    var part = Part.whole
+    var course: Course?
     var animatableData: AnimatablePair<Double, CGFloat> {
         get { .init(f, radius) }
         set { f = newValue.first; radius = newValue.second }
     }
 
     func path(in rect: CGRect) -> Path {
-        let c = Orbit.point(f, in: rect.size)
-        let disc = Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
-        guard isMoon else { return disc }
-        let bite = radius * 0.86
-        return disc.subtracting(Path(ellipseIn: CGRect(x: c.x - bite + radius * 0.52, y: c.y - bite - radius * 0.34, width: bite * 2, height: bite * 2)))
+        let c = Orbit.point(f, in: rect.size, course: course)
+        func disc(_ x: CGFloat = 0, _ y: CGFloat = 0, _ r: CGFloat = 1) -> Path {
+            Path(ellipseIn: CGRect(x: c.x + (x - r) * radius, y: c.y + (y - r) * radius, width: r * 2 * radius, height: r * 2 * radius))
+        }
+        switch part {
+        case .whole: return disc()
+        case .seas: return [disc(-0.3, -0.36, 0.3), disc(0.26, -0.28, 0.2), disc(-0.4, 0.2, 0.22), disc(0.3, 0.38, 0.13)].reduce(Path()) { $0.union($1) }
+        case .lit(let moon):
+            // The edge between light and dark is half an ellipse. A new moon keeps a sliver, to be there at all.
+            let edge = min(0.8, 1 - 2 * moon.share), side: CGFloat = moon.isLitRight ? 1 : -1
+            // Lit from below, where the sun has gone.
+            let turn = side * .pi / 7
+            let points = (0...48).map { i -> CGPoint in
+                let a = CGFloat(i) / 24 * .pi - .pi / 2, isLimb = i <= 24
+                let x = side * cos(a) * (isLimb ? 1 : -edge), y = sin(a)
+                return CGPoint(x: c.x + (x * cos(turn) - y * sin(turn)) * radius, y: c.y + (x * sin(turn) + y * cos(turn)) * radius)
+            }
+            return Path { $0.addLines(points); $0.closeSubpath() }
+        }
     }
 }
 
@@ -146,10 +170,11 @@ private struct Dot: Shape {
     let radius: CGFloat
     var sun: Double
     let clearance: CGFloat
+    var course: Course?
     var animatableData: Double { get { sun } set { sun = newValue } }
 
     func path(in rect: CGRect) -> Path {
-        let c = Orbit.point(at, in: rect.size), s = Orbit.point(sun, in: rect.size)
+        let c = Orbit.point(at, in: rect.size, course: course), s = Orbit.point(sun, in: rect.size, course: course)
         let r = radius * min(1, max(0, (hypot(c.x - s.x, c.y - s.y) - clearance) / 6))
         return Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
     }
@@ -165,21 +190,35 @@ struct Heavens: View {
     var marks: [Double] = []
     /// Where the day is, when the sun has been moved from there.
     var now: Double?
+    /// When the sun is up. Without it, all the way.
+    var course: Course?
+    var moon = Moon()
+
+    private var gap: CGFloat { radius * 0.36 }
+    /// Where dots are gone.
+    private var clearance: CGFloat { radius + 3 + (isDark ? gap : 0) }
 
     var body: some View {
         ZStack {
             // White, or it would turn the evening sky grey.
-            Orb(f: f, radius: radius * 3.2).fill(isDark ? Color(red: 0.6, green: 0.68, blue: 1).opacity(0.3) : .white.opacity(0.55)).blur(radius: radius * 1.8)
+            Orb(f: f, radius: radius * 3.2, course: course).fill(isDark ? Color(red: 0.6, green: 0.68, blue: 1).opacity(0.3) : .white.opacity(0.55)).blur(radius: radius * 1.8)
             ZStack {
-                ArcLine().stroke(.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                ArcLine().stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).mask { Passed(f: f) }
-                // So that the line is not seen through the moon.
-                Orb(f: f, radius: radius).blendMode(.destinationOut)
+                ArcLine(course: course).stroke(.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                ArcLine(course: course).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).mask { Passed(f: f) }
+                // The line stops short of the moon, or it would run into the side that is lit.
+                Orb(f: f, radius: radius + (isDark ? gap : 0), course: course).blendMode(.destinationOut)
             }
             .compositingGroup()
-            ForEach(marks.indices, id: \.self) { Dot(at: marks[$0], radius: 3.75, sun: f, clearance: radius + 3).fill(.white) }
-            if let now { Dot(at: now, radius: 6.5, sun: f, clearance: radius + 3).fill(.white) }
-            Orb(f: f, radius: radius, isMoon: isDark).fill(.white)
+            ForEach(marks.indices, id: \.self) { Dot(at: marks[$0], radius: 3.75, sun: f, clearance: clearance, course: course).fill(.white) }
+            if let now { Dot(at: now, radius: 6.5, sun: f, clearance: clearance, course: course).fill(.white) }
+            if isDark {
+                // The rest of it is there too, barely.
+                Orb(f: f, radius: radius, course: course).fill(.white.opacity(0.16))
+                Orb(f: f, radius: radius, part: .lit(moon), course: course).fill(.white)
+                Orb(f: f, radius: radius, part: .seas, course: course).fill(Color(red: 0.45, green: 0.5, blue: 0.72).opacity(0.22)).mask { Orb(f: f, radius: radius, part: .lit(moon), course: course) }
+            } else {
+                Orb(f: f, radius: radius, course: course).fill(.white)
+            }
         }
         .accessibilityHidden(true)
     }

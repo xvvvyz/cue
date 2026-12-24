@@ -9,7 +9,9 @@ extension CueTask {
         case "meal": "Eaten"
         case "prep": minutes > 5 ? "Start cooking" : "Done"
         case "shop": "Open list"
-        case "lift", "run", "stretch": "Start"
+        case "lift": "Start workout"
+        case "run": "Start run"
+        case "stretch": "Start stretching"
         case "sleep": "Good night"
         default: "Done"
         }

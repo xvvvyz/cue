@@ -10,6 +10,11 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
         var reps: [Int]
         /// What each set was done with, where they differ.
         var weights: [Double]?
+        /// The sets before those, which are none of the weight moved. Not known for older workouts.
+        var warmups: [LiftDetail.Warmup]?
+        /// When each of them was done, in epoch milliseconds, where that was kept.
+        var at: [Double?]?
+        var warmAt: [Double?]?
         /// As the program has it, for what it still knows.
         var equipment: String?
         var timed: Bool?
@@ -19,7 +24,7 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
         /// The heaviest set that was done.
         var top: Double { reps.indices.filter { reps[$0] > 0 }.map(load).max() ?? weight }
         var moved: Double { LiftItem.moved(reps, load, timed: isTimed, equipment: equipment) }
-        var line: String { LiftItem.line(reps, timed: isTimed) }
+        var line: String { LiftItem.line(reps, timed: isTimed) + (warmups.map { $0.isEmpty ? "" : " · \(Format.count($0.count, "warm-up"))" } ?? "") }
     }
     var id: String
     var day: String
@@ -39,7 +44,18 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
 
     /// As it is sent, to be put right.
     var result: LiftResult {
-        LiftResult(startedAt: startedAt, endedAt: endedAt, exercises: exercises.map { .init(name: $0.name, weight: $0.weight, target: $0.target, reps: $0.reps, weights: $0.weights) }, deload: deload)
+        LiftResult(startedAt: startedAt, endedAt: endedAt, exercises: exercises.map { .init(name: $0.name, weight: $0.weight, target: $0.target, reps: $0.reps, weights: $0.weights, warmups: $0.warmups, at: $0.at, warmAt: $0.warmAt) }, deload: deload)
+    }
+
+    /// Every set, to find on the heart rate of the workout.
+    var marks: [Pulse.Mark] {
+        exercises.flatMap { e -> [Pulse.Mark] in
+            func marks(_ times: [Double?]?, _ name: String, isMinor: Bool) -> [Pulse.Mark] {
+                (times ?? []).enumerated().compactMap { i, at in at.map { .init(seconds: ($0 - startedAt) / 1000, name: "\(e.name), \(name) \(i + 1)", group: e.name, isMinor: isMinor) } }
+            }
+            return marks(e.warmAt, "warm-up", isMinor: true) + marks(e.at, "set", isMinor: false)
+        }
+        .sorted { $0.seconds < $1.seconds }
     }
 
     /// Weight times reps. A dumbbell's weight is that of one, and there are two.
@@ -58,15 +74,4 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
 /// Every one of them, the latest first.
 struct Lifts: Codable, Equatable {
     var lifts: [LiftItem]
-
-    /// By month, for a list that gets long. Those of another year say which.
-    func months(today: String) -> [(name: String, lifts: [LiftItem])] {
-        var out: [(key: Substring, name: String, lifts: [LiftItem])] = []
-        for lift in lifts {
-            let key = lift.day.prefix(7)
-            if out.last?.key != key { out.append((key, Moment.date(day: lift.day, minute: 720)?.formatted(key.prefix(4) == today.prefix(4) ? .dateTime.month(.wide) : .dateTime.month(.wide).year()) ?? String(key), [])) }
-            out[out.count - 1].lifts.append(lift)
-        }
-        return out.map { ($0.name, $0.lifts) }
-    }
 }

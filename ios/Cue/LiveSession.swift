@@ -14,6 +14,7 @@ enum Lifting {
     @discardableResult
     static func show(_ s: LiftSession, after old: LiftSession) -> Task<Void, Never>? {
         Files.write(s, file)
+        Store.shared.underWay = s.isStarted ? s.task : nil
         if old.restEnds != s.restEnds || old.hold != s.hold { alert(s, leaving: s.hold == nil && old.hold.map { $0.ends <= .now } == true ? "hold" : nil) }
         return live.update(state(s))
     }
@@ -38,6 +39,7 @@ enum Lifting {
 
     static func end() {
         Files.delete(file)
+        Store.shared.underWay = nil
         Notifications.sessionAlerts([])
         live.end()
     }

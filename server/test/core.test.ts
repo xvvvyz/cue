@@ -6,12 +6,13 @@ const clock = () => setSystemTime(new Date('2026-12-22T10:00:00-08:00'));
 clock();
 const { db, get, healthSince, pantry, putTask, putWeight, putWorkout, set, tasksBetween, weighIns, workoutsSince, taskById } = await import('../src/db.ts');
 const { act } = await import('../src/actions.ts');
+const { changeCycle, cycleNow, extraOn, hear, isRough, periods, phaseOn, trendDays } = await import('../src/cycle.ts');
 const { lifting } = await import('../src/lifts.ts');
 const gate = await import('../src/devices.ts');
 const { changeProfile } = await import('../src/profile.ts');
 const { cleanGoals } = await import('../src/goals.ts');
 const { setUp } = await import('../src/setup.ts');
-const { state } = await import('../src/state.ts');
+const { state, wipe } = await import('../src/state.ts');
 const { targets, weightTrend, adaptedOffset, readiness, bedtime } = await import('../src/body.ts');
 const { buy, fraction, shopping } = await import('../src/kitchen.ts');
 const { dayState, describeRewards, outline, rewards, streak } = await import('../src/rewards.ts');
@@ -63,6 +64,96 @@ describe('body', () => {
     expect(readiness(person, night, '2026-12-22')?.level).toBe('low');
     expect(readiness(person, [], '2026-12-22')).toBeNull();
     expect(bedtime(person) - bedtime(person, night, '2026-12-22')).toBe(30);
+  });
+});
+
+describe('cycle', () => {
+  const today = '2026-12-22';
+  const bled = (from: string, n = 5) => range(from, addDays(from, n - 1)).map((day) => ({ day, flow: 3 }));
+  const start = (...from: string[]) => changeCycle({ on: true, imported: from.flatMap((d) => bled(d)) });
+  beforeEach(() => { db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM workouts; DELETE FROM health'); set('profile', { ...person, sex: 'female' }); });
+
+  test('days of bleeding become periods', () => {
+    const days = Object.fromEntries([...bled('2026-10-01', 3), { day: '2026-10-06', flow: 2 }, { day: '2026-10-12', flow: 3 }, { day: '2026-10-28', flow: 1 }, ...bled('2026-10-30')].map((d) => [d.day, d]));
+    expect(periods(days)).toEqual([{ from: '2026-10-01', to: '2026-10-06' }, { from: '2026-10-30', to: '2026-11-03' }]);
+  });
+  test('the phases follow the length of the cycles', () => {
+    start('2026-09-20', '2026-10-20', '2026-11-19');
+    expect(cycleNow(today)).toMatchObject({ day: 34, length: 30, next: '2026-12-19', late: null, phase: 'second', bleeding: 5 });
+    start('2026-12-15');
+    expect(cycleNow(today)).toMatchObject({ day: 8, length: 30, next: '2027-01-14', phase: 'first' });
+    expect(phaseOn('2026-12-30', today)).toBe('first');
+    expect(phaseOn('2026-12-31', today)).toBe('second');
+    expect(phaseOn('2027-01-14', today)).toBe('period');
+    expect(extraOn('2027-01-05', today)).toBe(100);
+    expect(trendDays(today)).toBe(30);
+  });
+  test('nothing is guessed when there is nothing to go by', () => {
+    start('2026-11-01');
+    expect(cycleNow(today)).toMatchObject({ next: null, phase: null, late: 23 });
+    changeCycle({ erase: true });
+    start('2026-07-01', '2026-07-25', '2026-09-05', '2026-10-05', '2026-12-10');
+    expect(cycleNow(today)).toMatchObject({ regular: false, next: null, phase: null });
+    changeCycle({ erase: true });
+    start('2026-10-27', '2026-11-24', '2026-12-10');
+    changeCycle({ hormonal: true });
+    expect(cycleNow(today)).toMatchObject({ next: null, phase: null, effects: [] });
+    expect(trendDays(today)).toBe(21);
+    changeCycle({ erase: true });
+    expect(cycleNow(today)).toBeNull();
+  });
+  test('what they say themselves stays', () => {
+    hear('started', '2026-12-19');
+    expect(cycleNow(today)).toMatchObject({ isBleeding: true, phase: 'period' });
+    hear('ended', today);
+    expect(cycleNow(today)).toMatchObject({ isBleeding: false, bleeding: 3 });
+    changeCycle({ imported: [{ day: today, flow: 4 }, { day: '2027-02-01', flow: 3 }] });
+    expect(cycleNow(today)).toMatchObject({ isBleeding: false });
+    expect(get('cycle')!.days['2027-02-01']).toBeUndefined();
+    expect(() => changeCycle({ days: [{ day: 'x', flow: 3 }] })).toThrow();
+  });
+  test('the same days again change nothing', () => {
+    expect(changeCycle({ on: true, imported: bled('2026-12-01') })).toBe(true);
+    expect(changeCycle({ imported: bled('2026-12-01') })).toBe(false);
+    expect(changeCycle({ ended: true })).toBe(true);
+    expect(get('cycle')!.days[today]).toEqual({ flow: 0, mine: true });
+  });
+  test('it says what is done about it', () => {
+    const symbols = () => cycleNow(today)!.effects.map((e) => e.symbol);
+    start('2026-12-02');
+    expect(symbols()).toEqual(['figure.strengthtraining.traditional', 'fork.knife', 'heart', 'scalemass', 'leaf']);
+    set('profile', { ...person, sex: 'female', liftsPerWeek: 0, runsPerWeek: 0, birthYear: 1970 });
+    expect(symbols()).toEqual(['fork.knife', 'heart', 'scalemass']);
+  });
+  test('a rough day makes training lighter', () => {
+    set('program', defaultProgram('lb'));
+    set('program', { ...get('program')!, lifts: Object.fromEntries(Object.entries(get('program')!.lifts).map(([k, l]) => [k, { ...l, weight: 200 }])) });
+    set('asked', { [today]: { lift: true } });
+    layOut();
+    const lift = () => tasksBetween(today, today).find((t) => t.kind === 'lift')!;
+    expect(lift().note).not.toContain('lighter');
+    changeCycle({ on: true, rough: true });
+    layOut();
+    expect(lift().note).toContain('A rough day, so 10% lighter');
+    expect(isRough(today)).toBe(true);
+    expect(isRough('2026-12-23')).toBe(false);
+  });
+  test('a heartbeat that is normal for the time is no strain', () => {
+    const health = [...range('2026-11-25', '2026-12-21').map((day) => ({ day, sleepMinutes: 480, restingHr: 55, hrv: 60 })), { day: today, sleepMinutes: 480, restingHr: 61, hrv: 47 }];
+    expect(readiness(person, health, today)?.level).toBe('low');
+    start('2026-12-02');
+    expect(readiness(person, health, today)?.level).toBe('good');
+  });
+  test('the extra is carbohydrate', () => {
+    const a = targets(person, today);
+    start('2026-12-02');
+    const b = targets(person, today);
+    expect([b.kcal - a.kcal, b.carbs - a.carbs, b.protein - a.protein]).toEqual([100, 25, 0]);
+  });
+  test('it outlives starting over', () => {
+    hear('started', today);
+    wipe();
+    expect(cycleNow(today)?.day).toBe(1);
   });
 });
 
@@ -179,9 +270,28 @@ describe('lifting', () => {
     expect(advance(p, result([5, 5, 5, 5, 5], 20)).lifts.Squat!.weight).toBe(30);
     // Another program keeps it, and a gym has everything.
     expect(cleanProgram({ ...defaultProgram('lb'), lifts: [] } as never).gear).toEqual(p.gear);
+    // One line changed by hand, sent with the rest as it was.
+    setGear({ ...p.gear, bar: 35 });
+    expect(get('program')).toMatchObject({ bar: 35, gear: p.gear });
+    setGear({ ...p.gear, bar: 5000 });
+    expect(get('program')!.bar).toBe(35);
+    setGear({ dumbbells: [10] });
+    expect(get('program')!.gear).toEqual({ plates: null, dumbbells: [10] });
     setGear({ plates: null, dumbbells: null });
     expect(get('program')!.gear).toBeUndefined();
     set('program', null);
+  });
+  test('kilos go by fives: plates are 20, 10, 5 and 2.5 unless they say', () => {
+    const p = { ...defaultProgram('kg'), next: 0 };
+    p.lifts.Squat!.weight = 60;
+    const squat = nextLift(p).exercises[0]!;
+    expect(squat.weight).toBe(60);
+    for (const w of [...squat.warmups, ...warmups(p, 100), ...warmups(p, 115)]) expect(w.weight % 5).toBe(0);
+    expect(advance(p, result([5, 5, 5, 5, 5], 60)).lifts.Squat!.weight).toBe(65);
+    // Someone who has the small ones goes by less.
+    const small = { ...p, gear: { plates: [20, 10, 5, 2.5, 1.25].map((weight) => ({ weight, pairs: 10 })), dumbbells: null } };
+    small.lifts['Bench Press'] = { weight: 40, increment: 2.5, fails: 0 };
+    expect(advance(small, { startedAt: 0, endedAt: 0, exercises: [{ name: 'Bench Press', weight: 40, target: 5, reps: [5, 5, 5, 5, 5] }] }).lifts['Bench Press']!.weight).toBe(42.5);
   });
   test('later workouts assume the earlier ones go well', () => {
     let p = defaultProgram('lb');
@@ -302,9 +412,9 @@ describe('a planned week', () => {
     const want = { kcal: 2400, protein: 160, carbs: 200, fat: 60 };
     const a = answer(dates, today);
     a.days.unshift({ date: today, meals: [{ slot: 'snack', recipe: 'bowl', servings: 0.5 }, { slot: 'dinner', recipe: 'bowl', servings: 1 }] });
-    expect(problems(a, dates, want, {}, today, ['snack', 'dinner'], new Map([['yogurt', 300]]))).toEqual([]);
-    expect(problems(a, dates, want, {}, today, ['snack', 'dinner'], new Map([['yogurt', 100]])).join()).toContain('snack needs more yogurt');
-    expect(problems(a, dates, want, {}, today, ['dinner'], new Map()).join()).toContain('snack is already past');
+    expect(problems(a, dates, () => want, {}, today, ['snack', 'dinner'], new Map([['yogurt', 300]]))).toEqual([]);
+    expect(problems(a, dates, () => want, {}, today, ['snack', 'dinner'], new Map([['yogurt', 100]])).join()).toContain('snack needs more yogurt');
+    expect(problems(a, dates, () => want, {}, today, ['dinner'], new Map()).join()).toContain('snack is already past');
   });
 
   test('a dinner that needs the groceries waits for them', () => {
@@ -329,12 +439,12 @@ describe('a planned week', () => {
 
   test('Claude’s mistakes are caught', () => {
     const want = { kcal: 2400, protein: 160, carbs: 200, fat: 60 };
-    expect(problems(answer(dates, today), dates, want, {}, today)).toEqual([]);
+    expect(problems(answer(dates, today), dates, () => want, {}, today)).toEqual([]);
     const bad = answer(dates, today);
     bad.prep[0]!.servings = 2;
     bad.recipes[0]!.ingredients[0]!.grams = 300;
     bad.days[1]!.meals.pop();
-    const wrong = problems(bad, dates, want, {}, today).join('\n');
+    const wrong = problems(bad, dates, () => want, {}, today).join('\n');
     expect(wrong).toContain('only 2 are cooked');
     expect(wrong).toContain('adds up to');
     expect(wrong).toContain('needs exactly one dinner');
@@ -543,6 +653,15 @@ describe('a planned week', () => {
     expect(rewards().lifts.find((l) => l.name === 'Squat')).toMatchObject({ weight: 185, reps: 5 });
     // Nonsense changes nothing, and neither does something that is not there.
     expect(() => go({ op: 'fix', key: id, lift: lift(-5, [5]) })).toThrow('Check the weight');
+    // The warm-up is on record, stays there when an older app corrects the rest, and moves no weights.
+    const warm = lift(185, [5, 5, 5, 5, 3]);
+    Object.assign(warm.exercises[0]!, { warmups: [{ weight: 45, reps: 5 }, { weight: 135, reps: 3 }] });
+    go({ op: 'fix', key: id, lift: warm });
+    go({ op: 'fix', key: id, lift: lift(185, [5, 5, 5, 5, 3]) });
+    expect(lifting().lifts[0]!.exercises[0]!.warmups).toEqual([{ weight: 45, reps: 5 }, { weight: 135, reps: 3 }]);
+    expect(squat()).toMatchObject({ weight: 185, fails: 1 });
+    Object.assign(warm.exercises[0]!, { warmups: [{ weight: 45, reps: -1 }] });
+    expect(() => go({ op: 'fix', key: id, lift: warm })).toThrow('Check the weight');
     go({ op: 'fix', key: 'nowhere', lift: lift(95, [5]) });
     expect(squat().weight).toBe(185);
     // Said to Cue since, so the correction leaves it alone.
@@ -593,6 +712,59 @@ describe('a planned week', () => {
         expect(o.minute >= t.minute + t.minutes || o.minute + Math.min(o.minutes, 30) <= t.minute).toBe(true);
       }
     }
+  });
+});
+
+describe('training on another day', () => {
+  const [today, tomorrow] = ['2026-12-22', '2026-12-23'] as const;
+  const week = (kind: 'lift' | 'run') => tasksBetween(today, addDays(today, 6)).filter((t) => t.kind === kind);
+  const move = (task: string, day: string | null, minute: number) => apply([{ op: 'move', task, day, minute }]).refused;
+  // Set up at night, so that today's time to train had passed and tomorrow has the first workout.
+  beforeEach(() => {
+    db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM workouts; DELETE FROM applied');
+    setSystemTime(new Date(`${today}T18:12:00-08:00`));
+    set('profile', { ...person, wake: 540, work: null, liftsPerWeek: 5, runsPerWeek: 2, off: ['food'] });
+    set('program', defaultProgram('lb'));
+    layOut();
+  });
+  afterEach(() => { db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM workouts; DELETE FROM applied'); clock(); });
+
+  test('tomorrow’s workout can be done today', () => {
+    expect(week('lift')[0]).toMatchObject({ day: tomorrow, title: 'Workout A' });
+    expect(move(`${tomorrow}:lift`, today, 1110)).toEqual([]);
+    layOut();
+    expect(week('lift')[0]).toMatchObject({ id: `${today}:lift`, day: today, minute: 1110, title: 'Workout A', status: 'todo' });
+    expect(week('lift')[1]).toMatchObject({ title: 'Workout B' });
+    expect(taskById(`${tomorrow}:lift`)).toBeNull();
+  });
+  test('skipped there, it stays off that day, until that is undone', () => {
+    move(`${tomorrow}:lift`, today, 1110);
+    act({ id: 'moved-skip', at: Date.now(), op: 'skip', task: `${today}:lift` });
+    expect(week('lift').filter((t) => t.status === 'todo').every((t) => t.day > today)).toBe(true);
+    act({ id: 'moved-undo', at: Date.now(), op: 'undo', task: `${today}:lift` });
+    expect(week('lift')[0]).toMatchObject({ day: today, title: 'Workout A', status: 'todo' });
+  });
+  test('it can be put off, and a run too', () => {
+    const later = addDays(today, 3);
+    move(`${tomorrow}:lift`, later, 700);
+    expect(week('lift')[0]!.day > tomorrow).toBe(true);
+    expect(taskById(`${later}:lift`)!.task.minute).toBe(700);
+    const run = week('run').find((t) => t.detail.type === 'run')!;
+    expect(move(run.id, today, 1150)).toEqual([]);
+    expect(week('run')[0]).toMatchObject({ day: today, minute: 1150 });
+    expect(taskById(run.id)).toBeNull();
+  });
+  test('what cannot be is said, and changes nothing', () => {
+    const before = tasksBetween(today, addDays(today, 6));
+    for (const [task, day, minute] of [
+      [`${tomorrow}:lift`, null, -330], [`${tomorrow}:lift`, addDays(today, -1), 1110], [`${tomorrow}:lift`, addDays(today, 7), 1110],
+      [`${tomorrow}:lift`, 'today', 1110], [`${tomorrow}:stretch`, today, 1110],
+    ] as const) expect(move(task, day, minute)).toHaveLength(1);
+    expect(tasksBetween(today, addDays(today, 6))).toEqual(before);
+    putWorkout({ id: 'w', day: today, kind: 'lift', name: 'Workout A', startedAt: Date.now(), endedAt: Date.now(), data: { exercises: [] } });
+    expect(move(`${tomorrow}:lift`, today, 1110)).toHaveLength(1);
+    apply([{ op: 'rest', until: tomorrow }]);
+    expect(move(week('lift')[0]!.id, tomorrow, 1110)).toHaveLength(1);
   });
 });
 
@@ -661,6 +833,26 @@ describe('apple health', () => {
     // A recent one does.
     logApple({ ...none, weights: [{ at: at('2026-12-21', 400), kg: 79 }] });
     expect(get('profile')!.weightKg).toBe(79);
+  });
+  test('what is not a run counts too, and gives way to weights done in Cue', async () => {
+    const logApple = await start();
+    const { nights, workouts } = await import('../src/watch.ts');
+    set('program', defaultProgram('lb'));
+    const other = (id: string, day: string, type: string) => ({ id, type, name: type, startedAt: at(day, 600), endedAt: at(day, 645), seconds: 2700, hr: 120 });
+    const log = { ...none, nights: [{ bedAt: at('2026-12-21', -60), wokeAt: at('2026-12-21', 420), minutes: 460 }],
+      workouts: [other('a', '2026-12-21', 'strength'), other('b', '2026-12-20', 'cycling'), other('c', '2026-12-22', 'strength'), { ...other('d', '2026-12-22', 'yoga'), endedAt: at('2026-12-22', 602) }] };
+    logApple(log); logApple(log);
+    expect(workouts().workouts.map((w) => [w.day, w.type])).toEqual([['2026-12-22', 'strength'], ['2026-12-21', 'strength'], ['2026-12-20', 'cycling']]);
+    expect(workouts().weeks.at(-1)).toMatchObject({ day: '2026-12-21', minutes: 90, count: 2 });
+    expect(nights()).toMatchObject([{ day: '2026-12-21', minutes: 460, hrv: null }]);
+    // Yesterday was lifted, so with three a week today rests. What was lifted is not known, so the program waits.
+    expect(taskById('2026-12-22:lift')).toBeNull();
+    expect(get('program')!.next).toBe(0);
+    state();
+    putWorkout({ id: 'cue', day: '2026-12-22', kind: 'lift', name: 'Workout A', startedAt: at('2026-12-22', 600), endedAt: at('2026-12-22', 640), data: { exercises: [] } });
+    db.exec("DELETE FROM workouts WHERE id = 'apple:c'");
+    logApple(log);
+    expect(workouts().workouts.filter((w) => w.day === '2026-12-22').map((w) => w.type)).toEqual(['lift']);
   });
   test('nonsense is refused', async () => {
     const logApple = await start();

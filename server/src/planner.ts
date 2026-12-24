@@ -1,8 +1,9 @@
 import { planAway } from './away.ts';
 import { adaptedOffset, bedtime, targets, weightTrend } from './body.ts';
+import { trendDays } from './cycle.ts';
 import { dayShape, trainingWeek } from './day.ts';
 import { get, pantry, set, weighIns } from './db.ts';
-import { describeKitchen, describePerson } from './describe.ts';
+import { describeKitchen, describeNeeds, describePerson } from './describe.ts';
 import { addMacros, macrosOf } from './kitchen.ts';
 import { now, today as dayNow } from './now.ts';
 import { askForPlan, merge, SLOTS, type Answer } from './plan.ts';
@@ -17,7 +18,14 @@ import type { Food, Macros, Profile, Slot } from './types.ts';
 
 const PLAN = obj({
   store: obj({ name: str, address: str, why: { ...str, description: 'Why this store, in under 12 words.' } }),
-  foods: list(FOOD),
+  market: {
+    ...obj({
+      name: str, address: str,
+      when: { ...str, description: 'The day and the hours: "Saturday, 9 AM to 1 PM".' },
+    }),
+    type: ['object', 'null'], description: 'A farmers market near them that is open on these dates. Null if you could not confirm one.',
+  },
+  foods: list(obj({ ...FOOD.properties, season: { ...bool, description: 'True for produce, fish and the like that is in season near them on these dates. False for anything else.' } })),
   recipes: list(obj({
     id: { ...str, description: 'kebab-case' },
     name: { ...str, description: 'At most four words. No adjectives that sell.' },
@@ -53,12 +61,14 @@ How to plan
 - More carbohydrate on hard training days, around the session. The daily calories stay the same.
 - The evening before a race and its morning: food they know, plenty of carbohydrate, little fiber and fat. Breakfast on race day is small and at least two hours before the start; the meal after it is a big one.
 - Eat what spoils first. Fresh fish and berries belong in the first three days; meat for later days goes in the freezer with a thawing chore the evening before it is needed. Cooked food keeps four days in the fridge at most.
+- Build the vegetables and fruit around what is in season near their ZIP code on these dates, local where the store has it. For the rest frozen is better than flown in. What they like comes first.
 - Use what is in the kitchen before buying more, starting with what expires first.
 - Allergies and dislikes are absolute.
 
 Products and store
 - Choose one store: the one they name, or the best fit near them for price and quality. Say which location if you can tell.
 - Use web search to check that the main products exist at that store, and their size, price and nutrition label. Store brands are good. Do not search for more than a dozen things; common produce and staples you know.
+- Look for one farmers market near their ZIP code, with a search or two on top of those. It has to be open in this part of the year, on the shopping day if there is one, or else as few days from it as possible. Take the day and the hours from its own page or the town’s, this year’s. If you cannot confirm them, market is null. It is an extra: everything you list has to be at the store too.
 - per100 comes from the label or USDA data for the food as it is sold. packGrams is the edible weight.
 - Salt, pepper, oil and spices are foods like any other. List them unless the kitchen has them.
 
@@ -73,7 +83,7 @@ export function period(p: Profile, first: string) {
 }
 
 /** What is wrong with an answer, in words Claude can act on. */
-export function problems(a: Answer, dates: string[], want: Macros, known: Record<string, Food>, shopDay: string, first: Slot[] = [], stock = new Map<string, number>()) {
+export function problems(a: Answer, dates: string[], wantOn: (date: string) => Macros, known: Record<string, Food>, shopDay: string, first: Slot[] = [], stock = new Map<string, number>()) {
   const out: string[] = [];
   const foods = { ...known, ...Object.fromEntries(a.foods.map((f) => [f.key, f])) };
   const recipes = new Map(a.recipes.map((r) => [r.id, r]));
@@ -121,6 +131,7 @@ export function problems(a: Answer, dates: string[], want: Macros, known: Record
       }
     }
     const sum = addMacros(parts);
+    const want = wantOn(date);
     if (Math.abs(sum.kcal - want.kcal) > want.kcal * 0.06) out.push(`${date} adds up to ${sum.kcal} kcal (${sum.protein} P, ${sum.carbs} C, ${sum.fat} F). It should be ${want.kcal}.`);
     else if (sum.protein < want.protein * 0.92) out.push(`${date} has ${sum.protein} g protein. It should be ${want.protein}.`);
   }
@@ -151,7 +162,8 @@ async function planFood(shop: string, reason = '') {
   const { day: today, minute } = now();
   const old = get('plan');
 
-  const trend = weightTrend(weighIns(addDays(today, -21)), today);
+  const span = trendDays(today);
+  const trend = weightTrend(weighIns(addDays(today, -span)), today, span);
   if (trend !== null && (get('adaptedAt') ?? '') <= addDays(today, -6)) {
     p.kcalOffset = adaptedOffset({ ...p, goal: fedFor(p.goal, today) }, trend);
     set('profile', p);
@@ -164,7 +176,10 @@ async function planFood(shop: string, reason = '') {
   const trip = trips().find((t) => t.leave > start && t.leave <= addDays(last, 1));
   const end = trip ? addDays(trip.leave, -1) : last;
   const dates = range(start, end);
-  const want = targets(p, today);
+  const wantOn = (d: string) => targets(p, d);
+  // All alike, but for the days on which a cycle takes more.
+  const want = dates.map(wantOn).reduce((a, b) => (b.kcal < a.kcal ? b : a));
+  const more = dates.filter((d) => wantOn(d).kcal > want.kcal);
   const week = trainingWeek(p, today, daysBetween(today, end) + 1);
   const known: Record<string, Food> = Object.fromEntries(pantry().flatMap((s) => (s.food ? [[s.key, s.food]] : [])));
   const recent = old ? [...new Set(Object.values(old.recipes).map((r) => r.name))].slice(0, 12) : [];
@@ -185,7 +200,7 @@ async function planFood(shop: string, reason = '') {
 
   const prompt = `${describePerson(p, today)}
 
-Targets for every day: ${want.kcal} kcal, ${want.protein} g protein, ${want.carbs} g carbohydrate, ${want.fat} g fat. Calories within 4%, protein at or above.
+Targets for every day: ${want.kcal} kcal, ${want.protein} g protein, ${want.carbs} g carbohydrate, ${want.fat} g fat.${more.length ? ` On ${more.length === dates.length ? 'all of them' : more.join(', ')}, ${wantOn(more[0]!).kcal} kcal and ${wantOn(more[0]!).carbs} g carbohydrate instead: a bigger snack or side, not other recipes.` : ''} Calories within 4%, protein at or above.${describeNeeds(p, today)}
 
 Plan these dates:
 ${lines.join('\n')}
@@ -197,7 +212,7 @@ ${recent.length ? `\nLast period they ate: ${recent.join(', ')}. Keep about half
   const value = await askForPlan<Answer>({
     name: 'plan', system: SYSTEM, prompt, schema: PLAN, timeoutMs: 15 * 60_000,
     // Totals a little off are livable. A meal that cannot be made is not.
-    check: (a) => problems(a, dates, want, known, shop, first, new Map(pantry().map((s) => [s.key, s.amount]))), isLivable: (problem) => /adds up|protein/.test(problem),
+    check: (a) => problems(a, dates, wantOn, known, shop, first, new Map(pantry().map((s) => [s.key, s.amount]))), isLivable: (problem) => /adds up|protein/.test(problem),
   });
   set('plan', merge(old, value, shop, first.length ? shop : start, end, today, known));
 }

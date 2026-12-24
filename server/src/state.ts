@@ -1,4 +1,5 @@
 import { db, get, healthSince, pantry, tasksBetween, weighIns, workoutsSince } from './db.ts';
+import { cycleNow } from './cycle.ts';
 import { bedtime, readiness, targetsOn } from './body.ts';
 import { current } from './jobs.ts';
 import { nextDeload } from './day.ts';
@@ -15,7 +16,7 @@ export function state() {
   const base = {
     day, minute, ready: !!p && !!get('program'), ...current(), reply: get('reply'),
   };
-  if (!p) return { ...base, targets: null, bed: null, health: null, tasks: [], kitchen: [], trips: [], races: [], wake: null, trends: null, profile: null, program: null, deload: null, plan: null, rewards: null };
+  if (!p) return { ...base, targets: null, bed: null, health: null, tasks: [], kitchen: [], trips: [], races: [], wake: null, trends: null, profile: null, program: null, deload: null, plan: null, rewards: null, cycle: null };
   const health = healthSince(addDays(day, -31));
   const today = health.find((h) => h.day === day);
   const plan = get('plan');
@@ -41,6 +42,7 @@ export function state() {
       lifts: Object.entries(program?.lifts ?? {}).map(([name, l]) => ({ name, weight: l.weight, points: lifts.get(name) ?? [] })),
     },
     rewards: rewards(),
+    cycle: cycleNow(day),
     profile: p,
     program,
     deload: program ? nextDeload(program, day) : null,
@@ -53,4 +55,4 @@ export function revision(s: ReturnType<typeof state>) {
   return Bun.hash(JSON.stringify({ ...s, minute: 0 })).toString(36);
 }
 
-export const wipe = () => db.exec('DELETE FROM kv WHERE key NOT IN (\'tz\', \'home\', \'pairing\'); DELETE FROM tasks; DELETE FROM pantry; DELETE FROM applied;');
+export const wipe = () => db.exec('DELETE FROM kv WHERE key NOT IN (\'tz\', \'home\', \'pairing\', \'cycle\'); DELETE FROM tasks; DELETE FROM pantry; DELETE FROM applied;');

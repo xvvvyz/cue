@@ -28,43 +28,41 @@ struct YouView: View {
                         NavigationLink { RewardsView() } label: { connection("Rewards", "medal", streak.days > 0 ? Format.count(streak.days, "day") + " on plan" : "") }
                     }
                     // What was done before it was turned off is still there to look at.
-                    if store.plans(.run) || store.snapshot?.trends?.run.contains(where: { $0.value > 0 }) == true { NavigationLink { RunningView() } label: { Label("Running", systemImage: "figure.run") } }
                     if store.plans(.lift) || store.snapshot?.trends?.lifts.contains(where: { !$0.points.isEmpty }) == true { NavigationLink { LiftingView() } label: { Label("Lifting", systemImage: "dumbbell") } }
+                    if store.plans(.run) || store.snapshot?.trends?.run.contains(where: { $0.value > 0 }) == true { NavigationLink { RunningView() } label: { Label("Running", systemImage: "figure.run") } }
+                    NavigationLink { WorkoutsView() } label: { Label("All activity", systemImage: "figure.mixed.cardio") }
                     if store.plans(.food) { NavigationLink { KitchenView() } label: { Label("Kitchen", systemImage: "refrigerator") } }
                     NavigationLink { TripsView() } label: { connection("Trips", "suitcase", nextTrip) }
+                    if store.snapshot?.cycle != nil || store.snapshot?.profile?.sex == "female" { NavigationLink { CycleView() } label: { connection("Cycle", "drop", store.snapshot?.cycle.map { $0.day.map { "Day \($0)" } ?? "" } ?? "Off") } }
                 }
                 Section {
                     if AppleHealth.isAvailable {
                         NavigationLink { AppleHealthView() } label: { connection("Apple Health", "heart", AppleHealth.shared.isOn ? "On" : "Off") }
                     }
+                    LocationRow()
                     if !store.isDemo { NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "iphone") } }
                 }
-                if let profile = store.snapshot?.profile, !store.isDemo { Parts(profile: profile) { startingFood = true } }
+                if let profile = store.snapshot?.profile, !store.isDemo { Parts(profile: profile, startFood: { startingFood = true }, planAgain: planAgain) }
                 if let profile = store.snapshot?.profile { Settings(profile: profile) { topic = .note } }
-                Section {
-                    Button("Change something else") { topic = .anything }.foregroundStyle(.tint)
-                    if store.plans(.food) {
-                        Button("Plan my food again") { Task { await store.ask("plan", ["reason": "They asked for something different."]) }; dismiss() }
-                            .foregroundStyle(store.snapshot?.busy == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.quiet))
-                            .disabled(store.snapshot?.busy != nil)
-                    }
-                    if !store.isDemo { Button("Start over", role: .destructive) { startingOver = true }.foregroundStyle(.red) }
-                }
                 Section {
                     NavigationLink("Where the numbers come from") { SourcesView() }
                     Link("Privacy", destination: URL(string: "https://cuefor.me/privacy")!).foregroundStyle(.tint)
-                }
+                } header: { Heading("About").inList() }
+                if !store.isDemo { Section { Button("Start over", role: .destructive) { startingOver = true }.foregroundStyle(.red) } header: { Apart() } }
             }
             .navigationTitle("You")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .confirmationDialog("Start over?", isPresented: $startingOver, titleVisibility: .visible) {
-                Button("Erase my plan and setup", role: .destructive) { Task { await store.ask("reset") }; dismiss() }
-            } message: {
-                Text("Your workouts, weight and sleep are kept.")
-            }
+            .scrollDismissesKeyboard(.interactively)
+            .changes(.anything)
+            .asking("Start over?", store.snapshot?.cycle == nil ? "Your workouts, weight and sleep are kept." : "Your workouts, weight, sleep and cycle are kept.", isPresented: $startingOver, Choice("Erase my plan and setup", .destructive) { Task { await store.ask("reset") }; dismiss() }, Choice("Cancel", .plain))
         }
         .asks($topic)
         .over($startingFood) { if let profile = store.snapshot?.profile { FoodStart(profile: profile) } }
+    }
+
+    private func planAgain() {
+        Task { await store.ask("plan", ["reason": "They asked for something different."]) }
+        dismiss()
     }
 
     private var nextRace: String {
@@ -120,17 +118,25 @@ struct YouView: View {
         if t.weight.count > 1 || t.sleep.count > 1 || t.run.contains(where: { $0.value > 0 }) || !lifts.isEmpty {
             Section {
                 if t.weight.count > 1 {
-                    TrendRow(name: "Weight", value: Format.weight(t.weight.last!.value, imperial: imperial), points: t.weight)
+                    let points = t.weight.map { Point(day: $0.day, value: $0.value * Format.perKilo(imperial)) }
+                    NavigationLink { TrendView(name: "Weight", points: points) { Format.weight($0 / Format.perKilo(imperial), imperial: imperial) } } label: {
+                        TrendRow(name: "Weight", value: Format.weight(t.weight.last!.value, imperial: imperial), points: t.weight)
+                    }
                 }
                 if t.sleep.count > 1 {
                     let week = t.sleep.suffix(7).map(\.value)
-                    TrendRow(name: "Average sleep", value: Format.duration(week.reduce(0, +) / Double(week.count)), points: t.sleep)
+                    NavigationLink { SleepView() } label: { TrendRow(name: "Average sleep", value: Format.duration(week.reduce(0, +) / Double(week.count)), points: t.sleep) }
                 }
                 if t.run.contains(where: { $0.value > 0 }) {
-                    TrendRow(name: "Running this week", value: Format.length(t.run.last?.value ?? 0, imperial: imperial, places: 1), points: t.run, isBars: true)
+                    NavigationLink { RunningView() } label: { TrendRow(name: "Running this week", value: Format.length(t.run.last?.value ?? 0, imperial: imperial, places: 1), points: t.run, isBars: true) }
                 }
-                ForEach(lifts) { TrendRow(name: $0.name, value: "\(Format.number($0.points.last!.value)) \(store.snapshot?.program?.unit ?? "lb")", points: $0.points) }
-            } header: { Heading("Progress").inList() }
+                let unit = store.snapshot?.program?.unit ?? "lb"
+                ForEach(lifts) { lift in
+                    NavigationLink { TrendView(name: lift.name, points: lift.points) { "\(Format.number($0)) \(unit)" } } label: {
+                        TrendRow(name: lift.name, value: "\(Format.number(lift.points.last!.value)) \(unit)", points: lift.points)
+                    }
+                }
+            }
         }
     }
 }
@@ -182,6 +188,7 @@ private struct Parts: View {
     let profile: Profile
     /// Food takes a few answers first.
     let startFood: () -> Void
+    let planAgain: () -> Void
     @Environment(Store.self) private var store
     /// To be sure of first, because something of theirs goes with it.
     @State private var stopping: Part?
@@ -190,11 +197,12 @@ private struct Parts: View {
         Section {
             ForEach(Part.allCases) { part in
                 PartToggle(part: part, isOn: Binding(get: { profile.plans(part) }, set: { turn(part, $0) }))
-                    .confirmationDialog(part == .food ? "Stop planning food?" : "Stop planning runs?", isPresented: Binding(get: { stopping == part }, set: { if !$0 { stopping = nil } }), titleVisibility: .visible) {
-                        Button("Stop", role: .destructive) { set(part, false) }
-                    } message: {
-                        Text(part == .food ? "The meals and groceries planned for the days ahead go away." : "Your races go away too.")
-                    }
+                    .asking(part == .food ? "Stop planning food?" : "Stop planning runs?", part == .food ? "The meals and groceries planned for the days ahead go away." : "Your races go away too.", isPresented: Binding(get: { stopping == part }, set: { if !$0 { stopping = nil } }), Choice("Stop", .destructive) { set(part, false) }, Choice("Cancel", .plain))
+            }
+            if store.plans(.food) {
+                Button("Plan my food again", action: planAgain)
+                    .foregroundStyle(store.snapshot?.busy == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.quiet))
+                    .disabled(store.snapshot?.busy != nil)
             }
         } header: { Heading("What Cue plans").inList() }
     }
@@ -232,10 +240,7 @@ private struct Settings: View {
 
     var body: some View {
         Section {
-            Picker("Wake up", selection: bind("wake", profile.wake)) {
-                // Whatever is set now is in the list, even between quarter hours.
-                ForEach(Array(Set(stride(from: 240, through: 660, by: 15)).union([profile.wake])).sorted(), id: \.self) { Text(Format.clock($0)).tag($0) }
-            }
+            WakePicker(time: bind("wake", profile.wake))
             Picker("Sleep", selection: bind("sleepNeed", profile.sleepNeed)) {
                 ForEach(Array(Set(stride(from: 420, through: 570, by: 30)).union([profile.sleepNeed])).sorted(), id: \.self) { Text(Format.duration(Double($0))).tag($0) }
             }
@@ -245,7 +250,7 @@ private struct Settings: View {
                     ForEach(0..<7, id: \.self) { Text(Calendar.current.weekdaySymbols[$0]).tag($0) }
                 }
             }
-        } header: { Heading("Week").inList() }
+        } header: { Heading("Routine").inList() }
         let apps = MapApp.installed, app = MapApp.chosen(maps)
         if apps.count > 1, profile.plans(.food) {
             Section {
@@ -253,16 +258,65 @@ private struct Settings: View {
                     Text("Ask").tag(MapApp?.none)
                     ForEach(apps) { Text($0.name).tag(MapApp?.some($0)) }
                 }
-            }
+            } header: { Apart() }
         }
+        Notes(remember: remember)
+    }
+}
+
+/// What it learned about them, each to be put right where it stands. One that is emptied is forgotten.
+private struct Notes: View {
+    let remember: () -> Void
+    @Environment(Store.self) private var store
+    @State private var notes: [Note] = []
+    /// What is on its way to the server. Until it is there, what is here is newer.
+    @State private var sent: [String]?
+    @FocusState private var editing: UUID?
+
+    private struct Note: Identifiable { let id = UUID(); var text: String }
+    private var saved: [String] { store.snapshot?.profile?.notes ?? [] }
+
+    var body: some View {
         Section {
-            ForEach(profile.notes, id: \.self) { Prose($0) }
-                .onDelete { at in
-                    var notes = profile.notes
-                    notes.remove(atOffsets: at)
-                    Task { await store.ask("profile", ["notes": notes]) }
-                }
+            ForEach($notes) { $note in
+                let isRead = editing != note.id && !note.text.isEmpty
+                TextField("Leave empty to forget", text: $note.text, axis: .vertical)
+                    // Until it is typed in it is read, with its lines as even as any other.
+                    .foregroundStyle(isRead ? AnyShapeStyle(.clear) : AnyShapeStyle(.primary))
+                    .background(alignment: .topLeading) { if isRead { Prose(note.text).accessibilityHidden(true) } }
+                    .focused($editing, equals: note.id)
+                    .submitLabel(.done)
+                    // Return is for being done with it, not for another line.
+                    .onChange(of: note.text) { _, new in
+                        guard new.contains("\n") else { return }
+                        note.text = new.replacingOccurrences(of: "\n", with: " ")
+                        editing = nil
+                    }
+                    .onChange(of: editing) { [id = note.id] old, _ in if old == id { save() } }
+                    .onDisappear { [id = note.id] in if editing == id { save() } }
+            }
+            .onDelete { at in notes.remove(atOffsets: at); save() }
             Button("Add something", systemImage: "plus", action: remember).foregroundStyle(.tint)
+                .onChange(of: saved, initial: true) { show() }
         } header: { Heading("What Cue remembers").inList() }
+    }
+
+    /// As the server has it, but never under their fingers.
+    private func show() {
+        guard editing == nil, sent == nil, notes.map(\.text) != saved else { return }
+        notes = saved.map { Note(text: $0) }
+    }
+
+    private func save() {
+        let new = notes.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard new != sent ?? saved else { return show() }
+        sent = new
+        Task {
+            await store.ask("profile", ["notes": new])
+            guard sent == new else { return }
+            sent = nil
+            // Also when it did not work: then it is as it was.
+            show()
+        }
     }
 }

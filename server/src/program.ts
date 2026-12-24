@@ -46,7 +46,7 @@ export const PROGRAM = obj({
 export const GEAR = {
   plates: {
     type: ['array', 'null'], items: obj({ weight: num, pairs: { ...num, description: 'One for each side of the bar is a pair: four 10s are 2.' } }),
-    description: 'All the plates they own, when they lift with their own. null when they train in a gym or have not said: any plate, as many as it takes.',
+    description: 'All the plates they own, when they lift with their own. null when they train in a gym or have not said: as many as it takes of 20, 10, 5 and 2.5 kg, or of any in lb. With smaller ones for kg (1.25), list them all with 10 pairs each.',
   },
   dumbbells: {
     type: ['array', 'null'], items: num,
@@ -67,7 +67,7 @@ function cleanGear({ plates, dumbbells }: RawGear): Gear | undefined {
 
 export function setGear({ bar, ...raw }: RawGear & { bar?: number | null }) {
   const program = get('program');
-  if (program) set('program', { ...program, bar: bar && bar > 0 ? bar : program.bar, gear: cleanGear(raw) });
+  if (program) set('program', { ...program, bar: bar && bar > 0 && bar <= 100 ? bar : program.bar, gear: cleanGear(raw) });
 }
 
 /** For Claude, wherever it may be given a program to read. */

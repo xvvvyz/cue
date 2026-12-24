@@ -37,7 +37,8 @@ struct Rack: Equatable {
     private func weights(_ equipment: String) -> [Double]? {
         switch equipment {
         case "dumbbell": gear?.dumbbells
-        case "barbell": gear?.plates.map { sides($0).keys.sorted().map { bar + Double($0) / 50 } }
+        // Kilos come as 20, 10, 5 and 2.5 unless they say, so there are 5 between one weight and the next.
+        case "barbell": gear?.plates.map { sides($0).keys.sorted().map { bar + Double($0) / 50 } } ?? (unit == "kg" ? (0...120).map { bar + Double($0) * 5 } : nil)
         default: nil
         }
     }
@@ -86,7 +87,7 @@ struct Rack: Equatable {
     func plates(for weight: Double) -> [Double] {
         // Something lifted elsewhere may not be there to load. Then it is shown with ordinary plates.
         if let own = gear?.plates, let stack = sides(own)[Int(((weight - bar) * 50).rounded())] { return stack }
-        let sizes: [Double] = unit == "lb" ? [45, 35, 25, 10, 5, 2.5, 1.25] : [25, 20, 15, 10, 5, 2.5, 1.25]
+        let sizes: [Double] = unit == "lb" ? [45, 35, 25, 10, 5, 2.5, 1.25] : [20, 10, 5, 2.5, 1.25]
         var side = (weight - bar) / 2
         var out: [Double] = []
         for size in sizes { while side >= size - 0.001 { out.append(size); side -= size } }

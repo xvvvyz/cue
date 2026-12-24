@@ -1,5 +1,6 @@
 import { weigh } from './actions.ts';
 import { ask, type Image } from './ai.ts';
+import { changeCycle } from './cycle.ts';
 import { get, set } from './db.ts';
 import { readFiles, type Upload } from './files.ts';
 import { cleanGoals, RUN_KM, saveGoals, type Goals } from './goals.ts';
@@ -32,7 +33,7 @@ const EATING = {
 type Read = Pick<Profile, 'liftsPerWeek' | 'runsPerWeek' | 'weeklyRunKm' | 'work' | 'shopDay' | 'stores' | 'food' | 'kitchen' | 'notes'> & { pantry: { food: Food; grams: number }[]; program?: RawProgram; gear?: Parameters<typeof setGear>[0] };
 const NOTHING: Read = { liftsPerWeek: 0, runsPerWeek: 0, weeklyRunKm: 0, work: null, shopDay: 0, stores: '', food: '', kitchen: '', notes: [], pantry: [] };
 
-export type SetupForm = Pick<Profile, 'sex' | 'birthYear' | 'heightCm' | 'weightKg' | 'units' | 'goal' | 'wake' | 'train' | 'zip'> & { parts: Part[]; exerciseDays?: number; sleepNeed?: number; aim?: string; goals?: Goals; training: string; food: string; life: string; images?: Image[]; programImages?: Image[]; files?: Upload[] };
+export type SetupForm = Pick<Profile, 'sex' | 'birthYear' | 'heightCm' | 'weightKg' | 'units' | 'goal' | 'wake' | 'train' | 'zip'> & { parts: Part[]; exerciseDays?: number; sleepNeed?: number; aim?: string; goals?: Goals; cycle?: boolean; training: string; food: string; life: string; images?: Image[]; programImages?: Image[]; files?: Upload[] };
 
 /** What they wrote and showed, for the parts they want. */
 async function read(form: SetupForm) {
@@ -66,6 +67,7 @@ export async function setUp(form: SetupForm) {
   // There to start from if they lift one day.
   set('program', program ? cleanProgram(program) : defaultProgram(units === 'imperial' ? 'lb' : 'kg'));
   if (gear) setGear(gear);
+  if (form.cycle) changeCycle({ on: true });
   weigh(today(), weightKg);
   for (const { food, grams } of pantry) keep(food, grams, today());
 }

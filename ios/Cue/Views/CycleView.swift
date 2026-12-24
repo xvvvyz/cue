@@ -1,0 +1,307 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The menstrual cycle: where it is now, what Cue makes of that, and the days it knows.
+struct CycleView: View {
+    @Environment(Store.self) private var store
+    @State private var log: CycleLog?
+    @State private var month = 0
+    @State private var isDeleting = false
+
+    private struct Change: Encodable {
+        var on: Bool?, hormonal: Bool?, ended: Bool?, rough: Bool?, erase: Bool?
+        var days: [CycleLog.Day]?
+    }
+
+    private var flows: [String: Int] { log?.days.flows ?? [:] }
+
+    var body: some View {
+        CardList {
+            if let cycle = store.snapshot?.cycle {
+                now(cycle)
+                if !cycle.effects.isEmpty {
+                    Section {
+                        ForEach(cycle.effects, id: \.line) { effect in
+                            Label { Prose(effect.line) } icon: { Image(systemName: effect.symbol).foregroundStyle(.tint) }.padding(.vertical, 2)
+                        }
+                    } header: { Heading("What Cue does").inList() }
+                }
+                Section { CycleMonth(month: $month, flows: flows, periods: log?.periods ?? [], next: cycle.hormonal ? nil : cycle.next, bleeding: cycle.bleeding, tap: tap).padding(.vertical, 10) } header: { Heading("Tap the days you bled").inList() }
+                past
+                Section {
+                    Toggle(isOn: Binding(get: { cycle.hormonal }, set: { change(Change(hormonal: $0)) })) { Named("Hormonal birth control", "Pill, implant, ring or hormonal IUD") }
+                    NavigationLink("Import your periods") { CycleImport(changed: load) }
+                } header: { Apart() } footer: {
+                    Footnote("The days ahead are a guess. Don’t rely on them to avoid a pregnancy or to plan one.")
+                }
+                Section {
+                    Button("Stop tracking") { change(Change(on: false)) }.foregroundStyle(.tint)
+                    Button("Delete my cycle history", role: .destructive) { isDeleting = true }.foregroundStyle(.red)
+                } header: { Apart() }
+            } else { start }
+        }
+        .navigationTitle("Cycle")
+        .onAppear { if log == nil { log = Kept.cycle.read() } }
+        .task(id: store.snapshot?.cycle) { await load() }
+        .asking("Delete your cycle history?", "It goes from your server too, and tracking stops.", isPresented: $isDeleting, Choice("Delete", .destructive) { change(Change(erase: true)) }, Choice("Cancel", .plain))
+    }
+
+    // MARK: Now
+
+    private func now(_ cycle: Cycle) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 14) {
+                if let day = cycle.day {
+                    Amount("Day \(day)", cycle.hormonal || !cycle.regular ? "of your cycle" : "of about \(cycle.length)")
+                    if cycle.phase != nil, !cycle.hormonal { CycleBar(cycle: cycle) }
+                    if let line = outlook(cycle) { Prose(line).foregroundStyle(.quiet) }
+                } else {
+                    Prose("When did your last period start? Tap the day below, or import your periods.")
+                }
+                if let concern = cycle.concern {
+                    Label { Prose(concern) } icon: { Image(systemName: "stethoscope").foregroundStyle(.tint) }
+                }
+            }
+            .padding(.vertical, 8)
+            Button(cycle.isBleeding ? "My period is over" : "My period started today", systemImage: cycle.isBleeding ? "checkmark" : "drop.fill") {
+                change(cycle.isBleeding ? Change(ended: true) : Change(days: [.init(day: store.now.day, flow: 3)]))
+            }
+            .foregroundStyle(.tint)
+            if store.snapshot?.profile?.trains == true {
+                Toggle(isOn: Binding(get: { cycle.rough }, set: { change(Change(rough: $0)) })) { Named("Rough day", "Makes today’s training lighter") }
+            }
+        }
+    }
+
+    private func outlook(_ cycle: Cycle) -> String? {
+        if cycle.hormonal { return nil }
+        if !cycle.regular { return "Your cycles vary too much to say when the next one is." }
+        if let late = cycle.late { return "Your period is \(Format.count(late, "day")) late, so Cue leaves everything as usual until it starts." }
+        guard let next = cycle.next else { return nil }
+        let days = Moment.days(from: store.now.day, to: next)
+        if days <= 0 { return "Your next period could start any day." }
+        return "Next period around \(Format.date(next)), give or take \(Format.count(cycle.margin, "day"))."
+    }
+
+    // MARK: What is known
+
+    @ViewBuilder
+    private var past: some View {
+        let cycles = log?.cycles ?? []
+        if !cycles.isEmpty {
+            Section {
+                ForEach(cycles.prefix(6), id: \.period.id) { period, length in
+                    HStack {
+                        Named(Format.date(period.from), period.guess == true ? "Started" : "\(Format.count(period.days, "day")) long")
+                        Spacer()
+                        if let length { Text("\(length)-day cycle").monospacedDigit().foregroundStyle(.quiet) }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: { Heading("Your periods").inList() }
+        }
+    }
+
+    private var start: some View {
+        Group {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    Prose("Tell Cue when your period starts, or import it from Apple Health, Flo, Clue or drip.")
+                    Prose("Your meals, how your recovery is read and what the scale says then take your cycle into account.")
+                    Prose("It stays on your iPhone and your own server.")
+                }
+                .padding(.vertical, 6)
+            }
+            Section { Button("Turn on") { change(Change(on: true)) }.buttonStyle(.primary).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+        }
+    }
+
+    // MARK: Changing it
+
+    private func tap(_ day: String) {
+        guard day <= store.now.day else { return }
+        let flow = (flows[day] ?? 0) >= 2 ? 0 : 3
+        // At once, and the server has the last word.
+        withAnimation(.snappy) { log = CycleLog(days: (log?.days ?? []).filter { $0.day != day } + [.init(day: day, flow: flow)], periods: log?.periods ?? []) }
+        change(Change(days: [.init(day: day, flow: flow)]))
+    }
+
+    private func change(_ change: Change) {
+        if change.erase == true { AppleHealth.shared.turnOffCycle(); log = nil; Files.delete(Kept.cycle.file) }
+        Task { await store.ask("cycle", change); await load() }
+    }
+
+    private func load() async {
+        if store.snapshot?.cycle != nil { await store.renew($log, .cycle) }
+    }
+}
+
+/// The cycle from end to end: the period, the days up to ovulation and those after, and where today is.
+private struct CycleBar: View {
+    let cycle: Cycle
+
+    var body: some View {
+        let length = max(cycle.length, cycle.day ?? 1), first = max(1, length - 14 - cycle.bleeding)
+        VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { g in
+                let whole = g.size.width - 6, unit = whole / CGFloat(length)
+                HStack(spacing: 3) {
+                    part("period", 1).frame(width: unit * CGFloat(cycle.bleeding))
+                    part("first", 0.24).frame(width: unit * CGFloat(first))
+                    part("second", 0.5).frame(width: unit * 14)
+                }
+                .overlay(alignment: .leading) {
+                    Circle().fill(.white).stroke(.tint, lineWidth: 4).frame(width: 18, height: 18)
+                        .offset(x: min(g.size.width - 18, max(0, unit * (CGFloat(cycle.day ?? 1) - 0.5) - 9)))
+                }
+            }
+            .frame(height: 18)
+            Text(cycle.phase == "period" ? "Your period" : cycle.phase == "first" ? "The days before ovulation" : "The two weeks before your period").font(.subheadline)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func part(_ phase: String, _ shade: Double) -> some View { Capsule().fill(.tint.opacity(shade)).frame(height: 10).frame(maxHeight: .infinity) }
+}
+
+/// A month to tap days in. What is only expected has a rim, and what is known is filled.
+private struct CycleMonth: View {
+    @Binding var month: Int
+    let flows: [String: Int]
+    let periods: [CycleLog.Period]
+    let next: String?
+    let bleeding: Int
+    let tap: (String) -> Void
+    @Environment(Store.self) private var store
+
+    private var first: Date {
+        let calendar = Calendar.current, today = Moment.date(day: store.now.day, minute: 720) ?? .now
+        let start = calendar.date(from: calendar.dateComponents([.year, .month], from: today)) ?? today
+        return calendar.date(byAdding: .month, value: month, to: start) ?? start
+    }
+
+    /// The days on the way to being known: the rest of a period of which only the start is, and the next one.
+    private var expected: Set<String> {
+        let open = periods.filter { $0.guess == true }.flatMap { p in (0..<p.days).compactMap { Moment.day(p.from, plus: $0) } }
+        let ahead = next.map { from in (0..<bleeding).compactMap { Moment.day(from, plus: $0) } } ?? []
+        return Set(open + ahead)
+    }
+
+    var body: some View {
+        let calendar = Calendar.current, first = first, expected = expected
+        let blank = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
+        let days = calendar.range(of: .day, in: .month, for: first)?.count ?? 30
+        let names = calendar.veryShortStandaloneWeekdaySymbols
+        VStack(spacing: 10) {
+            HStack {
+                turn("chevron.left", "Month before", -1)
+                Text(first.formatted(.dateTime.month(.wide).year())).font(.headline).frame(maxWidth: .infinity)
+                turn("chevron.right", "Next month", 1).disabled(month >= 1).opacity(month >= 1 ? 0.3 : 1)
+            }
+            // All of it at once: a lazy grid sizes itself again while the list scrolls, and the two never agree.
+            VStack(spacing: 4) {
+                HStack(spacing: 0) { ForEach(0..<7, id: \.self) { i in Text(names[(i + calendar.firstWeekday - 1) % 7]).font(.subheadline).foregroundStyle(.quiet).frame(maxWidth: .infinity) } }.accessibilityHidden(true)
+                ForEach(0..<(blank + days + 6) / 7, id: \.self) { week in
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { i in
+                            let n = week * 7 + i - blank + 1
+                            if (1...days).contains(n) {
+                                let day = Moment.name(calendar.date(byAdding: .day, value: n - 1, to: first) ?? first)
+                                cell(n, day, isExpected: expected.contains(day))
+                            } else { Color.clear.frame(maxWidth: .infinity).frame(height: 42) }
+                        }
+                    }
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: flows)
+    }
+
+    private func turn(_ symbol: String, _ label: String, _ by: Int) -> some View {
+        Button { withAnimation(.snappy) { month += by } } label: { Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect) }
+            .buttonStyle(.plain).foregroundStyle(.tint).accessibilityLabel(label)
+    }
+
+    private func cell(_ n: Int, _ day: String, isExpected: Bool) -> some View {
+        let flow = flows[day] ?? 0, isOn = flow >= 2, isToday = day == store.now.day, isAhead = day > store.now.day
+        return Button { tap(day) } label: {
+            Text("\(n)").monospacedDigit().fontWeight(isOn || isToday ? .bold : .regular)
+                .foregroundStyle(isOn ? AnyShapeStyle(.white) : isToday ? AnyShapeStyle(.tint) : isAhead ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
+                .frame(width: 38, height: 38)
+                .background { if isOn { Circle().fill(store.fill) } else if isExpected, flows[day] == nil { Circle().strokeBorder(.tint, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])) } }
+                .overlay(alignment: .bottom) { if flow == 1 { Circle().fill(.tint).frame(width: 5, height: 5).offset(y: -2) } }
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(isAhead)
+        .accessibilityLabel(Format.date(day))
+        .accessibilityValue(isOn ? "Period" : flow == 1 ? "Spotting" : isExpected ? "Expected" : "")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// From Apple Health, or from the file another app gives.
+private struct CycleImport: View {
+    let changed: () async -> Void
+    @Environment(Store.self) private var store
+    @State private var isBusy = false
+    @State private var isPicking = false
+    @State private var found: String?
+
+    var body: some View {
+        CardList {
+            if let found { Section { Label(found, systemImage: "checkmark.circle.fill").foregroundStyle(.primary, .tint) } }
+            if AppleHealth.isAvailable {
+                Section {
+                    Button("Get them from Apple Health", systemImage: "heart", action: fromHealth).foregroundStyle(.tint)
+                } header: { Heading("Apple Health").inList() } footer: { Footnote("Clue and Apple’s own Cycle Tracking keep them there. New ones then follow by themselves.") }
+            }
+            Section {
+                Button("Choose the file", systemImage: "doc", action: { isPicking = true }).foregroundStyle(.tint)
+            } header: { Heading("From a file").inList() } footer: { Footnote("It is read on your iPhone. Only the days of your periods go to your server.") }
+            Section {
+                how("Flo", "In Flo, tap your picture, then Help and Contact us. Ask for your data as JSON. They email it within a few days, with a password to open it.")
+                how("Clue", "In Clue, open the settings and ask for a copy of your data. Choose measurements.json.")
+                how("drip", "In drip, open the settings and export your data. Choose the CSV file.")
+            } header: { Heading("How to get it").inList() }
+        }
+        .disabled(isBusy)
+        .overlay { if isBusy { ProgressView() } }
+        .navigationTitle("Import your periods")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json, .commaSeparatedText, .plainText]) { result in
+            do { try read(result.get()) } catch let e where !(e is CycleFile.Unknown) { store.problem = e.localizedDescription } catch { store.problem = "Cue can’t find periods in that file." }
+        }
+    }
+
+    private func how(_ name: String, _ line: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text(name); Prose(line).font(.subheadline).foregroundStyle(.quiet) }.padding(.vertical, 2)
+    }
+
+    private func read(_ url: URL) throws {
+        let days = try CycleFile.read(url.picked(), today: store.now.day)
+        isBusy = true
+        Task {
+            if await store.ask("cycle", ["imported": days]) { await tell(days.count) }
+            isBusy = false
+        }
+    }
+
+    private func fromHealth() {
+        isBusy = true
+        Task {
+            do {
+                if let count = try await AppleHealth.shared.turnOnCycle() {
+                    if count > 0 { await tell(count, " from Apple Health") } else { store.problem = "Apple Health has no periods that Cue may read. Check Settings → Privacy & Security → Health → Cue." }
+                } else { store.problem = "Can’t reach your server. Is it on, and are you on its network?" }
+            } catch { store.problem = error.localizedDescription }
+            isBusy = false
+        }
+    }
+
+    private func tell(_ days: Int, _ from: String = "") async {
+        withAnimation { found = "Got \(Format.count(days, "day"))\(from)" }
+        await changed()
+    }
+}

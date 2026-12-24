@@ -1,5 +1,5 @@
 import type { Exercise, LiftDetail, LiftResult, LiftSet, Program, Profile, RunDetail, RunType, WorkSet } from './types.ts';
-import type { Workout } from './db.ts';
+import type { Asked, Workout } from './db.ts';
 import { clamp, distanceUnit } from './numbers.ts';
 import { around, easyRun, intervals, tidy } from './races.ts';
 import { addDays, daysBetween, range, weekday } from './time.ts';
@@ -17,8 +17,10 @@ export type Session = { lift: boolean; run: RunType | null };
  *
  * With a race ahead the long run comes first on the weekend, on legs that did not lift the
  * day before. The race's own week has no long run and no lifting in its last two days.
+ *
+ * What they moved to a day is on it whatever the week would say, unless they are resting.
  */
-export function planTraining(p: Profile, today: string, count: number, done: Map<string, Session>, skipped: Map<string, Session>, isOff = (_: string) => false, race: (day: string) => ReturnType<typeof around> = () => ({ left: null, since: null, off: 0, easy: 0 })) {
+export function planTraining(p: Profile, today: string, count: number, done: Map<string, Session>, skipped: Map<string, Session>, isOff = (_: string) => false, race: (day: string) => ReturnType<typeof around> = () => ({ left: null, since: null, off: 0, easy: 0 }), asked: (day: string) => Asked | undefined = () => undefined) {
   const out = new Map<string, Session>();
   const history = new Map(done);
   const at = (d: string) => history.get(d);
@@ -34,6 +36,11 @@ export function planTraining(p: Profile, today: string, count: number, done: Map
     const session: Session = { lift: actual?.lift ?? false, run: actual?.run ?? null };
     const { left, since, off, easy } = race(day);
     const resting = !!p.restUntil && day <= p.restUntil;
+    const want = asked(day);
+    if (!resting && left !== 0) {
+      if (want?.lift && lifts > 0 && !passed?.lift) session.lift = true;
+      if (want?.run && runs > 0 && !passed?.run) session.run ??= want.run;
+    }
     if (left === 0) {
       if (!resting && !passed?.run) session.run ??= 'race';
     } else if (!resting && !isOff(day) && left !== 1 && !(since !== null && since <= off)) {
@@ -45,7 +52,7 @@ export function planTraining(p: Profile, today: string, count: number, done: Map
       const weekend = [0, 6].includes(weekday(day));
       const longDue = !raceWeek && !week.some((d) => at(d)?.run === 'long');
       const fresh = left !== null && longDue && runs > 0 && !passed?.run && (weekend || (lifts <= 3 && weekday(day) === 5));
-      if (!session.lift && !passed?.lift && lifts > 0 && liftDays < lifts && spaced && !fresh && !(left !== null && left <= 2)) session.lift = true;
+      if (!session.lift && want?.lift !== false && !passed?.lift && lifts > 0 && liftDays < lifts && spaced && !fresh && !(left !== null && left <= 2)) session.lift = true;
 
       const active = week.every((d) => at(d)?.lift || at(d)?.run);
       const runDays = week.filter((d) => at(d)?.run);
@@ -55,7 +62,7 @@ export function planTraining(p: Profile, today: string, count: number, done: Map
       // Weekdays leave one run for the weekend, and a light week leaves days between sessions.
       const saved = longDue && !weekend && runs > 1 ? 1 : 0;
       const spread = long || lifts + runs > 4 || !(yesterday?.lift || yesterday?.run);
-      if (!session.run && !passed?.run && runs > 0 && runDays.length < runs - saved && room && spread) {
+      if (!session.run && want?.run !== null && !passed?.run && runs > 0 && runDays.length < runs - saved && room && spread) {
         const hardDue = runs > 1 && !(left !== null && left < 3) && !(since !== null && since <= easy) && !week.some((d) => at(d)?.run === 'quality');
         if (session.lift) session.run = 'easy';
         else if (long) session.run = 'long';
@@ -79,7 +86,9 @@ const isBar = (equipment: Exercise['equipment']) => equipment === 'barbell';
 /** Every weight there is for a kind of exercise, lightest first, or null where anything goes. */
 function weights(p: Program, equipment: Exercise['equipment']): number[] | null {
   if (equipment === 'dumbbell') return p.gear?.dumbbells ?? null;
-  if (!isBar(equipment) || !p.gear?.plates) return null;
+  if (!isBar(equipment)) return null;
+  // Kilos come as 20, 10, 5 and 2.5 unless they say, so there are 5 between one weight and the next.
+  if (!p.gear?.plates) return p.unit === 'kg' ? Array.from({ length: 121 }, (_, i) => p.bar + i * 5) : null;
   let sides = new Set([0]);
   for (const { weight, pairs } of p.gear.plates) sides = new Set([...sides].flatMap((s) => Array.from({ length: pairs + 1 }, (_, n) => Math.round((s + n * weight) * 100) / 100)));
   return [...sides].map((s) => p.bar + s * 2).sort((a, b) => a - b);

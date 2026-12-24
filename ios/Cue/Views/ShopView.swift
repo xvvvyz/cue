@@ -10,7 +10,8 @@ struct ShopView: View {
     @Environment(\.openURL) private var openURL
     @State private var got: Set<String> = []
     @AppStorage(MapApp.key) private var maps = ""
-    @State private var pickingMaps = false
+    /// Where to, while it is asked which app shows the way.
+    @State private var heading: String?
     @State private var asking = false
     /// Ticked off or sent, so the sheet is on its way out.
     @State private var isOver = false
@@ -33,7 +34,7 @@ struct ShopView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 SheetTitle(task: task)
-                if isOpen, !detail.address.isEmpty { place }
+                if isOpen { places }
                 ForEach(detail.sections, id: \.name) { section in
                     VStack(alignment: .leading, spacing: 0) {
                         Heading(section.name)
@@ -71,25 +72,43 @@ struct ShopView: View {
             .disabled(isSending)
             .atFoot()
         }
-        .confirmationDialog("What about the \(missing.count) you didn’t tick?", isPresented: $asking, titleVisibility: .visible) {
-            Button("I got them") { complete(missing: []) }
-            Button("They didn’t have them") { complete(missing: missing.map(\.food)) }
-        }
+        .asking("What about the \(missing.count) you didn’t tick?", isPresented: $asking, Choice("I got them", .plain) { complete(missing: []) }, Choice("They didn’t have them", .plain) { complete(missing: missing.map(\.food)) })
         .fullScreenCover(isPresented: $scanning) { Scanner { read($0) }.ignoresSafeArea() }
         .picksPhotos($choosing, done: read)
         .sensoryFeedback(.selection, trigger: got)
         .sensoryFeedback(.success, trigger: isOver)
     }
 
-    private var place: some View {
-        Button { directions() } label: {
+    /// The store, and a market for who likes to go to one.
+    @ViewBuilder
+    private var places: some View {
+        if !detail.address.isEmpty || detail.market != nil {
+            VStack(spacing: 0) {
+                // The street is enough to know which one. Tapping it gives the way there.
+                if !detail.address.isEmpty { place(detail.store, String(detail.address.prefix { $0 != "," }), "location.fill", to: detail.address) }
+                if let market = detail.market {
+                    if !detail.address.isEmpty { Divider().padding(.leading, 58).padding(.trailing, 16) }
+                    place(market.name, "\(Format.times(market.when)). For what’s in season, if you like", "leaf.fill", to: market.address)
+                }
+            }
+            .card()
+            .asking("Which app do you use for directions?", isPresented: Binding(get: { heading != nil }, set: { if !$0 { heading = nil } }), MapApp.installed.map { app in
+                Choice(app.name, .plain) { [heading] in maps = app.rawValue; if let heading { go(heading, in: app) } }
+            })
+        }
+    }
+
+    private func place(_ name: String, _ line: String, _ symbol: String, to address: String) -> some View {
+        Button {
+            let to = "\(name), \(address)"
+            if let app = MapApp.chosen(maps) { go(to, in: app) } else { heading = to }
+        } label: {
             HStack(alignment: .firstLine, spacing: 14) {
                 // In the same column as the checkboxes below.
-                Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(.tint).frame(width: 28)
+                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.tint).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Prose(detail.store).font(.headline).isFirstLine()
-                    // The street is enough to know which one. Tapping it gives the way there.
-                    Text(detail.address.prefix { $0 != "," }).font(.subheadline).foregroundStyle(.quiet).lineLimit(1)
+                    Prose(name).font(.headline).isFirstLine()
+                    Prose(line).font(.subheadline).foregroundStyle(.quiet)
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,16 +117,12 @@ struct ShopView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .contentShape(.rect)
-            .card()
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens directions")
-        .confirmationDialog("Which app do you use for directions?", isPresented: $pickingMaps, titleVisibility: .visible) {
-            ForEach(MapApp.installed) { app in
-                Button(app.name) { maps = app.rawValue; directions(in: app) }
-            }
-        }
     }
+
+    private func go(_ to: String, in app: MapApp) { if let url = app.directions(to: to) { openURL(url) } }
 
     @ViewBuilder
     private func row(_ item: ShopDetail.Entry) -> some View {
@@ -132,7 +147,7 @@ struct ShopView: View {
             if isOpen { Tick(isOn: isGot).frame(width: 28) }
             VStack(alignment: .leading, spacing: 2) {
                 Prose(item.name).font(.body.weight(.semibold)).strikethrough(isGot).isFirstLine()
-                Prose("\(item.product), \(item.packLabel)").font(.subheadline).foregroundStyle(.quiet)
+                Prose("\(item.product), \(item.packLabel)" + (item.season == true ? " · In season" : "")).font(.subheadline).foregroundStyle(.quiet)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -144,7 +159,7 @@ struct ShopView: View {
             .monospacedDigit()
             .layoutPriority(1)
         }
-        .opacity(isGot ? 0.45 : 1)
+        .opacity(isGot ? 0.6 : 1)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .contentShape(.rect)
@@ -187,13 +202,5 @@ struct ShopView: View {
         UserDefaults.standard.removeObject(forKey: "got:\(task.id)")
         isOver = true
         dismiss()
-    }
-
-    private func directions() {
-        if let app = MapApp.chosen(maps) { directions(in: app) } else { pickingMaps = true }
-    }
-
-    private func directions(in app: MapApp) {
-        if let url = app.directions(to: "\(detail.store), \(detail.address)") { openURL(url) }
     }
 }

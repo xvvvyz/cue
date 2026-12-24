@@ -6,6 +6,8 @@ struct RewardsView: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var opened: Rewards.Medal?
     @State private var isExplaining = false
+    /// The week a finger is on.
+    @State private var picked: String?
 
     private var imperial: Bool { store.isImperial }
     private var unit: String { store.snapshot?.program?.unit ?? (imperial ? "lb" : "kg") }
@@ -57,13 +59,10 @@ struct RewardsView: View {
     // MARK: Effort
 
     private func week(_ r: Rewards) -> some View {
-        let now = r.weeks.last!
+        let now = r.weeks.last!, shown = r.weeks.first { $0.day == picked } ?? now
         return VStack(alignment: .leading, spacing: 0) {
-            Amount(Format.duration(now.minutes), "trained this week")
-            WeekBars(weeks: r.weeks.map { Point(day: $0.day, value: $0.minutes / 60) }, unit: "h")
-                .frame(height: 100)
-                .padding(.top, 16)
-                .accessibilityHidden(true)
+            Amount(Format.duration(shown.minutes), shown.day == now.day ? "trained this week" : "trained, week of \(Format.date(shown.day))")
+            WeekBars(weeks: r.weeks.map { Point(day: $0.day, value: $0.minutes / 60) }, unit: "h", picked: $picked)
             Divider().padding(.vertical, 14)
             Figures([
                 (r.week.left > 0 ? "\(r.week.workouts) of \(r.week.workouts + r.week.left)" : "\(r.week.workouts)", "Workouts"),

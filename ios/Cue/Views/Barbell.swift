@@ -9,23 +9,27 @@ private struct Plate {
     var share: CGFloat { 0.36 + 0.64 * sqrt(min(1, weight / (unit == "lb" ? 45 : 25))) }
 
     var color: Color {
-        let order: [Double] = unit == "lb" ? [45, 35, 25, 10] : [20, 15, 10, 5]
+        // As in a competition: blue, yellow, green, white, and red again for the first of the small ones.
+        let order: [Double] = unit == "lb" ? [45, 35, 25, 10, 5] : [20, 15, 10, 5, 2.5]
         return switch weight {
-        case 25 where unit == "kg": Color(red: 0.80, green: 0.20, blue: 0.22)
-        case order[0]: Color(red: 0.15, green: 0.38, blue: 0.80)
-        case order[1]: Color(red: 0.95, green: 0.74, blue: 0.20)
-        case order[2]: Color(red: 0.15, green: 0.56, blue: 0.37)
+        case 25 where unit == "kg", order[4]: Color(red: 0.80, green: 0.27, blue: 0.29)
+        case order[0]: Color(red: 0.17, green: 0.38, blue: 0.74)
+        case order[1]: Color(red: 0.93, green: 0.74, blue: 0.29)
+        case order[2]: Color(red: 0.18, green: 0.54, blue: 0.40)
         case order[3]: Color(white: 0.96)
         default: Color(white: 0.36)
         }
     }
 
+    var isWhite: Bool { weight == (unit == "lb" ? 10 : 5) }
     /// White or grey.
-    var isPlain: Bool { weight <= (unit == "lb" ? 10 : 5) }
+    var isPlain: Bool { isWhite || weight < (unit == "lb" ? 5 : 2.5) }
+    /// What can be read on it.
+    var ink: Color { isWhite || weight == (unit == "lb" ? 35 : 15) ? Color(white: 0.12) : .white }
 }
 
-/// One end of the bar, loaded: what goes on, in order, with its weight on it. All in the one
-/// colour of the hour, as it stands on the sky; size tells the plates apart.
+/// One end of the bar, loaded: what goes on, in order, with its weight on it. The plates have the
+/// colours they have in a gym, with an edge of light to stand clear of any sky, and the bar is plain steel.
 struct Barbell: View {
     let plates: [Double]
     let unit: String
@@ -42,7 +46,7 @@ struct Barbell: View {
                 bar
                 HStack(spacing: 3) {
                     // The collar the first plate rests against.
-                    Capsule().fill(store.fill).frame(width: 8, height: 32)
+                    Capsule().fill(steel).frame(width: 8, height: 32)
                     ForEach(Array(plates.enumerated()), id: \.offset) { _, p in
                         plate(Plate(weight: p, unit: unit), width).transition(.move(edge: .trailing).combined(with: .opacity))
                     }
@@ -62,12 +66,18 @@ struct Barbell: View {
             Rectangle().frame(height: 6).padding(.leading, -20)
             UnevenRoundedRectangle(bottomTrailingRadius: 7, topTrailingRadius: 7).frame(height: 14).padding(.trailing, 20)
         }
-        .foregroundStyle(store.accent.opacity(0.34))
+        .foregroundStyle(steel)
     }
 
+    private var steel: Color { Color(white: store.sky.isDark ? 0.5 : 0.58) }
+
     private func plate(_ p: Plate, _ width: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(store.fill)
-            .overlay { Text(Format.number(p.weight)).font(.system(.body, design: .rounded, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(.white).padding(.horizontal, 3) }
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return shape.fill(p.color)
+            // Less bright at night, as everything is.
+            .overlay { if store.sky.isDark { shape.fill(.black.opacity(0.14)) } }
+            .overlay { shape.strokeBorder(p.isWhite && !store.sky.isDark ? .black.opacity(0.12) : .white.opacity(0.28), lineWidth: 1) }
+            .overlay { Text(Format.number(p.weight)).font(.system(.body, design: .rounded, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(p.ink).padding(.horizontal, 3) }
             .frame(width: width, height: height * p.share)
     }
 }

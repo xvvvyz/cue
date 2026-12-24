@@ -19,6 +19,8 @@ enum Format {
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
 
+    static func bpm(_ n: Double) -> String { "\(Int(n.rounded())) bpm" }
+
     static func number(_ n: Double) -> String {
         n == n.rounded() ? String(Int(n)) : String(format: "%g", (n * 100).rounded() / 100)
     }
@@ -73,6 +75,9 @@ extension Format {
         text.replacing(#/(\d) (?=[A-Za-z])/#) { "\($0.1)\u{A0}" }.replacing(" · ", with: "\u{A0}· ")
             .replacing(#/(\p{L})'(?=\p{L})/#) { "\($0.1)’" }
     }
+
+    /// "Jan 4"
+    static func date(_ day: String) -> String { Moment.date(day: day, minute: 720)?.formatted(.dateTime.month(.abbreviated).day()).replacing(" ", with: "\u{a0}") ?? day }
 
     /// "Today", "Tomorrow", "Thursday", then "Mon, Jan 4".
     static func day(_ day: String, today: String) -> String {

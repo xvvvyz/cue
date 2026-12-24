@@ -105,7 +105,7 @@ struct TaskSheet: View {
                 Button("Not done") { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
             } else {
                 switch task.detail {
-                case .lift, .run, .stretch: Button("Start") { start(task) }.buttonStyle(.primary)
+                case .lift, .run, .stretch: Button(store.action(task)) { start(task) }.buttonStyle(.primary)
                 default:
                     Button(task.kind == "prep" ? "Done" : task.action) {
                         withAnimation(.smooth(duration: 0.5)) { store.done(task) }

@@ -32,9 +32,7 @@ struct RunView: View {
         .sensoryFeedback(.impact(weight: .heavy), trigger: tracker.haptic)
         .onAppear { tracker.warmUp(imperial: imperial) }
         .over($isOnTreadmill) { TreadmillView(task: task) { tracker.stop(); dismiss() } }
-        .confirmationDialog("Throw this run away?", isPresented: $throwingAway, titleVisibility: .visible) {
-            Button("Throw it away", role: .destructive) { tracker.stop(); dismiss() }
-        }
+        .asking("Throw this run away?", isPresented: $throwingAway, Choice("Throw it away", .destructive) { tracker.stop(); dismiss() }, Choice("Keep going", .plain))
     }
 
     /// Where they are, fading into the page.

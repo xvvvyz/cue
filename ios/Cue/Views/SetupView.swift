@@ -79,12 +79,7 @@ struct SetupView: View {
             .atFoot()
         }
         .onChange(of: form) { form.save() }
-        .alert("Cue plans with Claude", isPresented: $isTelling) {
-            Button("Cancel", role: .cancel) {}
-            Button("Agree") { UserDefaults.standard.set(true, forKey: Self.agreed); forward() }
-        } message: {
-            Text("What you tell and show Cue, and any health data you allow, goes to your own server. It sends what a plan needs to Claude, an AI made by Anthropic.\n\nCue isn’t medical advice. Ask your doctor before big changes to how you eat or train.")
-        }
+        .asking("Cue plans with Claude", "What you tell and show Cue, and any health data you allow, goes to your own server. It sends what a plan needs to Claude, an AI made by Anthropic.\n\nCue isn’t medical advice. Ask your doctor before big changes to how you eat or train.", isPresented: $isTelling, Choice("Agree") { UserDefaults.standard.set(true, forKey: Self.agreed); forward() }, Choice("Cancel", .plain))
         .onAppear { if let error = store.snapshot?.error { store.problem = error; page = pages.last ?? .parts } }
     }
 
@@ -112,7 +107,9 @@ struct SetupView: View {
     static let agreed = "agreed"
 
     private func question(_ title: String, _ hint: String?, _ example: String, _ text: Binding<String>, adding: Binding<Attachments>? = nil) -> some View {
-        QuestionPage(title: title, hint: hint) {
+        // A program may be in a file. A kitchen is only photographed.
+        let isTraining = page == .train, limit = isTraining ? 8 : 10
+        return QuestionPage(title: title, hint: hint) {
             // Everything there is to say or show goes in one place.
             VStack(alignment: .leading, spacing: 16) {
                 if let adding, !adding.wrappedValue.isEmpty { AttachmentStrip(attached: adding, size: 92) }
@@ -121,8 +118,9 @@ struct SetupView: View {
                     .lineLimit(5...)
                     .example(example, in: text.wrappedValue)
                     .focused($isFocused)
+                    .pastes(into: adding, takesFiles: isTraining, limit: limit)
                 HStack {
-                    if let adding { AttachButton(attached: adding, title: page == .train ? "Import" : "Photos", takesFiles: page == .train, limit: page == .train ? 8 : 10) }
+                    if let adding { AttachButton(attached: adding, title: isTraining ? "Import" : "Photos", takesFiles: isTraining, limit: limit) }
                     Spacer()
                     MicButton(text: text, dictation: dictation, isTyping: $isFocused)
                 }
@@ -270,10 +268,7 @@ struct PartToggle: View {
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            HStack(spacing: 14) {
-                Image(systemName: part.symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(.quiet).frame(width: 26)
-                Named(part.name, part.about)
-            }
+            Label { Named(part.name, part.about) } icon: { Image(systemName: part.symbol).foregroundStyle(.quiet) }.labelStyle(RowLabelStyle())
         }
     }
 }
@@ -298,6 +293,8 @@ struct SetupForm: Codable, Equatable {
 
     /// Days a week of exercise that Cue does not plan.
     var exerciseDays = 0
+    /// Track periods, and take them into account.
+    var cycle = false
 
     func has(_ part: Part) -> Bool { parts.contains(part) }
     var trains: Bool { has(.lift) || has(.run) }

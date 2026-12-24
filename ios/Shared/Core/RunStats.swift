@@ -3,7 +3,14 @@ import Foundation
 /// What there is to say about a run beyond how far and how long: splits, climb, pace along
 /// the way and the best time over each distance. All of it comes from the route.
 struct RunStats: Equatable {
-    struct Split: Equatable { var meters: Double; var seconds: Double; var climb: Double }
+    struct Split: Equatable {
+        var meters: Double
+        /// Moving.
+        var seconds: Double
+        var climb: Double
+        /// When it was over, in seconds by the clock from the start.
+        var at: Double
+    }
     struct Sample: Equatable, Identifiable { var id: Int; var meters: Double; var pace: Double; var altitude: Double }
 
     /// The distances people keep records of.
@@ -14,6 +21,8 @@ struct RunStats: Equatable {
 
     private(set) var splits: [Split] = []
     private(set) var climb = 0.0
+    /// Stops of a while, in seconds by the clock.
+    private(set) var stops: [ClosedRange<Double>] = []
     /// Seconds by the clock, stops included, as on a race day.
     private(set) var efforts: [String: Double] = [:]
     private(set) var samples: [Sample] = []
@@ -24,6 +33,9 @@ struct RunStats: Equatable {
         let track = Self.track(points)
         guard let last = track.last, last.meters > 0 else { return }
         climb = last.climbed
+        for (a, b) in zip(track, track.dropFirst()) where b.at - a.at - (b.moving - a.moving) > 10 {
+            if let before = stops.last, a.at - before.upperBound < 10 { stops[stops.count - 1] = before.lowerBound...b.at } else { stops.append(a.at...b.at) }
+        }
 
         /// Where they were at a distance, between the two positions around it.
         func mark(_ meters: Double, from i: inout Int) -> Mark {
@@ -40,7 +52,7 @@ struct RunStats: Equatable {
             // The few steps after the last full one are not a split.
             guard end - before.meters > splitMeters * 0.05 else { break }
             let next = mark(end, from: &i)
-            splits.append(Split(meters: end - before.meters, seconds: next.moving - before.moving, climb: next.climbed - before.climbed))
+            splits.append(Split(meters: end - before.meters, seconds: next.moving - before.moving, climb: next.climbed - before.climbed, at: next.at))
             before = next
         }
 

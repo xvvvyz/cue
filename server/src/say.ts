@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { act, weigh } from './actions.ts';
 import { ask, type Image } from './ai.ts';
 import { targetsOn } from './body.ts';
+import { describeCycle, hear } from './cycle.ts';
 import { db, get, pantry, putTask, reply, set, setUndo, taskById, tasksBetween } from './db.ts';
 import { describeKitchen, describePerson } from './describe.ts';
 import { dropRace, putRace, RACE } from './goals.ts';
@@ -30,7 +31,7 @@ const OP = {
   anyOf: [
     obj({ op: { const: 'done' }, task: str }),
     obj({ op: { const: 'skip' }, task: str }),
-    obj({ op: { const: 'move' }, task: str, minute: num }),
+    obj({ op: { const: 'move' }, task: str, day: { ...maybe(str), description: 'The day it moves to, YYYY-MM-DD, or null for another time on its own day. Only a lift or a run can change days.' }, minute: { ...num, description: 'On the day it moves to.' } }),
     obj({ op: { const: 'ate' }, task: { ...maybe(str), description: 'The planned meal it replaces, or null for something extra.' }, name: str, macros: MACROS, used: { ...list(obj({ food: str, grams: num })), description: 'What it took from the kitchen, if anything.' } }),
     obj({ op: { const: 'servings' }, task: str, servings: num }),
     obj({ op: { const: 'swap' }, task: str, name: str, minutes: num, foods: { ...list(FOOD), description: 'Foods it needs that are not in the kitchen list.' }, ingredients: list(INGREDIENT), steps: list(str) }),
@@ -46,6 +47,7 @@ const OP = {
     obj({ op: { const: 'cancelRace' }, race: { ...str, description: 'Its id.' } }),
     obj({ op: { const: 'run' }, meters: num, seconds: num, day: { ...str, description: 'YYYY-MM-DD' }, treadmill: bool, incline: maybe(num), hr: { ...maybe(num), description: 'Average heart rate.' }, kcal: maybe(num) }),
     obj({ op: { const: 'rest' }, until: { ...maybe(str), description: 'Last day without training, YYYY-MM-DD, or null to start again.' } }),
+    obj({ op: { const: 'period' }, what: { ...pick('started', 'ended', 'rough'), description: 'rough is cramps, or feeling bad with it, today.' }, day: { ...str, description: 'YYYY-MM-DD. For ended, the first day without bleeding.' } }),
     obj({ op: { const: 'remember' }, note: str }),
     obj({ op: { const: 'forget' }, note: { ...str, description: 'The note, word for word.' } }),
     obj({ op: { const: 'receipt' } }),
@@ -55,7 +57,7 @@ const OP = {
 const SAY = obj({ reply: { ...str, description: 'What you changed, or the answer, in 25 words at most. They read it at a glance while busy, so leave out what the app already shows.' }, ops: list(OP) });
 
 type Op =
-  | { op: 'done' | 'skip'; task: string } | { op: 'move'; task: string; minute: number }
+  | { op: 'done' | 'skip'; task: string } | { op: 'move'; task: string; day?: string | null; minute: number }
   | { op: 'ate'; task: string | null; name: string; macros: Macros; used: { food: string; grams: number }[] }
   | { op: 'servings'; task: string; servings: number }
   | { op: 'swap'; task: string; name: string; minutes: number; foods: Food[]; ingredients: Ingredient[]; steps: string[] }
@@ -64,6 +66,7 @@ type Op =
   | { op: 'deload'; on: boolean } | ({ op: 'trip' } & Omit<Trip, 'id'>) | { op: 'cancelTrip'; trip: string }
   | ({ op: 'race'; race: string | null } & Omit<Race, 'id'>) | { op: 'cancelRace'; race: string }
   | { op: 'run'; meters: number; seconds: number; day: string; treadmill: boolean; incline: number | null; hr: number | null; kcal: number | null }
+  | { op: 'period'; what: 'started' | 'ended' | 'rough'; day: string }
   | { op: 'rest'; until: string | null } | { op: 'remember' | 'forget'; note: string } | { op: 'replan'; why: string } | { op: 'receipt' };
 
 const SYSTEM = `You run someone's health app. The app already plans their meals, shopping, training, stretching and sleep, and shows one task at a time. They may use it for only some of that. They tell you what happened, or ask for something, in a few words or a photo. Change what needs changing and answer briefly. Never ask a question back: make the sensible choice and say what you chose.
@@ -81,6 +84,8 @@ const SYSTEM = `You run someone's health app. The app already plans their meals,
 - Going away, or already there: "trip". It moves their meals to things they can order there, fits lifting to the gym there and holds the shopping until they are back, so no "replan" and no "rest". If they do not say when they are back, assume three nights and say so. Changed dates: "trip" again with the new ones; home early means back is today. Called off: "cancelTrip". Moved for good: the profile's zip.
 - A race to train for, or a change to one: "race", with everything about it. It builds their running up to that day and eases off before it. Called off: "cancelRace". What they want from training or for their body: the profile's goal and aim.
 - They ran, or show the screen of a treadmill: "run", with what it says. Work out what is missing from the pace or speed. It takes the place of the run planned that day, so no "done".
+- Training on another day than planned: "move", with the day. The days around it follow by themselves. Workouts keep the program's order: the first one still to do is always the next, so say that one's name.
+- Their period started or ended, or a rough day with it: "period". A rough day makes today’s training lighter by itself. Several periods they list: one "period" for each.
 - They want a lighter week, or feel run down but not ill: "deload".
 - ${LOGS} Then use "program".
 - A question: answer it from what you have here, with no ops.
@@ -116,6 +121,7 @@ ${plan ? `\nOther foods with known keys: ${Object.values(plan.foods).filter((f) 
 
 How it is going:
 ${describeRewards()}
+${/\b(periods?|cycles?|cramps?|cramping|pms|menstrua\w*|ovulat\w*|luteal|follicular)\b/i.test(text) ? `\n${describeCycle(today)}` : ''}
 ${program ? `\nLifting program:\n${JSON.stringify(program)}` : ''}
 
 They say:
@@ -123,9 +129,10 @@ They say:
 ${text || (pdfs.length ? '(only the file)' : '(only the photos)')}
 </message>`;
   const { value } = await ask<{ reply: string; ops: Op[] }>({ system: SYSTEM, prompt, schema: SAY, images: [...pdfs, ...images], effort: text.length > 4000 || pdfs.length ? 'medium' : 'low' });
-  const replan = apply(value.ops);
+  const { replan, refused } = apply(value.ops);
   const receipt = images.length > 0 && value.ops.some((o) => o.op === 'receipt');
-  if (!receipt) reply(value.reply);
+  // What did not happen is not said to have.
+  if (!receipt) reply(refused.join(' ') || value.reply);
   return { replan, receipt };
 }
 
@@ -193,7 +200,10 @@ function carryOut(o: Op): string | null {
   const change = (c: Partial<Profile>) => set('profile', { ...p, ...c });
   switch (o.op) {
     case 'done': case 'skip': act({ id: randomUUID(), at: Date.now(), op: o.op, task: o.task }); break;
-    case 'move': act({ id: randomUUID(), at: Date.now(), op: 'move', task: o.task, minute: clamp(o.minute, 0, 1640) }); break;
+    case 'move':
+      if (!(o.minute >= 0)) throw new Bad('That didn’t move. Tell me the day and the time.');
+      act({ id: randomUUID(), at: Date.now(), op: 'move', task: o.task, day: o.day, minute: Math.min(o.minute, 1640) });
+      break;
     case 'ate': ate(o); break;
     case 'servings': case 'swap': changeMeal(o); break;
     case 'stock': keep(o.food, Math.max(0, o.grams), today()); break;
@@ -207,6 +217,7 @@ function carryOut(o: Op): string | null {
     case 'race': putRace({ ...o, id: o.race ?? undefined }); break;
     case 'cancelRace': dropRace(o.race); break;
     case 'run': ran(o); break;
+    case 'period': hear(o.what, o.day); break;
     case 'rest': rest(o.until); break;
     case 'remember': change({ notes: [...p.notes.filter((n) => n !== o.note), o.note].slice(-40) }); break;
     case 'forget': change({ notes: p.notes.filter((n) => n !== o.note) }); break;
@@ -215,9 +226,10 @@ function carryOut(o: Op): string | null {
   return null;
 }
 
-/** Carries out what Claude decided. Anything that does not hold up is left out. */
+/** Carries out what Claude decided. Anything that does not hold up is left out, and why is in `refused`. */
 export const apply = db.transaction((ops: Op[]) => {
   let replan: string | null = null;
+  const refused: string[] = [];
   for (const o of ops) {
     try {
       const why = carryOut(o);
@@ -226,8 +238,9 @@ export const apply = db.transaction((ops: Op[]) => {
     } catch (e) {
       if (!(e instanceof Bad)) throw e;
       console.error(`${o.op}:`, e.message);
+      refused.push(e.message);
     }
   }
   layOut();
-  return replan;
+  return { replan, refused };
 });

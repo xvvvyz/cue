@@ -28,6 +28,7 @@ struct Snapshot: Codable, Equatable {
     var wake: Int?
     /// The easy week that is on or coming.
     var deload: Span?
+    var cycle: Cycle?
     var revision: String?
 }
 
@@ -361,13 +362,22 @@ struct ShopDetail: Codable, Equatable {
         var packLabel: String
         var price: Double?
         var section: String
+        /// In season near them.
+        var season: Bool?
         var id: String { food }
+    }
+    struct Market: Codable, Equatable {
+        var name: String
+        var address: String
+        var when: String
     }
     var store: String
     var address: String
     var why: String
     var total: Double
     var items: [Entry]
+    /// For who likes to go: everything is at the store too.
+    var market: Market?
 
     /// In the order a store is walked: fresh first, frozen last.
     var sections: [(name: String, items: [Entry])] {
@@ -380,7 +390,7 @@ struct ShopDetail: Codable, Equatable {
 }
 
 struct LiftDetail: Codable, Equatable {
-    struct Warmup: Codable, Equatable {
+    struct Warmup: Codable, Hashable {
         var weight: Double
         var reps: Int
     }

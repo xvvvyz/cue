@@ -19,7 +19,7 @@ struct GoalsView: View {
                 GoalCards(goals: goals, parts: store.plans(.food) ? Set(Part.allCases) : [.lift, .run], imperial: store.isImperial, today: store.now.day) { new in Task { await store.ask("goals", new) } }
             }
             Section {
-                Button("Say it instead", systemImage: "mic") { topic = .goals }.foregroundStyle(.tint)
+                Button("Put it in your own words", systemImage: "bubble.left") { topic = .goals }.foregroundStyle(.tint)
             }
             .listRowBackground(CardFill())
         }
@@ -96,7 +96,6 @@ private struct RaceCard: View {
     let today: String
 
     private var unit: String { Format.unit(imperial) }
-    private func date(_ day: String) -> String { Moment.date(day: day, minute: 720)?.formatted(.dateTime.month(.abbreviated).day()) ?? day }
 
     /// "Long runs, 4 to 9.5 mi"
     private func longRuns(_ weeks: [Race.Week]) -> String {
@@ -129,11 +128,11 @@ private struct RaceCard: View {
                 HStack {
                     Text(longRuns(weeks))
                     Spacer()
-                    Text(date(race.day))
+                    Text(Format.date(race.day))
                 }
                 .font(.subheadline).foregroundStyle(.quiet).padding(.top, 6)
             } else {
-                Text("\(date(race.day)), \(Format.length(race.meters, imperial: imperial))").font(.subheadline).foregroundStyle(.quiet).padding(.top, 2)
+                Text("\(Format.date(race.day)), \(Format.length(race.meters, imperial: imperial))").font(.subheadline).foregroundStyle(.quiet).padding(.top, 2)
             }
             if let line = race.line { Prose(line).padding(.top, 14) }
             if !race.sure {
