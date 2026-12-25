@@ -61,6 +61,12 @@ export function range(start: string, end: string) {
   return days;
 }
 
+/** Days on which most stores are closed. */
+export const isHoliday = (day: string) => ['01-01', '12-25'].includes(day.slice(5)) || (day.slice(5, 7) === '11' && weekday(day) === 4 && Math.ceil(Number(day.slice(8)) / 7) === 4);
+
+/** Days on which they close before the evening. */
+export const closesEarly = (day: string) => ['12-24', '12-31'].includes(day.slice(5));
+
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** 390 as "6:30 AM", in any language: the phone turns it into what its clock says. */

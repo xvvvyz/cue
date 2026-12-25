@@ -2,11 +2,11 @@ import { checkIn, type Bought } from './actions.ts';
 import { ask, type Image } from './ai.ts';
 import { get, pantry, reply, taskById, tasksBetween } from './db.ts';
 import { describeKitchen } from './describe.ts';
-import { some } from './kitchen.ts';
+import { listed, some } from './kitchen.ts';
 import { today } from './now.ts';
 import { bool, FOOD, list, maybe, num, obj, str } from './schema.ts';
 import { addDays } from './time.ts';
-import type { Food, ShopItem, Task } from './types.ts';
+import type { Food, Task } from './types.ts';
 import { words } from './words.ts';
 
 // A receipt settles a shopping trip. Claude reads the lines and says which food
@@ -29,8 +29,6 @@ const RECEIPT = obj({
 type Receipt = { readable: boolean; lines: { food: string; packs: number; price: number | null; other: Food | null }[]; total: number | null };
 
 const SYSTEM = `You read grocery receipts for an app that knows what is in someone's kitchen. Receipts abbreviate: "ORG BNLS SKNLS CHKN THGH" is organic chicken thighs. Match each line to the shopping list first, then to food in the kitchen, and only then call it something new. A stand-in for something on the list, such as another brand of yogurt, keeps the list's key. Never invent a line. Several photos may show parts of one receipt, and can overlap.`;
-
-const listed = (d?: Task['detail']): ShopItem[] => (d?.type === 'shop' ? d.items : []);
 
 /** What a trip's list asked for, even once a receipt has replaced it with what was bought. */
 const asked = (t: Task | null) => listed((t?.status === 'done' ? taskById(t.id)?.undo?.detail : undefined) ?? t?.detail);

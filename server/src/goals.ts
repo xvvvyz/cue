@@ -58,17 +58,17 @@ export const dropRace = (id: string) => setRaces(ahead(today()).filter((r) => r.
 
 export const RACE = {
   name: { ...str, description: 'What to call it, at most four words, sentence case: "7.5 mile race", "Chicago Marathon", "10K".' },
-  day: { ...str, description: 'YYYY-MM-DD, the first such day from today on. With only a month or a season, a Saturday in the middle of it; with nothing, a Saturday four months from now.' },
+  day: { ...str, description: 'YYYY-MM-DD, the first such day from today on. With only a month or a season, a Saturday in the middle of it; with nothing, a Saturday four months from now. A Sunday for whoever keeps Saturdays free.' },
   sure: { ...bool, description: 'True only when they gave the exact day, or a named race whose date you know for certain.' },
   meters: { ...num, description: 'The distance in meters. 7.5 miles is 12070. 5K is 5000, a half marathon 21098, a marathon 42195.' },
   start: { ...maybe(num), description: 'Start time in minutes after midnight, or null if they do not say.' },
   target: { ...maybe(num), description: 'The time they want to finish in, in seconds, or null.' },
 };
 
-export const RUN_KM = { ...num, description: 'Kilometres they run in a normal week now. 0 if unknown.' };
+export const RUN_KM = { ...num, description: 'Kilometres they run in a normal week now, from what they say. Someone who runs but gives no distance: 3 for each run. A distance that may be of one run or of the week is of the week. 0 only for someone who does not run yet, cannot run half an hour without stopping, or may well be walking, such as on a treadmill after a heart operation.' };
 
 const READ = obj({
-  goal: { ...pick('lose', 'recomp', 'maintain', 'gain'), description: 'How their body should change. lose: fat loss comes first. recomp: leaner and stronger at once, slowly. gain: muscle comes first. maintain: neither, for instance only a race. "Ripped", "lean", "toned", "abs" are recomp, or lose when they are clearly overweight. Alongside a race prefer recomp to lose and to gain, unless they insist.' },
+  goal: { ...pick('lose', 'recomp', 'maintain', 'gain'), description: 'How their body should change. lose: fat loss comes first. recomp: leaner and stronger at once, slowly. gain: muscle comes first, or they say they want to gain or are afraid of losing. maintain: neither, for instance only a race. "Ripped", "lean", "toned", "abs" are recomp, or lose when they are clearly overweight. Alongside a race prefer recomp to lose.' },
   races: { ...list(obj(RACE)), description: 'Races and other events they run. Empty if there are none.' },
   liftsPerWeek: { ...num, description: 'Days a week they lift, or want to. From a program, the days it takes a week. 3 unless they say, 0 if they do not lift.' },
   runsPerWeek: { ...num, description: 'Days a week they run, or want to. If a race is coming and they give no number: 3, or 4 for a half marathon and longer, one less when they lift 5 days or more. 0 when there is no race and they do not mention running; 3 when they want to run and give no number.' },
@@ -97,6 +97,8 @@ ${[(said.training ?? '').slice(0, 8000), files.text.slice(0, 20_000), shown.leng
   });
   // A distance or a day that cannot be is left out, not a reason to lose the rest.
   const safe = value.races.flatMap((r) => { try { return [cleanRace({ ...r, start: r.start ?? undefined })]; } catch { return []; } });
+  // Whoever picked running wants some, also when they wrote nothing about it.
+  if (said.parts?.includes('run')) value.runsPerWeek ||= 2;
   return lookAhead(cleanGoals({ ...value, races: safe }, said.parts), said.units);
 }
 

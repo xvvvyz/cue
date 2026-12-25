@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Cycle } from './cycle.ts';
 import type { DayHealth, Detail, Food, Location, Plan, Profile, Program, Race, RunType, Task, Trip } from './types.ts';
@@ -37,6 +37,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS health (day TEXT PRIMARY KEY, data TEXT NOT NULL);
   -- Actions already applied, so a phone that retries does not do them twice.
   CREATE TABLE IF NOT EXISTS applied (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+  -- Work for Claude that was taken on and is not done, for after a restart.
+  CREATE TABLE IF NOT EXISTS jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, input TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS devices (token TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER);
   -- The sign-in to Google Health, from when there was one.
   DELETE FROM kv WHERE key = 'google';
@@ -44,8 +46,20 @@ db.exec(`
 // Made before devices were seen.
 if (!db.query<{ name: string }, []>('PRAGMA table_info(devices)').all().some((c) => c.name === 'seen')) db.exec('ALTER TABLE devices ADD COLUMN seen INTEGER');
 
+/** A copy to back up. The file itself is not whole while the server runs: the latest is still beside it. */
+export function copyDb() {
+  if (db.filename === ':memory:') return;
+  const copy = join(DATA_DIR, 'backup.db'), next = `${copy}.new`;
+  rmSync(next, { force: true });
+  db.query('VACUUM INTO ?').run(next);
+  renameSync(next, copy);
+}
+
 /** False or null: moved away from that day. */
 export type Asked = { lift?: boolean; run?: RunType | null };
+
+/** Portions that go off together. Null is in the freezer. */
+export type Lot = { n: number; until: string | null };
 
 type KV = {
   profile: Profile;
@@ -63,6 +77,14 @@ type KV = {
   races: Race[];
   /** Training they moved, by day: what a day has, or no longer has, whatever the week would give it. */
   asked: Record<string, Asked>;
+  /** Out of the freezer, by food: how much of the stock, and until when it is good. */
+  thawed: Record<string, { grams: number; until: string }>;
+  /** Until when what is left of an opened pack can be eaten. */
+  opened: Record<string, string>;
+  /** Cooked portions, by their key in the kitchen, as they were put away. */
+  lots: Record<string, Lot[]>;
+  /** The last training to come in for a task that was gone, for if it is undone. */
+  late: { task: string; undo: Undo };
   /** Days off sick or hurt. */
   rests: { from: string; to: string }[];
   /** The time zone they live in. */
@@ -79,6 +101,9 @@ export function get<K extends keyof KV>(key: K): KV[K] | null {
   const row = db.query<{ value: string }, [string]>('SELECT value FROM kv WHERE key = ?').get(key);
   return row ? JSON.parse(row.value) : null;
 }
+
+/** Whether this is the first time something with this id comes in. A phone that got no answer sends it again. */
+export const once = (id: string) => db.query('INSERT OR IGNORE INTO applied VALUES (?, ?)').run(id, Date.now()).changes > 0;
 
 export function set<K extends keyof KV>(key: K, value: KV[K] | null) {
   if (value === null) db.query('DELETE FROM kv WHERE key = ?').run(key);
@@ -109,9 +134,16 @@ export function taskById(id: string) {
 export type Undo = {
   /** Amounts to add back to the kitchen. */
   pantry?: Record<string, number>;
+  /** How long what was taken would have kept. */
+  kept?: Record<string, { expires: string | null; location: Location; opened?: string; thawed?: KV['thawed'][string] }>;
   program?: Program;
   workout?: string;
   weight?: string;
+  /** What the scale had said that day, if anything, and what they were taken to weigh. */
+  weighed?: { day: number | null; usual: number | null };
+  /** What there was of what it took out of the freezer, or put away. */
+  thawed?: Record<string, KV['thawed'][string] | null>;
+  lots?: KV['lots'];
   detail?: Detail;
   title?: string;
 };

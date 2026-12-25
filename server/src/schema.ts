@@ -10,6 +10,9 @@ export const pick = (...values: string[]) => ({ type: 'string', enum: values });
 
 export const MACROS = obj({ kcal: num, protein: num, carbs: num, fat: num });
 
+/** Where food is kept. */
+export const PLACE = pick('fridge', 'freezer', 'pantry', 'counter');
+
 export const FOOD = obj({
   key: { ...str, description: 'Short kebab-case id. Reuse the key of a food already in the kitchen.' },
   name: { ...str, description: 'What a cook calls it: "Greek yogurt".' },
@@ -18,7 +21,7 @@ export const FOOD = obj({
   packLabel: { ...str, description: 'The size on the pack: "32 oz", "12 ct".' },
   price: maybe(num),
   section: { ...str, description: 'Where in the store: Produce, Meat, Dairy, Frozen, Bakery, Pantry, Spices.' },
-  location: pick('fridge', 'freezer', 'pantry', 'counter'),
+  location: PLACE,
   shelfLifeDays: num,
   per100: MACROS,
 });

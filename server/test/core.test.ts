@@ -4,27 +4,32 @@ process.env.TZ = 'America/Los_Angeles';
 /** Always the same moment, so that nothing depends on when the tests are run. */
 const clock = () => setSystemTime(new Date('2026-12-22T10:00:00-08:00'));
 clock();
-const { db, get, healthSince, pantry, putTask, putWeight, putWorkout, set, tasksBetween, weighIns, workoutsSince, taskById } = await import('../src/db.ts');
+const { db, get, healthSince, once, pantry, putStock, putTask, putWeight, putWorkout, set, tasksBetween, weighIns, workoutsSince, taskById } = await import('../src/db.ts');
 const { act } = await import('../src/actions.ts');
 const { changeCycle, cycleNow, extraOn, hear, isRough, periods, phaseOn, trendDays } = await import('../src/cycle.ts');
 const { lifting } = await import('../src/lifts.ts');
 const gate = await import('../src/devices.ts');
 const { changeProfile } = await import('../src/profile.ts');
+const { logApple } = await import('../src/watch.ts');
+const { personOn, riseFor } = await import('../src/trips.ts');
 const { cleanGoals } = await import('../src/goals.ts');
 const { setUp } = await import('../src/setup.ts');
 const { state, wipe } = await import('../src/state.ts');
-const { targets, weightTrend, adaptedOffset, readiness, bedtime } = await import('../src/body.ts');
-const { amount, buy, fraction, shopping, some } = await import('../src/kitchen.ts');
+const { targets, weightTrend, adaptedOffset, readiness, bedtime, needsClearance, headsUp, needs } = await import('../src/body.ts');
+const { describeKitchen, describePerson } = await import('../src/describe.ts');
+const { amount, buy, consume, goodOf, isChilled, isFrozen, isNeverFrozen, isRaw, lotsOf, mass, fillIn, putPortions, dropSpoiled, fraction, macrosOf, shopping, some } = await import('../src/kitchen.ts');
 const { dayState, describeRewards, outline, rewards, streak } = await import('../src/rewards.ts');
-const { dayShape } = await import('../src/day.ts');
+const { dayShape, isAtWork } = await import('../src/day.ts');
 const { now } = await import('../src/now.ts');
-const { layOut } = await import('../src/tasks.ts');
-const { merge } = await import('../src/plan.ts');
-const { period, problems } = await import('../src/planner.ts');
+const { carryOver, layOut, useUp } = await import('../src/tasks.ts');
+const { merge, resize, SLOTS } = await import('../src/plan.ts');
+const planner = await import('../src/planner.ts'), { period } = planner;
+/** All of them, whether they can be lived with or not. */
+const problems = (...asked: Parameters<typeof planner.problems>) => { const { fatal, minor } = planner.problems(...asked); return [...fatal, ...minor]; };
 const { settle, tripFor } = await import('../src/receipt.ts');
 const { cleanProgram } = await import('../src/program.ts');
 const { apply } = await import('../src/say.ts');
-const { addDays, moment, range } = await import('../src/time.ts');
+const { addDays, isHoliday, moment, range } = await import('../src/time.ts');
 const { langOf, words } = await import('../src/words.ts');
 const { advance, afterBreak, assume, deloadWeek, defaultProgram, easeBack, nextLift, planTraining, warmups, runDetail } = await import('../src/training.ts');
 import type { Food, Plan, Profile } from '../src/types.ts';
@@ -57,8 +62,19 @@ describe('body', () => {
     const weights = range('2026-12-01', '2026-12-22').map((day, i) => ({ day, kg: 80 + i * 0.05 }));
     const trend = weightTrend(weights, '2026-12-22')!;
     expect(trend).toBeCloseTo(0.35, 2);
-    expect(adaptedOffset(person, trend)).toBe(-150);
+    expect(adaptedOffset(person, trend, '2026-12-22')).toBe(-150);
+    expect(adaptedOffset({ ...person, limits: { gentle: false, noDeficit: true, extraKcal: 0, maxProtein: null, maxCarbs: null } }, trend, '2026-12-22')).toBe(0);
     expect(weightTrend(weights.slice(-2), '2026-12-22')).toBeNull();
+  });
+  test('health comes before the goal', () => {
+    const day = '2026-12-22', cut = { ...person, goal: 'lose' as const }, none = { gentle: false, noDeficit: false, extraKcal: 0, maxProtein: null, maxCarbs: null };
+    const kept = targets({ ...person, goal: 'maintain' }, day).kcal;
+    expect(targets({ ...cut, limits: { ...none, noDeficit: true, extraKcal: 400 } }, day).kcal).toBe(kept + 400);
+    expect(targets({ ...cut, birthYear: 2010 }, day).kcal).toBeGreaterThan(targets(cut, day).kcal * 1.2);
+    expect(targets({ ...person, limits: { ...none, maxProtein: 60 } }, day).protein).toBe(60);
+    const keto = targets({ ...person, limits: { ...none, maxCarbs: 50 } }, day);
+    expect(keto.carbs).toBe(50);
+    expect(Math.abs(keto.protein * 4 + keto.carbs * 4 + keto.fat * 9 - keto.kcal)).toBeLessThan(20);
   });
   test('a bad night shows, and tonight starts earlier', () => {
     const night = [{ day: '2026-12-22', sleepMinutes: 300 }];
@@ -177,6 +193,9 @@ describe('training week', () => {
     expect(w.get('2026-12-22')!.lift).toBe(true);
   });
   test('skipping moves it on, and resting stops everything', () => {
+    const easy = (more: Partial<Profile>) => [...planTraining({ ...person, liftsPerWeek: 2, runsPerWeek: 3, weeklyRunKm: 25, ...more }, '2026-12-21', 14, none, none).values()].map((s) => s.run);
+    expect(easy({})).toContain('quality');
+    expect(easy({ easyRuns: true })).not.toContain('quality');
     const w = planTraining(person, '2026-12-22', 7, none, new Map([['2026-12-22', { lift: true, run: null }]]));
     expect(w.get('2026-12-22')!.lift).toBe(false);
     expect(w.get('2026-12-23')!.lift).toBe(true);
@@ -219,7 +238,7 @@ describe('lifting', () => {
       workouts: [{ name: 'Day one', exercises: [
         ex('Squat', [set(70, 12), set(80, 10), set(90, 8), set(100, 6)]), ex('Bench', [set(100, 5), set(85, 8), set(85, 8, { plus: true })]),
         ex('Row', [set(100, 5), set(100, 5)]), ex('Press', [set(65, 5), set(75, 5), set(85, 5, { plus: true })], { raises: false }),
-      ] }],
+      ] }, { name: 'B', exercises: [ex('Curl', [set(100, 8)])] }],
     } as never);
     const [squat, bench, row, press] = p.workouts[0]!.exercises;
     expect(squat).toMatchObject({ sets: 4, reps: 6, repsMax: null });
@@ -243,6 +262,15 @@ describe('lifting', () => {
     expect(easy[0]!.work!.map((s) => s.percent)).toEqual([70, 80, 90]);
     expect(easy[3]!.work!.some((s) => s.plus)).toBe(false);
   });
+  test('with every lift on every day, there is more weight after two good sessions', () => {
+    const { workouts, ...p } = defaultProgram('lb');
+    const one = { ...p, workouts: workouts.slice(0, 1) }, day = one.workouts[0]!;
+    const well = { startedAt: 0, endedAt: 0, exercises: day.exercises.map((e) => ({ name: e.name, weight: 100, target: e.reps, reps: Array(e.sets).fill(e.reps) as number[] })) };
+    const start = { ...one, lifts: Object.fromEntries(Object.entries(p.lifts).map(([k, l]) => [k, { ...l, weight: 100 }])) };
+    const once = advance(start, well), name = day.exercises[0]!.name;
+    expect(once.lifts[name]!.weight).toBe(100);
+    expect(advance(once, well).lifts[name]!.weight).toBe(105);
+  });
   test('only what they have gets loaded', async () => {
     const { setGear } = await import('../src/program.ts');
     set('program', defaultProgram('lb'));
@@ -256,7 +284,10 @@ describe('lifting', () => {
     expect(at(140).weight).toBe(135);
     for (const w of at(185).warmups) expect((w.weight - 45) % 10).toBe(0);
     p.lifts.Squat!.weight = 185;
-    expect(advance(p, result([5, 5, 5, 5, 5], 185)).lifts.Squat!.weight).toBe(195);
+    // Twice as far as the program wants to go takes twice as many good days.
+    const good = result([5, 5, 5, 5, 5], 185), once = advance(p, good);
+    expect(once.lifts.Squat!.weight).toBe(185);
+    expect(advance({ ...once, next: p.next }, good).lifts.Squat!.weight).toBe(195);
     let q = p;
     for (let i = 0; i < 3; i++) { q = advance(q, result([5, 5, 4, 3, 3], 185)); q.next = 0; }
     expect(q.lifts.Squat!.weight).toBe(165);
@@ -268,7 +299,10 @@ describe('lifting', () => {
     expect(advance(p, result([5, 5, 5, 5, 9], 235)).lifts.Squat!.weight).toBe(235);
     // Dumbbells go to the next pair.
     expect(at(20, { equipment: 'dumbbell' }).weight).toBe(20);
-    expect(advance(p, result([5, 5, 5, 5, 5], 20)).lifts.Squat!.weight).toBe(30);
+    // Half as much again is a lot.
+    let curl = p;
+    const weights = [1, 2, 3].map(() => { curl = { ...advance(curl, result([5, 5, 5, 5, 5], 20)), next: p.next }; return curl.lifts.Squat!.weight; });
+    expect(weights).toEqual([20, 20, 30]);
     // Another program keeps it, and a gym has everything.
     expect(cleanProgram({ ...defaultProgram('lb'), lifts: [] } as never).gear).toEqual(p.gear);
     // One line changed by hand, sent with the rest as it was.
@@ -288,11 +322,29 @@ describe('lifting', () => {
     const squat = nextLift(p).exercises[0]!;
     expect(squat.weight).toBe(60);
     for (const w of [...squat.warmups, ...warmups(p, 100), ...warmups(p, 115)]) expect(w.weight % 5).toBe(0);
-    expect(advance(p, result([5, 5, 5, 5, 5], 60)).lifts.Squat!.weight).toBe(65);
+    const good = result([5, 5, 5, 5, 5], 60), once = advance(p, good);
+    expect(once.lifts.Squat!.weight).toBe(60);
+    expect(advance({ ...once, next: p.next }, good).lifts.Squat!.weight).toBe(65);
     // Someone who has the small ones goes by less.
     const small = { ...p, gear: { plates: [20, 10, 5, 2.5, 1.25].map((weight) => ({ weight, pairs: 10 })), dumbbells: null } };
     small.lifts['Bench Press'] = { weight: 40, increment: 2.5, fails: 0 };
     expect(advance(small, { startedAt: 0, endedAt: 0, exercises: [{ name: 'Bench Press', weight: 40, target: 5, reps: [5, 5, 5, 5, 5] }] }).lifts['Bench Press']!.weight).toBe(42.5);
+  });
+  test('a step smaller than the plates allow takes two good workouts', () => {
+    const p = defaultProgram('lb'), press = (q: typeof p) => q.lifts['Bench Press']!;
+    press(p).increment = 2.5; press(p).weight = 85;
+    const go = (q: typeof p) => advance({ ...q, next: 0 }, { startedAt: 0, endedAt: 0, exercises: [{ name: 'Bench Press', weight: press(q).weight, target: 5, reps: [5, 5, 5, 5, 5] }] });
+    expect([press(go(p)).weight, press(go(go(p))).weight]).toEqual([85, 90]);
+  });
+  test('the days they named are the days', () => {
+    const none = new Map(), days = (m: Map<string, { lift: boolean; run: unknown }>, k: 'lift' | 'run') => [...m].filter(([, s]) => s[k]).map(([d]) => new Date(`${d}T12:00:00Z`).getUTCDay());
+    // Monday, Wednesday and Friday, also after one was skipped.
+    const p = { ...person, liftDays: [1, 3, 5], runDays: [2, 4, 0] };
+    expect(days(planTraining(p, '2026-12-21', 14, none, none), 'lift')).toEqual([1, 3, 5, 1, 3, 5]);
+    expect(days(planTraining(p, '2026-12-21', 14, none, none), 'run')).toEqual([2, 4, 0, 2, 4, 0]);
+    expect(days(planTraining(p, '2026-12-24', 7, new Map([['2026-12-21', { lift: true, run: null }]]), new Map([['2026-12-23', { lift: true, run: null }]])), 'lift')).toEqual([5, 1, 3]);
+    // Three days named, and four wanted since: it is up to the week again.
+    expect(days(planTraining({ ...p, liftsPerWeek: 4 }, '2026-12-21', 7, none, none), 'lift')).toHaveLength(4);
   });
   test('later workouts assume the earlier ones go well', () => {
     let p = defaultProgram('lb');
@@ -358,6 +410,9 @@ describe('kitchen', () => {
   const plan = { foods: { yogurt: food('yogurt', 900), oats: food('oats', 1000) } } as unknown as Plan;
   const needs = ['23', '24', '25', '26'].map((d) => ({ day: `2026-12-${d}`, use: { yogurt: 200, oats: 50 } }));
   const have = (key: string, amount: number, expires: string | null = null) => ({ key, name: key, amount, location: 'fridge' as const, expires, food: food(key, 900) });
+  test('a weight is said in what they weigh in', () => {
+    expect([mass(227, 'imperial'), mass(454, 'imperial'), mass(680, 'imperial'), mass(227, 'metric')]).toEqual(['8 oz', '1 lb', '1½ lb', '225 g']);
+  });
   test('buys whole packs for what is missing', () => {
     const s = shopping(plan, needs, [have('yogurt', 300)], '2026-12-23', '2026-12-22');
     expect(s.now).toEqual([]);
@@ -369,6 +424,24 @@ describe('kitchen', () => {
     expect(s.nowBy).toBe('2026-12-22');
     expect(s.next).toEqual([]);
   });
+  test('lists a pinch of what there is none of, without a trip for it', () => {
+    const pinch = { ...plan, foods: { ...plan.foods, salt: food('salt', 700) } };
+    const need = [{ day: '2026-12-22', use: { salt: 0.4 } }];
+    expect(shopping(pinch, need, [], '2026-12-25', '2026-12-22')).toMatchObject({ now: [], next: [{ food: 'salt', packs: 1 }] });
+    expect(shopping(pinch, need, [], '2026-12-22', '2026-12-22').next.map((i) => i.food)).toEqual(['salt']);
+    expect(shopping(pinch, need, [have('salt', 100)], '2026-12-22', '2026-12-22').next).toEqual([]);
+  });
+  test('an opened can goes off, also when nobody said so', () => {
+    const at = (name: string, kcal: number, rest: Partial<Food> = {}) => fillIn({ ...food('x', 400, kcal), name, product: name, packLabel: '', location: 'pantry', ...rest }).openDays;
+    expect([at('Canned chickpeas', 120), at('Salsa de tomate', 30), at('Arroz blanco cocido', 150), at('Tuna', 110, { packLabel: '5 oz can' })]).toEqual([4, 4, 4, 4]);
+    expect([at('Black beans', 91), at('Lentejas', 90), at('Tomato basil pasta sauce', 50), at('Salsa', 30), at('Salsa de soya', 60), at('Dried black beans', 341), at('Coffee beans', 2)]).toEqual([4, 4, 4, 4, null, null, null]);
+    expect([at('Rice', 356), at('Protein powder', 380, { packLabel: '2 lb pouch' }), at('Honey', 304), at('Cooked ham', 110, { location: 'fridge' })]).toEqual([null, null, null, null]);
+    expect(at('Pesto in a can', 200, { openDays: 7 })).toBe(7);
+  });
+  test('bread and bananas get a few days more', () => {
+    const bread = { ...have('yogurt', 900, '2026-12-23'), location: 'counter' as const };
+    expect(shopping(plan, needs, [bread, have('oats', 900)], null, '2026-12-22').now).toEqual([]);
+  });
   test('does not count on food past its date', () => {
     expect(shopping(plan, needs, [have('yogurt', 900, '2026-12-23'), have('oats', 900)], null, '2026-12-22').now.map((i) => i.food)).toEqual(['yogurt']);
   });
@@ -378,24 +451,31 @@ describe('plan', () => {
   test('covers up to the next shopping day', () => {
     expect(period(person, '2026-12-23')).toEqual({ start: '2026-12-23', end: '2026-12-27' });
     expect(period(person, '2026-12-26')).toEqual({ start: '2026-12-26', end: '2027-01-03' });
+    // An hour from the store.
+    expect(period({ ...person, shopsRarely: true }, '2026-12-23').end).toBe('2027-01-03');
+    expect(period({ ...person, shopsRarely: true }, '2026-12-28').end).toBe('2027-01-10');
+    // Not on Christmas: the day before, or the day after when that is too soon.
+    expect([period({ ...person, shopDay: 5 }, '2026-12-21').end, period({ ...person, shopDay: 5 }, '2026-12-23').end]).toEqual(['2026-12-24', '2026-12-26']);
   });
 });
 
 /** A plan of one batch lunch and three made on the spot, for `days`. */
-function answer(days: string[], shop: string) {
+function answer(days: string[], shop: string, storage = 'Fridge, four days.') {
   const i = (f: string, grams: number) => ({ food: f, grams, qty: 1, unit: 'cup' });
-  const r = (id: string, batch: boolean, f: string) => ({ id, name: id, minutes: 10, batch, ingredients: [i(f, 600)], steps: ['Cook.'], serve: batch ? 'Heat.' : '', storage: batch ? 'Fridge, four days.' : '' });
+  const r = (id: string, batch: boolean, f: string) => ({ id, name: id, minutes: 10, batch, ingredients: [i(f, 600)], steps: ['Cook.'], serve: batch ? 'Heat.' : '', storage: batch ? storage : '' });
   return {
-    store: { name: 'Shop', address: '', why: '' }, foods: [food('yogurt', 900, 100, 7), food('rice', 2000, 100, 7)],
+    weeknight: 30, dayOff: 75, store: { name: 'Shop', address: '', why: '' }, foods: [food('yogurt', 900, 100, 7), food('rice', 2000, 100, 7)],
     recipes: [r('bowl', false, 'yogurt'), r('box', true, 'rice')],
     days: days.map((date) => ({ date, meals: (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((slot) => ({ slot, recipe: slot === 'lunch' ? 'box' : 'bowl', servings: 1 })) })),
     prep: [{ date: shop, title: 'Cook rice', minutes: 40, recipe: 'box', servings: days.length, steps: [] }],
   };
 }
 
+const FROZEN = 'Four in the fridge, the rest in the freezer.';
 describe('a planned week', () => {
   const { day: today } = now();
   const dates = range(addDays(today, 1), addDays(today, 5));
+  const asked = { dates, wantOn: () => ({ kcal: 2400, protein: 160, carbs: 200, fat: 60 }), shop: today };
   beforeEach(() => {
     db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM pantry; DELETE FROM workouts; DELETE FROM applied; DELETE FROM weights; DELETE FROM health');
     set('profile', person);
@@ -410,12 +490,96 @@ describe('a planned week', () => {
   const read = (...lines: ReturnType<typeof line>[]) => settle({ readable: true, lines, total: 20 }, tripFor(null));
 
   test('the first day is fed from the kitchen before the shop', () => {
-    const want = { kcal: 2400, protein: 160, carbs: 200, fat: 60 };
-    const a = answer(dates, today);
+    const a = answer(dates, today, FROZEN);
     a.days.unshift({ date: today, meals: [{ slot: 'snack', recipe: 'bowl', servings: 0.5 }, { slot: 'dinner', recipe: 'bowl', servings: 1 }] });
-    expect(problems(a, dates, () => want, {}, today, ['snack', 'dinner'], new Map([['yogurt', 300]]))).toEqual([]);
-    expect(problems(a, dates, () => want, {}, today, ['snack', 'dinner'], new Map([['yogurt', 100]])).join()).toContain('snack needs more yogurt');
-    expect(problems(a, dates, () => want, {}, today, ['dinner'], new Map()).join()).toContain('snack is already past');
+    expect(problems(a, { ...asked, first: ['snack', 'dinner'], stock: new Map([['yogurt', 300]]) })).toEqual([]);
+    expect(problems(a, { ...asked, first: ['snack', 'dinner'], stock: new Map([['yogurt', 100]]) }).join()).toContain('snack needs more yogurt');
+    expect(problems(a, { ...asked, first: ['dinner'] }).join()).toContain('snack is already past');
+  });
+
+  test('a workout counts, also when its day no longer has it or it was ticked off before', () => {
+    const at = Date.now() - 3_600_000, exercises = [{ name: 'Squat', weight: 45, target: 5, reps: [5, 5, 5, 5, 5] }];
+    const lift = (hour: number) => ({ startedAt: at + hour * 3_600_000, endedAt: at + hour * 3_600_000 + 60_000, exercises });
+    const start = get('program')!;
+    go({ op: 'done', task: 'gone:lift', lift: lift(-4) });
+    expect(workoutsSince('', 'lift').map((w) => w.name)).toEqual(['Workout A']);
+    expect(get('program')!.next).toBe(1);
+    db.exec('DELETE FROM workouts'); set('program', start); layOut();
+    const id = `${today}:lift`;
+    putTask({ id, day: today, minute: 600, until: 1000, minutes: 45, kind: 'lift', title: 'Workout A', note: '', detail: { type: 'lift', workout: 'Workout A', unit: 'lb', exercises: [] }, status: 'done', doneAt: at, pinned: false });
+    go({ op: 'done', task: id, lift: lift(0) }); go({ op: 'done', task: id, lift: lift(0) });
+    expect(workoutsSince('', 'lift')).toHaveLength(1);
+    go({ op: 'undo', task: id });
+    expect(workoutsSince('', 'lift')).toHaveLength(0);
+    expect(get('program')!.next).toBe(0);
+  });
+
+  test('undoing a workout leaves what they set since', () => {
+    const id = `${today}:lift`, at = Date.now();
+    putTask({ id, day: today, minute: 600, until: 1000, minutes: 45, kind: 'lift', title: 'Workout A', note: '', detail: { type: 'lift', workout: 'Workout A', unit: 'lb', exercises: [] }, status: 'todo', doneAt: null, pinned: false });
+    const before = get('program')!;
+    go({ op: 'done', task: id, lift: { startedAt: at - 1000, endedAt: at, exercises: [{ name: 'Squat', weight: 45, target: 5, reps: [5, 5, 5, 5, 5] }] } });
+    expect(get('program')!.lifts.Squat!.weight).toBeGreaterThan(before.lifts.Squat!.weight);
+    set('program', { ...get('program')!, deloadEvery: 3 });
+    go({ op: 'undo', task: id });
+    expect(get('program')).toMatchObject({ next: 0, deloadEvery: 3, lifts: before.lifts });
+  });
+
+  test('and it can be undone when its day no longer has it', () => {
+    const at = Date.now(), before = get('program')!;
+    go({ op: 'done', task: 'gone:lift', lift: { startedAt: at - 1000, endedAt: at, exercises: [{ name: 'Squat', weight: 45, target: 5, reps: [5, 5, 5, 5, 5] }] } });
+    go({ op: 'undo', task: 'gone:lift' });
+    expect([workoutsSince('', 'lift').length, get('program')]).toEqual([0, before]);
+  });
+
+  test('undoing one cooking session or freezing leaves the rest where it is', () => {
+    const portion = (key: string) => lotsOf(pantry().find((s) => s.key === key)!);
+    putPortions('portion:chili', 'Chili', [{ n: 5, until: addDays(today, 4) }, { n: 2, until: null }]);
+    const cook = todo('prep')[0]!;
+    go({ op: 'done', task: cook.id });
+    putPortions('portion:chili', 'Chili', [{ n: 4, until: addDays(today, 4) }, { n: 3, until: null }]);
+    go({ op: 'undo', task: cook.id });
+    expect(portion('portion:chili')).toEqual([{ n: 4, until: addDays(today, 4) }, { n: 3, until: null }]);
+    // From before there were lots.
+    set('lots', null);
+    putStock({ key: 'portion:chili', name: 'Chili', amount: 3, location: 'fridge', expires: addDays(today, 2), food: null });
+    putTask({ id: `${today}:left:chili`, day: today, minute: 600, until: 1200, minutes: 5, kind: 'freeze', title: 'Freeze', note: '', detail: { type: 'simple', items: [], steps: [], ice: { 'portion:chili': 3 } } as never, status: 'todo', doneAt: null, pinned: false });
+    go({ op: 'done', task: `${today}:left:chili` });
+    expect(pantry().find((s) => s.key === 'portion:chili')).toMatchObject({ location: 'freezer', expires: null });
+    go({ op: 'undo', task: `${today}:left:chili` });
+    expect(pantry().find((s) => s.key === 'portion:chili')).toMatchObject({ location: 'fridge', expires: addDays(today, 2), amount: 3 });
+  });
+
+  test('of two meals from the same thawed meat, one is undone', () => {
+    const [a, b] = todo('meal').filter((t) => t.detail.type === 'meal' && t.detail.use.yogurt) as [ReturnType<typeof todo>[number], ReturnType<typeof todo>[number]];
+    putStock({ key: 'yogurt', name: 'yogurt', amount: 3000, location: 'freezer', expires: null, food: food('yogurt', 900) });
+    set('thawed', { yogurt: { grams: 1200, until: addDays(today, 2) } });
+    go({ op: 'done', task: a.id }); go({ op: 'done', task: b.id });
+    expect(get('thawed')).toEqual({});
+    go({ op: 'undo', task: a.id });
+    expect(get('thawed')!.yogurt!.grams).toBe(600);
+  });
+
+  test('a mistyped weight leaves nothing behind when it is undone', () => {
+    const id = `${today}:weigh`;
+    putTask({ id, day: today, minute: 400, until: 1000, minutes: 1, kind: 'weigh', title: 'Weigh in', note: '', detail: { type: 'weigh', last: 80 }, status: 'todo', doneAt: null, pinned: false });
+    go({ op: 'done', task: id, weightKg: 108 });
+    go({ op: 'undo', task: id });
+    expect([get('profile')!.weightKg, weighIns('')]).toEqual([80, []]);
+    // What the scale said that day was passed over, and counts after all.
+    const scale = () => logApple({ nights: [], days: [], runs: [], weights: [{ at: Date.now() - 60_000, kg: 80.4 }] });
+    go({ op: 'done', task: id, weightKg: 88 }); scale(); go({ op: 'undo', task: id }); scale();
+    expect(weighIns('')).toEqual([{ day: today, kg: 80.4 }]);
+  });
+
+  test('what is put back keeps as long as it did, and what was done offline counts from then', () => {
+    const meal = todo('meal').find((t) => t.detail.type === 'meal' && t.detail.use.yogurt)!;
+    putStock({ key: 'yogurt', name: 'yogurt', amount: 100, location: 'fridge', expires: addDays(today, 3), food: food('yogurt', 900) });
+    go({ op: 'done', task: meal.id }); expect(pantry().some((s) => s.key === 'yogurt')).toBe(false);
+    go({ op: 'undo', task: meal.id });
+    expect(pantry().find((s) => s.key === 'yogurt')).toMatchObject({ amount: 100, expires: addDays(today, 3) });
+    go({ op: 'done', at: Date.now() - 2 * 86_400_000, task: todo('prep')[0]!.id });
+    expect(pantry().find((s) => s.key.startsWith('portion:'))!.expires).toBe(addDays(today, 2));
   });
 
   test('a dinner that needs the groceries waits for them', () => {
@@ -439,17 +603,140 @@ describe('a planned week', () => {
   });
 
   test('Claude’s mistakes are caught', () => {
-    const want = { kcal: 2400, protein: 160, carbs: 200, fat: 60 };
-    expect(problems(answer(dates, today), dates, () => want, {}, today)).toEqual([]);
-    const bad = answer(dates, today);
+    expect(problems(answer(dates, today, FROZEN), asked)).toEqual([]);
+    // What cannot be made is not let through for having protein in its name.
+    const odd = answer(dates, today, FROZEN);
+    odd.recipes[0]!.ingredients.push({ food: 'whey-protein', grams: 30, qty: 1, unit: 'scoop' });
+    expect(planner.problems(odd, asked).fatal.join()).toContain('uses "whey-protein", which is not in foods');
+    const bad = answer(dates, today, FROZEN);
     bad.prep[0]!.servings = 2;
     bad.recipes[0]!.ingredients[0]!.grams = 300;
     bad.days[1]!.meals.pop();
-    const wrong = problems(bad, dates, () => want, {}, today).join('\n');
+    const wrong = problems(bad, asked).join('\n');
     expect(wrong).toContain('only 2 are cooked');
     expect(wrong).toContain('adds up to');
     expect(wrong).toContain('needs exactly one dinner');
   });
+  test('food has to be eaten, cooked or frozen before it goes off', () => {
+    const a = answer(dates, today, FROZEN);
+    a.foods[0]!.shelfLifeDays = 2;
+    expect(problems(a, asked).join()).toContain(`yogurt keeps 2 days in the fridge after ${today}, but ${dates.at(-1)} needs it`);
+    a.foods[0]!.location = 'freezer';
+    expect(problems(a, asked)).toEqual([]);
+  });
+  test('what is cooked keeps four days, or as long as its recipe says', () => {
+    const wrong = (storage: string) => problems(answer(dates, today, storage), asked).filter((x) => x.includes('it keeps')).length;
+    expect([wrong(FROZEN), wrong('Fridge, up to 4 days.'), wrong('En la nevera, hasta 2 días.')]).toEqual([0, 1, 3]);
+    set('plan', merge(null, answer(dates, today, 'En la nevera, hasta 2 días.'), today, dates[0]!, dates.at(-1)!, today, {}));
+    layOut();
+    go({ op: 'done', task: todo('prep')[0]!.id });
+    expect(pantry().find((s) => s.key.startsWith('portion:'))!.expires).toBe(addDays(today, 2));
+  });
+  test('dinner of what is cooked that day waits for it, also with portions from before', () => {
+    const a = answer(dates, today), [first, second] = [dates[0]!, dates[3]!];
+    a.days.forEach((d) => { d.meals = d.meals.map((m) => (m.slot === 'dinner' && [first, second].includes(d.date) ? { ...m, recipe: 'box' } : { ...m, recipe: 'bowl' })); });
+    a.prep = [first, second].map((date) => ({ date, title: 'Cook rice', minutes: 30, recipe: 'box', servings: 2, steps: [] }));
+    a.days[1]!.meals[1]!.recipe = 'box';
+    set('plan', merge(null, a, today, dates[0]!, dates.at(-1)!, today, {}));
+    layOut();
+    const on = (kind: string, slot = '') => tasksBetween(second, second).find((t) => t.kind === kind && t.id.includes(slot))!;
+    expect(on('meal', 'dinner').minute).toBeGreaterThanOrEqual(on('prep').minute + 30);
+  });
+  test('cooked for two, the second portion is not left over', () => {
+    const a = answer(dates, today, FROZEN), forTwo = () => { a.days.forEach((d) => d.meals.forEach((m) => { Object.assign(m, { others: m.slot === 'lunch' || m.slot === 'dinner' ? 1 : 0 }); })); };
+    const packs = () => (todo('shop')[0]!.detail as { items: { food: string; packs: number }[] }).items.find((i) => i.food === 'yogurt')!.packs;
+    const alone = packs();
+    forTwo();
+    expect(problems(a, asked).join()).toContain(`only ${dates.length} are cooked`);
+    a.prep[0]!.servings = dates.length * 2;
+    // What they eat themselves is the same.
+    expect(problems(a, asked)).toEqual([]);
+    set('plan', merge(null, a, today, dates[0]!, dates.at(-1)!, today, {}));
+    layOut();
+    expect(packs()).toBeGreaterThan(alone);
+    for (const t of [...todo('shop'), ...todo('prep')]) go({ op: 'done', task: t.id });
+    const left = () => pantry().find((s) => s.key.startsWith('portion:'))?.amount ?? 0;
+    expect([left(), useUp()]).toEqual([dates.length * 2, null]);
+    expect(todo('freeze').filter((t) => t.id.includes(':left:'))).toEqual([]);
+    const dinner = taskById(`${dates[0]}:dinner`)!.task;
+    expect(dinner.note).toContain('Makes 2 portions');
+    expect((dinner.detail as { macros: { kcal: number } }).macros.kcal).toBe(600);
+    go({ op: 'done', task: `${dates[0]}:lunch` });
+    expect(left()).toBe(dates.length * 2 - 2);
+  });
+  test('raw meat that no meal takes is not left to go off', () => {
+    const beef = { ...food('beef', 1000), shelfLifeDays: 2, name: 'Ground beef', section: 'Meat', location: 'fridge' as const };
+    buy(beef, 1, today);
+    layOut();
+    const [left] = todo('freeze').filter((t) => t.id.endsWith(':use:beef'));
+    expect([left!.day, (left!.detail as { steps: string[] }).steps[0]]).toEqual([addDays(today, 2), 'No meal needs it. Cook it today, freeze it or give it away.']);
+  });
+  test('a meal swapped away is not cooked for any more', () => {
+    const cooked = () => get('plan')!.prep.map((x) => x.servings);
+    expect(cooked()).toEqual([dates.length]);
+    const swap = (day: string) => apply([{ op: 'swap', task: `${day}:lunch`, name: 'Oats', minutes: 5, foods: [food('oats', 1000)], ingredients: [{ food: 'oats', grams: 80, qty: 1, unit: 'cup' }], steps: ['Stir.'] }] as never);
+    swap(dates[0]!);
+    expect(cooked()).toEqual([dates.length - 1]);
+    for (const day of dates.slice(1)) swap(day);
+    expect(cooked()).toEqual([]);
+  });
+  test('a frozen portion is thawed once', () => {
+    const key = `portion:${get('plan')!.prep[0]!.recipe}`;
+    putPortions(key, 'Box', [{ n: 1, until: null }]);
+    set('plan', { ...get('plan')!, prep: [] });
+    layOut();
+    const [task] = todo('freeze').filter((t) => t.id === `${today}:thaw`);
+    expect(task!.detail).toMatchObject({ melt: { [key]: 1 } });
+    go({ op: 'done', task: task!.id });
+    expect(lotsOf(pantry().find((s) => s.key === key)!)).toEqual([{ n: 1, until: addDays(today, 3) }]);
+    layOut();
+    expect(todo('freeze').filter((t) => t.id.endsWith(':thaw'))).toEqual([]);
+    go({ op: 'undo', task: task!.id });
+    expect(lotsOf(pantry().find((s) => s.key === key)!)).toEqual([{ n: 1, until: null }]);
+  });
+  test('bread a day over its date still counts, also when more is bought', () => {
+    const bread = { ...food('bread', 500), shelfLifeDays: 3, location: 'counter' as const };
+    buy(bread, 1, today);
+    expect([goodOf('bread', addDays(today, 5)), goodOf('bread', addDays(today, 8))]).toEqual([500, 0]);
+  });
+  test('some of it frozen, the rest is in the fridge', () => {
+    expect(['Freeze one for Saturday.', 'De las 3 porciones, congela 1 para el sábado.', 'Freeze flat in bags, up to 3 months.'].map(isChilled)).toEqual([true, true, false]);
+  });
+  test('what smokes for hours is done by dinner', () => {
+    const a = answer(dates, today), day = dates.find((d) => ![1, 2, 3, 4, 5].includes(new Date(`${d}T12:00:00Z`).getUTCDay()))!;
+    a.days.find((d) => d.date === day)!.meals[3]!.recipe = 'box';
+    a.prep = [{ date: day, title: 'Smoke it', minutes: 360, recipe: 'box', servings: 2, steps: [] }];
+    set('plan', merge(null, a, today, dates[0]!, dates.at(-1)!, today, {}));
+    layOut();
+    const smoke = tasksBetween(day, day).find((t) => t.kind === 'prep')!, dinner = taskById(`${day}:dinner`)!.task;
+    expect(smoke.minute + 360).toBeLessThanOrEqual(dinner.minute);
+    expect(dinner.minute).toBeLessThanOrEqual(19 * 60 + 30);
+  });
+  test('an open can is used up while it is good', () => {
+    const a = answer(dates, today, FROZEN);
+    Object.assign(a.foods[0]!, { openDays: 1, packGrams: 100_000 });
+    expect(problems(a, asked).join()).toContain('keeps 1 days once open');
+    a.foods[0]!.openDays = 14;
+    expect(problems(a, asked)).toEqual([]);
+  });
+  test('whoever can go low has fast sugar in the house', () => {
+    const limits = { gentle: false, eatFirst: true, noDeficit: false, extraKcal: 0, maxProtein: null, maxCarbs: null };
+    const a = answer(dates, today, FROZEN);
+    expect(problems(a, { ...asked, limits }).join()).toContain('fast sugar');
+    a.foods.push({ ...a.foods[0]!, key: 'glucose-tablets', name: 'Glucose tablets' });
+    expect(problems({ ...a, extras: ['glucose-tablets'] }, { ...asked, limits })).toEqual([]);
+  });
+
+  test('cooking ahead on a working day fits in the evening, or is the dinner', () => {
+    const a = answer(dates, today, FROZEN), working = { ...asked, first: ['dinner' as const], isBusy: () => true };
+    a.days.unshift({ date: today, meals: [{ slot: 'dinner', recipe: 'bowl', servings: 1 }] });
+    expect(problems(a, working).join()).toContain('50 minutes of cooking');
+    a.days[0]!.meals[0]!.recipe = 'box';
+    expect(problems(a, { ...working, isBusy: () => false }).join()).toContain('only 5 are cooked');
+    Object.assign(a.prep[0]!, { servings: 6, minutes: 30 });
+    expect(problems(a, working)).toEqual([]);
+  });
+
   test('shop, cook, eat: the kitchen keeps up by itself', () => {
     const shop = todo('shop')[0]!;
     expect(shop.detail.type === 'shop' && shop.detail.items.map((i) => [i.food, i.packs]).sort()).toEqual([['rice', 2], ['yogurt', 10]]);
@@ -508,6 +795,31 @@ describe('a planned week', () => {
       go({ op: 'done', task: `${today}:shop`, missing: ['rice'] });
       expect(freezing()).toEqual([]);
     });
+    test('is only what was bought, not what was in there already', () => {
+      freeze();
+      const shop = todo('shop')[0]!.id, steps = () => { const { detail } = freezing()[0]!; return detail.type === 'simple' ? detail.steps : []; };
+      go({ op: 'done', task: shop });
+      const alone = steps();
+      go({ op: 'undo', task: shop });
+      putStock({ key: 'rice', name: 'rice', amount: 5000, location: 'freezer', expires: null, food: get('plan')!.foods.rice! });
+      go({ op: 'done', task: shop });
+      expect(alone.length).toBeGreaterThan(0);
+      expect(steps()).toEqual(alone);
+    });
+    test('what stays out for tomorrow keeps two days, and is used up when its meal is skipped', () => {
+      freeze();
+      go({ op: 'done', task: todo('shop')[0]!.id });
+      const plan = get('plan')!, eaten = Object.values(plan.recipes).find((r) => !r.batch)!;
+      set('plan', { ...plan, recipes: { ...plan.recipes, [eaten.id]: { ...eaten, ingredients: [{ food: 'rice', grams: 200, qty: 1, unit: 'cup' }] } } });
+      layOut();
+      const { id, detail } = freezing().find((t) => t.id.startsWith('freeze:'))!;
+      const kept = detail.type === 'simple' ? detail.thaw!.rice! : 0;
+      expect(kept).toBeGreaterThan(100);
+      go({ op: 'done', task: id });
+      expect(get('thawed')!.rice).toEqual({ grams: kept, until: addDays(today, 2) });
+      go({ op: 'undo', task: id });
+      expect(get('thawed')).toEqual({});
+    });
     test('can wait another half hour, and stays done', () => {
       freeze();
       go({ op: 'done', task: todo('shop')[0]!.id });
@@ -530,9 +842,329 @@ describe('a planned week', () => {
     });
     test('comes from a receipt too', () => {
       freeze();
-      read(line('rice', 1), line('yogurt', 1));
+      read(line('rice', 2), line('yogurt', 1));
       expect(freezing().map((t) => t.title)).toEqual(['Freeze the rice']);
     });
+  });
+  describe('what comes out of the freezer', () => {
+    const thawing = (day: string) => tasksBetween(day, day).find((t) => t.id === `${day}:thaw`);
+    const stocked = () => pantry().find((s) => s.key === 'yogurt')!.amount;
+    const later = (days: number) => { setSystemTime(new Date(Date.now() + days * 86_400_000)); dropSpoiled(now().day); layOut(); };
+    beforeEach(() => {
+      const plan = get('plan')!;
+      const yogurt: Food = { ...plan.foods.yogurt!, location: 'freezer', section: 'Meat', thaw: true };
+      set('plan', { ...plan, shops: [], foods: { ...plan.foods, yogurt } });
+      putStock({ key: 'yogurt', name: 'Yogurt', amount: 9000, location: 'freezer', expires: null, food: yogurt });
+      layOut();
+    });
+    afterEach(() => { clock(); });
+
+    test('is what the next day needs, and changes with it', () => {
+      const { detail, title } = thawing(today)!;
+      expect(title).toBe('Thaw the yogurt');
+      const grams = detail.type === 'simple' ? detail.thaw!.yogurt! : 0;
+      expect(grams).toBeGreaterThan(100);
+      // Without the meals there is nothing to take out.
+      const plan = get('plan')!;
+      set('plan', { ...plan, days: { ...plan.days, [dates[0]!]: [] } });
+      layOut();
+      expect(thawing(today)).toBeUndefined();
+    });
+    test('is gone when it was never eaten, and only that', () => {
+      const { id, detail } = thawing(today)!;
+      const grams = detail.type === 'simple' ? detail.thaw!.yogurt! : 0;
+      go({ op: 'done', task: id });
+      expect(get('thawed')!.yogurt!.grams).toBe(grams);
+      expect(describeKitchen(today)).toContain('is thawed');
+      later(2);
+      expect(stocked()).toBe(9000);
+      later(1);
+      expect(stocked()).toBe(9000 - grams);
+      expect(get('thawed')).toEqual({});
+    });
+    test('is used first, and undone with the chore', () => {
+      const { id } = thawing(today)!;
+      go({ op: 'done', task: id });
+      go({ op: 'undo', task: id });
+      expect(get('thawed')).toEqual({});
+      go({ op: 'done', task: id });
+      later(1);
+      for (const t of tasksBetween(dates[0]!, dates[0]!)) if (t.kind === 'meal') go({ op: 'done', task: t.id });
+      expect(get('thawed')).toEqual({});
+    });
+    test('is not counted on past its date', () => {
+      go({ op: 'done', task: thawing(today)!.id });
+      const grams = get('thawed')!.yogurt!.grams;
+      later(2);
+      // Good until tonight, so tomorrow needs its own.
+      const { id, detail } = thawing(now().day)!;
+      const more = detail.type === 'simple' ? detail.thaw!.yogurt! : 0;
+      expect(more).toBeGreaterThan(100);
+      go({ op: 'done', task: id });
+      expect(get('thawed')!.yogurt!.grams).toBe(more);
+      expect(stocked()).toBe(9000 - grams);
+      go({ op: 'undo', task: id });
+      expect(stocked()).toBe(9000);
+    });
+    test('is out by Thursday for whoever rests from Friday evening', () => {
+      const friday = dates.find((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 5)!, thursday = addDays(friday, -1);
+      const grams = () => { const d = thawing(thursday)?.detail; return d?.type === 'simple' ? d.thaw!.yogurt! : 0; };
+      const one = grams();
+      expect(thawing(friday)).toBeDefined();
+      set('profile', { ...person, noTrain: [6], notes: ['Keeps the Sabbath'] });
+      layOut();
+      expect(thawing(friday)).toBeUndefined();
+      expect(grams()).toBeGreaterThan(one * 1.5);
+    });
+    test('is thawed in water after a workout, not before it', () => {
+      const plan = get('plan')!, dinner = { slot: 'dinner' as const, recipe: Object.values(plan.recipes).find((r) => r.ingredients.some((i) => i.food === 'yogurt'))!.id, servings: 1 };
+      set('plan', { ...plan, prep: [], days: Object.fromEntries(Object.keys(plan.days).map((d) => [d, [dinner]])) });
+      layOut();
+      let looked = 0;
+      for (let i = 0; i < 6; i++) {
+        later(1);
+        const day = now().day, tasks = tasksBetween(day, day);
+        const thaw = tasks.find((t) => t.id === `${day}:thaw-now`), lift = tasks.find((t) => t.kind === 'lift'), meal = tasks.find((t) => t.id === `${day}:dinner`);
+        if (!thaw || !lift || lift.minute > meal!.minute) continue;
+        looked++;
+        expect(thaw.minute).toBeGreaterThanOrEqual(lift.minute + lift.minutes);
+        expect(meal!.minute - thaw.minute).toBeGreaterThanOrEqual(45);
+      }
+      expect(looked).toBeGreaterThan(0);
+    });
+    test('is cooked or thrown out when its meal was skipped', () => {
+      const chores = () => range(now().day, get('plan')!.end).flatMap((d) => tasksBetween(d, d)).filter((t) => t.id.includes(':use:'));
+      go({ op: 'done', task: thawing(today)!.id });
+      later(1);
+      expect(chores()).toEqual([]);
+      const plan = get('plan')!;
+      set('plan', { ...plan, days: Object.fromEntries(Object.keys(plan.days).map((d) => [d, []])), prep: [] });
+      layOut();
+      const until = get('thawed')!.yogurt!.until;
+      expect(chores().map((t) => [t.id, t.title])).toEqual([[`${until}:use:yogurt`, 'Use up the raw yogurt']]);
+      go({ op: 'done', task: chores()[0]!.id });
+      layOut();
+      expect(chores()[0]!.status).toBe('done');
+    });
+    test('fish leaves its vacuum pack', () => {
+      const plan = get('plan')!;
+      const steps = () => { const { detail } = thawing(today)!; return detail.type === 'simple' ? detail.steps.join() : ''; };
+      expect(steps()).not.toContain('vacuum');
+      set('plan', { ...plan, foods: { ...plan.foods, yogurt: { ...plan.foods.yogurt!, name: 'Salmon fillets' } } });
+      layOut();
+      expect(steps()).toContain('vacuum');
+    });
+    test('can still be thawed in water when the cooking moved to later', () => {
+      const { day } = now(), plan = get('plan')!, id = 'prep:late';
+      set('profile', { ...person, liftsPerWeek: 0, runsPerWeek: 0, work: null });
+      set('plan', { ...plan, days: {}, recipes: { ...plan.recipes, bowl: { ...Object.values(plan.recipes).find((r) => r.ingredients.some((i) => i.food === 'yogurt'))!, id: 'bowl', batch: true } }, prep: [{ id: 'late', day, title: 'Cook', minutes: 40, recipe: 'bowl', servings: 1, steps: [] }] });
+      layOut();
+      const thaw = () => taskById(`${day}:thaw-now`)?.task;
+      const { task } = taskById(id)!;
+      expect(thaw()!.minute).toBe(task.minute - 75);
+      putTask({ ...task, minute: 20 * 60 });
+      setSystemTime(new Date(Date.now() + (task.minute + 60 - now().minute) * 60_000));
+      layOut();
+      expect(taskById(id)!.task.minute).toBe(20 * 60);
+      expect(thaw()!.minute).toBe(20 * 60 - 75);
+      // Not while they are at work.
+      db.exec('DELETE FROM tasks');
+      clock();
+      set('profile', { ...person, liftsPerWeek: 0, runsPerWeek: 0, work: { days: [2], start: 540, end: 1080 } });
+      layOut();
+      expect(thaw()!.minute).toBeGreaterThanOrEqual(1080);
+      expect(taskById(id)!.task.minute - thaw()!.minute).toBeGreaterThanOrEqual(45);
+    });
+    test('can still be thawed in water the day after', () => {
+      later(1);
+      expect(tasksBetween(dates[0]!, dates[0]!).map((t) => t.id)).toContain(`${dates[0]}:thaw-now`);
+      clock();
+      go({ op: 'done', task: thawing(today)!.id });
+      later(1);
+      expect(tasksBetween(dates[0]!, dates[0]!).map((t) => t.id)).not.toContain(`${dates[0]}:thaw-now`);
+    });
+  });
+  test('the rest of an opened can goes in the fridge, once', () => {
+    const plan = get('plan')!;
+    const can: Food = { ...plan.foods.rice!, key: 'beans', name: 'Beans', packGrams: 400, location: 'pantry', openDays: 4 };
+    const bowl = { ...Object.values(plan.recipes)[0]!, id: 'beans', batch: false, ingredients: [{ food: 'beans', grams: 150, qty: 150, unit: 'g' }], steps: ['Heat.'] };
+    putStock({ key: 'beans', name: 'Beans', amount: 800, location: 'pantry', expires: null, food: can });
+    set('plan', { ...plan, foods: { ...plan.foods, beans: can }, recipes: { ...plan.recipes, beans: bowl }, prep: [], days: Object.fromEntries(dates.slice(0, 4).map((d) => [d, [{ slot: 'dinner' as const, recipe: 'beans', servings: 1 }]])) });
+    layOut();
+    const said = dates.slice(0, 4).map((d) => { const { detail } = taskById(`${d}:dinner`)!.task; return detail.type === 'meal' && detail.steps.some((s) => s.includes('rest of the opened beans')); });
+    // 400 is two and two thirds of them: the first and the third open one.
+    expect(said).toEqual([true, false, true, false]);
+  });
+  test('what is bought frozen for tonight is thawed first', () => {
+    const plan = get('plan')!, day = dates[0]!;
+    const fish: Food = { ...plan.foods.rice!, key: 'fish', name: 'Salmon', packGrams: 400, section: 'Frozen', location: 'freezer', thaw: true };
+    const meal = { ...Object.values(plan.recipes)[0]!, id: 'fish', minutes: 15, batch: false, ingredients: [{ food: 'fish', grams: 200, qty: 200, unit: 'g' }], steps: ['Fry.'] };
+    set('plan', { ...plan, shops: [day], foods: { ...plan.foods, fish }, recipes: { ...plan.recipes, fish: meal }, prep: [], days: { [day]: [{ slot: 'dinner' as const, recipe: 'fish', servings: 1 }] } });
+    layOut();
+    const { detail, minutes } = taskById(`${day}:dinner`)!.task;
+    expect(detail.type === 'meal' && detail.steps).toEqual([expect.stringContaining('first thaw the salmon'), 'Fry.']);
+    expect(minutes).toBe(45);
+    // Still so once it is bought.
+    setSystemTime(new Date(Date.now() + 86_400_000));
+    go({ op: 'done', task: `${day}:shop` });
+    const after = taskById(`${day}:dinner`)!.task.detail;
+    expect(after.type === 'meal' && after.steps).toEqual([expect.stringContaining('first thaw the salmon'), 'Fry.']);
+    clock();
+  });
+  test('a spoonful left in a jar does not make the next one old', () => {
+    const jar: Food = { ...get('plan')!.foods.rice!, key: 'sauce', name: 'Sauce', packGrams: 680, location: 'pantry', openDays: 5 };
+    putStock({ key: 'sauce', name: 'Sauce', amount: 680, location: 'pantry', expires: null, food: jar });
+    consume({ sauce: 678 }, today);
+    buy(jar, 1, today);
+    consume({ sauce: 226 }, addDays(today, 5));
+    expect(get('opened')!.sauce).toBe(addDays(today, 10));
+    dropSpoiled(addDays(today, 6));
+    expect(pantry().find((s) => s.key === 'sauce')!.amount).toBe(456);
+  });
+  test('the date of the last pack does not count for one that keeps', () => {
+    const cheese: Food = { ...get('plan')!.foods.rice!, key: 'cheese', name: 'Cheese', packGrams: 227, location: 'fridge', openDays: 5 };
+    putStock({ key: 'cheese', name: 'Cheese', amount: 227, location: 'fridge', expires: null, food: cheese });
+    consume({ cheese: 200 }, today);
+    buy({ ...cheese, openDays: null }, 1, today);
+    consume({ cheese: 100 }, addDays(today, 5));
+    dropSpoiled(addDays(today, 6));
+    expect(pantry().find((s) => s.key === 'cheese')!.amount).toBe(154);
+  });
+  test('an opened can is good for a few days, a closed one is not touched', () => {
+    const can: Food = { ...get('plan')!.foods.rice!, key: 'beans', name: 'Beans', packGrams: 400, location: 'pantry', openDays: 4 };
+    const beans = () => pantry().find((s) => s.key === 'beans')?.amount;
+    const later = (days: number) => { setSystemTime(new Date(Date.now() + days * 86_400_000)); dropSpoiled(now().day); };
+    putStock({ key: 'beans', name: 'Beans', amount: 800, location: 'pantry', expires: null, food: can });
+    consume({ beans: 100 });
+    expect(get('opened')!.beans).toBe(addDays(today, 4));
+    later(2);
+    consume({ beans: 100 });
+    // Still the same can.
+    expect(get('opened')!.beans).toBe(addDays(today, 4));
+    later(2);
+    expect(beans()).toBe(600);
+    later(1);
+    expect(beans()).toBe(400);
+    expect(get('opened')).toEqual({});
+    clock();
+  });
+  test('what no recipe uses is bought once', () => {
+    const plan = get('plan')!;
+    const tabs: Food = { ...plan.foods.rice!, key: 'glucose', name: 'Glucose tablets', packGrams: 100 };
+    set('plan', { ...plan, foods: { ...plan.foods, glucose: tabs }, extras: ['glucose'] });
+    layOut();
+    const listed = () => { const d = todo('shop')[0]?.detail; return d?.type === 'shop' && d.items.some((i) => i.food === 'glucose'); };
+    expect(listed()).toBe(true);
+    putStock({ key: 'glucose', name: 'Glucose tablets', amount: 100, location: 'pantry', expires: null, food: tabs });
+    layOut();
+    expect(listed()).toBeFalsy();
+  });
+  test('a portion eaten long after it was cooked comes out of the freezer', () => {
+    const plan = get('plan')!;
+    const batch = Object.values(plan.recipes).find((r) => r.batch)!;
+    const far = dates.find((d) => d > addDays(today, 5)) ?? dates.at(-1)!;
+    const eve = addDays(far, -1);
+    const row = () => tasksBetween(eve, eve).find((t) => t.id === `${eve}:thaw`);
+    const put = (storage: string) => { set('plan', { ...plan, recipes: { ...plan.recipes, [batch.id]: { ...batch, storage } }, prep: plan.prep.map((x) => ({ ...x, day: today })), days: { ...plan.days, [far]: [{ slot: 'lunch', recipe: batch.id, servings: 1 }] } }); layOut(); };
+    put('Fridge, four days.');
+    expect(row()).toBeUndefined();
+    put('Three in the fridge, one in the freezer.');
+    expect(row()!.detail).toMatchObject({ thaw: {} });
+  });
+  test('nothing is thawed that is still in the store', () => {
+    const plan = get('plan')!;
+    set('plan', { ...plan, shops: [dates[0]!], foods: { ...plan.foods, yogurt: { ...plan.foods.yogurt!, location: 'freezer', thaw: true } } });
+    layOut();
+    expect(tasksBetween(today, today).map((t) => t.id)).not.toContain(`${today}:thaw`);
+  });
+  test('what is eaten at work is packed before leaving, unless they work at home', () => {
+    const carry = () => tasksBetween(dates[0]!, dates[0]!).find((t) => t.kind === 'carry');
+    const work = { days: [0, 1, 2, 3, 4, 5, 6], start: 540, end: 1080 };
+    for (const atHome of [undefined, true]) { set('profile', { ...person, work: { ...work, atHome } }); layOut(); expect(carry()).toBeUndefined(); }
+    set('profile', { ...person, work: { ...work, atHome: false } });
+    layOut();
+    expect(carry()!.minute + carry()!.minutes).toBeLessThanOrEqual(540);
+    const { detail } = carry()!;
+    expect(detail.type === 'prep' && detail.items.length).toBeGreaterThan(0);
+  });
+  test('what was made to take along is gone, also when it was not eaten', () => {
+    set('profile', { ...person, work: { days: [0, 1, 2, 3, 4, 5, 6], start: 540, end: 1080, atHome: false } });
+    layOut();
+    const carry = tasksBetween(dates[0]!, dates[0]!).find((t) => t.kind === 'carry')!.detail;
+    const id = carry.type === 'prep' ? carry.meals![0]! : '', { detail } = taskById(id)!.task;
+    const [key, n] = Object.entries(detail.type === 'meal' ? detail.use : {})[0]!, has = () => pantry().find((s) => s.key === key)?.amount ?? 0;
+    putStock({ key, name: key, amount: n * 3, location: 'pantry', expires: null, food: get('plan')!.foods[key]! });
+    go({ op: 'skip', task: id });
+    expect(has()).toBeCloseTo(n * 3);
+    go({ op: 'undo', task: id }); go({ op: 'done', task: `${dates[0]}:carry` }); go({ op: 'skip', task: id });
+    expect(has()).toBeCloseTo(n * 2);
+    go({ op: 'undo', task: id });
+    expect(has()).toBeCloseTo(n * 3);
+  });
+  test('with no time before work it is packed the evening before, and only once', () => {
+    const carry = () => tasksBetween(today, dates[1]!).filter((t) => t.id === `${dates[0]}:carry`);
+    set('profile', { ...person, wake: 480, work: { days: [0, 1, 2, 3, 4, 5, 6], start: 510, end: 1080, atHome: false } });
+    layOut();
+    expect(carry().map((t) => [t.day, t.title])).toEqual([[today, 'Pack tomorrow’s food for work']]);
+    go({ op: 'done', task: carry()[0]!.id });
+    setSystemTime(new Date(Date.now() + 86_400_000));
+    layOut();
+    expect(carry().map((t) => [t.day, t.status])).toEqual([[today, 'done']]);
+    clock();
+  });
+  test('too much food makes the coming meals smaller, and too little the ones not cooked yet bigger', () => {
+    const plan = get('plan')!;
+    const kcal = () => get('plan')!.days[dates[0]!]!.reduce((s, m) => s + macrosOf(plan, plan.recipes[m.recipe]!.ingredients, m.servings).kcal, 0);
+    const lunch = () => get('plan')!.days[dates[0]!]!.find((m) => m.slot === 'lunch')!.servings;
+    const before = kcal();
+    resize(0.9, dates[0]!);
+    expect(Math.abs(kcal() / before - 0.9)).toBeLessThan(0.02);
+    expect(lunch()).toBeCloseTo(0.9);
+    resize(1.1 / 0.9, dates[1]!);
+    expect(Math.abs(kcal() / before - 0.9)).toBeLessThan(0.02);
+    set('plan', plan);
+    resize(1.1, dates[0]!);
+    expect(Math.abs(kcal() / before - 1.1)).toBeLessThan(0.02);
+    expect(lunch()).toBe(1);
+  });
+  test('the lunch of a cooking session that was missed becomes that day’s dinner', () => {
+    const plan = get('plan')!;
+    const [lunch, dinner] = ['lunch', 'dinner'].map((s) => plan.days[dates[0]!]!.find((m) => m.slot === s)!.recipe);
+    setSystemTime(new Date(Date.now() + 86_400_000));
+    const moved = carryOver()!;
+    const now = (slot: string) => moved.days[dates[0]!]!.find((m) => m.slot === slot)!.recipe;
+    expect([now('lunch'), now('dinner')]).toEqual([dinner!, lunch!]);
+    clock();
+  });
+  test('portions are not counted on once a meal before has them', () => {
+    const plan = get('plan')!;
+    const box = plan.prep[0]!.recipe!, last = dates.at(-1)!;
+    // Cooked today for the days before, and again on the last evening for its own dinner.
+    set('plan', {
+      ...plan, prep: [{ ...plan.prep[0]!, servings: dates.length - 1 }, { ...plan.prep[0]!, id: 'again', day: last }],
+      days: { ...plan.days, [last]: plan.days[last]!.map((m) => ({ ...m, recipe: m.slot === 'dinner' ? box : plan.days[last]!.find((x) => x.slot === 'dinner')!.recipe })) },
+    });
+    putStock({ key: `portion:${box}`, name: 'Box', amount: dates.length - 1, location: 'fridge', expires: null, food: null });
+    layOut();
+    const at = (id: string) => taskById(id)!.task;
+    expect(at(`${last}:dinner`).minute).toBeGreaterThanOrEqual(at('prep:again').minute + at('prep:again').minutes);
+  });
+  test('a pick-up avoids the days stores are closed', () => {
+    expect(['2026-12-25', '2027-01-01', '2026-11-26', '2026-11-19', '2026-12-24'].map(isHoliday)).toEqual([true, true, true, false, false]);
+  });
+  test('cooking and dinner come after the shop, also once it is done', () => {
+    const plan = get('plan')!;
+    set('profile', { ...person, work: { days: [0, 1, 2, 3, 4, 5, 6], start: 540, end: 1080 } });
+    set('plan', { ...plan, days: { ...plan.days, [today]: [{ slot: 'dinner', recipe: plan.days[dates[0]!]!.find((m) => m.slot === 'dinner')!.recipe, servings: 1 }] } });
+    layOut();
+    const at = (kind: string) => tasksBetween(today, today).find((t) => t.kind === kind)!;
+    const shop = at('shop'), end = shop.minute + shop.minutes;
+    expect(at('prep').minute).toBeGreaterThanOrEqual(end);
+    setSystemTime(new Date(Date.now() + (end - now().minute) * 60_000));
+    go({ op: 'done', task: shop.id });
+    expect(at('prep').minute).toBeGreaterThanOrEqual(end);
+    expect(taskById(`${today}:dinner`)!.task.minute).toBeGreaterThanOrEqual(end);
+    clock();
   });
   test('a finished list is what was bought, and undoing brings all of it back', () => {
     const shop = todo('shop')[0]!;
@@ -704,6 +1336,188 @@ describe('a planned week', () => {
     go({ op: 'undo', task: a });
     expect(taskById(a)!.task).toMatchObject({ title: 'bowl', status: 'todo' });
   });
+  describe('cooked portions', () => {
+    const plan = () => get('plan')!;
+    const id = () => plan().prep[0]!.recipe!, key = () => `portion:${id()}`;
+    const lots = () => { const s = pantry().find((x) => x.key === key()); return s ? lotsOf(s) : []; };
+    const store = (storage: string) => { set('plan', { ...plan(), recipes: { ...plan().recipes, [id()]: { ...plan().recipes[id()]!, storage } } }); layOut(); };
+    const cook = () => go({ op: 'done', task: todo('prep')[0]!.id });
+    afterEach(clock);
+
+    test('go in the freezer when they are for later than the fridge keeps them', () => {
+      store('Four in the fridge, one in the freezer.');
+      cook();
+      expect(lots()).toEqual([{ n: 4, until: addDays(today, 4) }, { n: 1, until: null }]);
+      expect(describeKitchen(today)).toContain(`4.0 good until ${addDays(today, 4)} and 1.0 frozen`);
+      go({ op: 'undo', task: `prep:${plan().prep[0]!.id}` });
+      expect(lots()).toEqual([]);
+    });
+    test('do not go in there for meals that another session is for', () => {
+      store('Four in the fridge, one in the freezer.');
+      const [first] = plan().prep, days = Object.fromEntries(Object.entries(plan().days).map(([d, meals]) => [d, d === dates[0] ? meals.filter((m) => m.slot !== 'lunch') : meals]));
+      const far = range(addDays(today, 6), addDays(today, 7)).map((d) => [d, [{ slot: 'lunch' as const, recipe: id(), servings: 1 }]]);
+      // Lunch on five more days than today's three are for, the last three from a session in between.
+      set('plan', { ...plan(), end: addDays(today, 7), days: { ...days, ...Object.fromEntries(far) }, prep: [{ ...first!, servings: 3 }, { ...first!, id: 'second', day: addDays(today, 4), servings: 3 }] });
+      layOut();
+      cook();
+      expect(lots()).toEqual([{ n: 3, until: addDays(today, 4) }]);
+    });
+    test('what does not freeze is finished instead', () => {
+      store('Fridge, four days. Do not freeze.');
+      cook();
+      set('plan', { ...plan(), days: {} });
+      layOut();
+      const chore = () => tasksBetween(today, dates.at(-1)!).find((t) => t.id.includes(':left:'))!;
+      expect(chore().title).toBe('Finish the box');
+      expect(chore().detail).not.toHaveProperty('ice');
+      // Told once, not every day until it is off.
+      const { day, id: said } = chore();
+      go({ op: 'done', task: said });
+      setSystemTime(new Date(Date.now() + (Date.parse(day) - Date.parse(today)) + 86_400_000));
+      layOut();
+      expect(tasksBetween(addDays(day, 1), dates.at(-1)!).filter((t) => t.id.includes(':left:'))).toEqual([]);
+      clock();
+      for (const [storage, frozen, never] of [['Fridge; none need freezing', false, false], ['Two in the fridge, two in the freezer. Do not refreeze.', true, false], ['Refrigerador, no se congela', false, true], ['Four in the fridge but never in the freezer', false, true]] as const) {
+        expect([storage, isFrozen(storage), isNeverFrozen(storage)]).toEqual([storage, frozen, never]);
+      }
+    });
+    test('skipped, they go off by themselves, and the frozen one stays', () => {
+      store('Four in the fridge, one in the freezer.');
+      cook();
+      go({ op: 'done', task: `${dates[0]}:lunch` });
+      expect(lots()).toEqual([{ n: 3, until: addDays(today, 4) }, { n: 1, until: null }]);
+      dropSpoiled(addDays(today, 5));
+      expect(lots()).toEqual([{ n: 1, until: null }]);
+      expect(pantry().find((s) => s.key === key())).toMatchObject({ amount: 1, location: 'freezer', expires: null });
+    });
+    test('the oldest are eaten first, and new ones do not make old ones last', () => {
+      putPortions(key(), 'Box', [{ n: 1, until: addDays(today, 1) }]);
+      cook();
+      expect(lots()[0]).toEqual({ n: 1, until: addDays(today, 1) });
+      consume({ [key()]: 1 });
+      expect(lots()).toEqual([{ n: 5, until: addDays(today, 4) }]);
+    });
+    test('that no meal needs are frozen before they go off', () => {
+      cook();
+      set('plan', { ...plan(), days: { ...plan().days, [dates[0]!]: [], [dates[1]!]: [], [dates[2]!]: [] } });
+      layOut();
+      const left = () => tasksBetween(today, addDays(today, 6)).filter((t) => t.id.includes(':left:'));
+      expect(left().map((t) => [t.day, t.kind])).toEqual([[addDays(today, 3), 'freeze']]);
+      go({ op: 'done', task: left()[0]!.id });
+      expect(lots().at(-1)!.until).toBeNull();
+      expect(left().map((t) => t.status)).toEqual(['done']);
+    });
+    test('there already, less is cooked', () => {
+      putPortions(key(), 'Box', [{ n: 2, until: addDays(today, 4) }]);
+      const before = plan().prep[0]!.servings;
+      expect(useUp()!.prep[0]!.servings).toBe(before - 2);
+      putPortions(key(), 'Box', [{ n: before, until: null }]);
+      expect(useUp()!.prep).toEqual([]);
+      // Meant for a day before the session, they change nothing.
+      putPortions(key(), 'Box', []);
+      expect(useUp()).toBeNull();
+    });
+    test('meals that a trip takes the place of are not cooked for', () => {
+      const before = plan().prep[0]!.servings, gone = dates.slice(-2);
+      set('plan', { ...plan(), days: Object.fromEntries(Object.entries(plan().days).filter(([d]) => !gone.includes(d))) });
+      expect(['Thin-sliced chicken breast', 'Sliced turkey breast'].map((name) => isRaw({ ...food('x', 400), name, section: 'Meat', shelfLifeDays: 2 }))).toEqual([true, false]);
+      const less = useUp()!;
+      expect(less.prep.map((x) => x.servings)).toEqual([before - 2]);
+      // The steps were written for more.
+      const full = plan();
+      set('plan', less);
+      layOut();
+      const { detail } = todo('prep')[0]!;
+      expect(detail.type === 'prep' && detail.steps[0]).toContain(`${before - 2} portions now`);
+      set('plan', full);
+      // Meat that is there already is cooked, and the rest frozen.
+      set('plan', { ...plan(), foods: { ...plan().foods, rice: { ...plan().foods.rice!, thaw: true } } });
+      buy(plan().foods.rice!, 2, today);
+      expect(useUp()).toBeNull();
+    });
+    test('planned from, they have to be good that day', () => {
+      const box = plan().recipes[id()]!, a = answer(dates, today);
+      for (const d of a.days) for (const m of d.meals) if (m.slot === 'lunch') m.recipe = key();
+      a.prep = [];
+      const say = (l: { n: number; until: string | null }[]) => problems(a, { ...asked, portions: new Map([[key(), { recipe: box, lots: l }]]) }).filter((w) => w.includes('still good'));
+      expect(say([{ n: dates.length, until: null }])).toEqual([]);
+      expect(say([{ n: dates.length, until: dates[1]! }])).toHaveLength(dates.length - 2);
+    });
+  });
+  test('one meal at a time, also on the first day', () => {
+    const a = answer(dates, today), meal = { slot: 'dinner' as const, recipe: 'bowl', servings: 1 };
+    a.days.unshift({ date: today, meals: [meal, { ...meal }] });
+    expect(problems(a, { ...asked, first: ['dinner'] }).join()).toContain('more than one dinner');
+  });
+  test('what is eaten at work is not cooked that morning', () => {
+    const a = answer(dates, today);
+    a.recipes.find((r) => r.id === 'bowl')!.minutes = 25;
+    expect(problems(a, { ...asked, packed: () => ['snack'] }).join()).toContain('snack is eaten at work');
+    expect(problems(a, { ...asked, packed: () => ['lunch'] }).join()).not.toContain('eaten at work');
+  });
+  test('cooking that needs a shop put off waits for it', () => {
+    const cooking = () => tasksBetween(today, today).filter((t) => t.kind === 'prep').length;
+    expect(cooking()).toBe(1);
+    const out = go({ op: 'skip', task: `${today}:shop` });
+    expect(cooking()).toBe(0);
+    // Tomorrow's lunch would have been one of them.
+    expect(out.missing).toContain('box');
+    putStock({ key: 'rice', name: 'rice', amount: 9000, location: 'pantry', expires: null, food: get('plan')!.foods.rice! });
+    layOut();
+    expect(cooking()).toBe(1);
+  });
+  test('a meal can be swapped for something cooked already, and says so when it cannot', () => {
+    const id = get('plan')!.prep[0]!.recipe!, task = `${dates[0]}:dinner`;
+    putPortions(`portion:${id}`, 'box', [{ n: 2, until: dates[3]! }]);
+    const swap = (food: string, grams: number) => ({ op: 'swap' as const, task, name: 'Box', minutes: 5, foods: [], ingredients: [{ food, grams, qty: 1, unit: 'x' }], steps: [] });
+    expect(apply([swap('nothing', 100)]).refused).toHaveLength(1);
+    expect(apply([swap(`portion:${id}`, 1)]).refused).toEqual([]);
+    expect(taskById(task)!.task).toMatchObject({ title: 'box', detail: { use: { [`portion:${id}`]: 1 } } });
+  });
+  test('a shop put off says what is lacking until then', () => {
+    const plan = get('plan')!;
+    set('plan', { ...plan, prep: [] });
+    layOut();
+    const out = go({ op: 'skip', task: todo('shop')[0]!.id });
+    expect(out.isLate).toBe(true);
+    expect(out.missing).toContain('yogurt');
+    putStock({ key: 'yogurt', name: 'yogurt', amount: 9000, location: 'fridge', expires: null, food: plan.foods.yogurt! });
+    putStock({ key: 'rice', name: 'rice', amount: 9000, location: 'pantry', expires: null, food: plan.foods.rice! });
+    go({ op: 'undo', task: `${today}:shop` });
+    expect(go({ op: 'skip', task: `${today}:shop` }).missing).toEqual([]);
+  });
+  test('a meal ticked off that was something else counts once', () => {
+    go({ op: 'done', task: `${dates[0]}:breakfast` });
+    apply([{ op: 'ate', task: `${dates[0]}:breakfast`, name: 'Burrito', macros: { kcal: 900, protein: 40, carbs: 90, fat: 40 }, used: [] }]);
+    expect(tasksBetween(dates[0]!, dates[0]!).filter((t) => t.status === 'done').map((t) => t.title)).toEqual(['Burrito']);
+  });
+  test('before a night shift there is time to shop, cook and pack, and not to train', () => {
+    setSystemTime(new Date(`${today}T10:00:00-08:00`));
+    set('profile', { ...person, wake: 960, sleepNeed: 450, work: { days: [0, 1, 2, 3, 4, 5, 6], start: 1140, end: 450, atHome: false } });
+    const plan = get('plan')!;
+    set('plan', { ...plan, days: { ...plan.days, [today]: [{ slot: 'dinner', recipe: plan.prep[0]!.recipe!, servings: 1 }] } });
+    layOut();
+    const on = (kind: string) => tasksBetween(today, today).find((t) => t.kind === kind);
+    expect(on('lift') ?? on('run')).toBeUndefined();
+    const order = ['shop', 'prep', 'carry'].map((k) => on(k)!.minute);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(on('carry')!.minute).toBeLessThan(1140);
+  });
+  test('what is still frozen on the day it is cooked goes in cold water', () => {
+    const plan = get('plan')!, yogurt: Food = { ...plan.foods.yogurt!, location: 'freezer', section: 'Meat', thaw: true };
+    // The plan wants the next pack fresh, and there is some of the last one in the freezer.
+    set('plan', { ...plan, shops: [], prep: [{ ...plan.prep[0]!, day: today, recipe: plan.days[dates[0]!]!.find((m) => m.slot === 'dinner')!.recipe }] });
+    putStock({ key: 'yogurt', name: 'Yogurt', amount: 9000, location: 'freezer', expires: null, food: yogurt });
+    layOut();
+    expect(taskById(`${today}:thaw-now`)?.task.title).toBe('Thaw the yogurt');
+    expect(taskById(`${today}:thaw`)?.task.title).toBe('Thaw the yogurt');
+  });
+  test('a store far away takes longer to get to', () => {
+    const shop = () => todo('shop')[0]!.minutes, near = shop();
+    set('profile', { ...get('profile')!, toStore: 60 });
+    layOut();
+    expect(shop()).toBe(near + 100);
+  });
   test('nothing on a day overlaps training', () => {
     for (const day of dates) {
       const list = tasksBetween(day, day);
@@ -769,14 +1583,197 @@ describe('training on another day', () => {
   });
 });
 
+describe('a day around work', () => {
+  const day = '2026-12-22', lift = { lift: true, run: null };
+  const on = (p: Partial<Profile>, minutes = 60) => { const q = { ...person, ...p }; return dayShape(q, day, minutes ? lift : undefined, minutes, bedtime(q)); };
+  const works = (start: number, end: number) => ({ days: [1, 2, 3, 4, 5], start, end });
+  test('a morning workout ends in time for work, or waits until after it', () => {
+    const s = on({ train: 'morning', wake: 360, work: works(480, 1020) });
+    expect(s.train! + 60).toBeLessThanOrEqual(435);
+    expect(s.breakfast).toBeLessThan(480);
+    expect(on({ train: 'morning', wake: 420, work: works(480, 1020) }).train).toBeGreaterThan(1020);
+  });
+  test('a long one has breakfast before it', () => {
+    const s = on({ train: 'morning', work: null }, 120);
+    expect(s.train! - s.breakfast).toBeGreaterThanOrEqual(60);
+  });
+  test('dinner is at home after a late day, and cooking comes before a late shift', () => {
+    expect(on({ work: works(600, 1200) }, 0).dinner).toBeGreaterThanOrEqual(1230);
+    const s = on({ wake: 540, work: works(900, 1380) }, 0);
+    expect(s.shop).toBeLessThan(900);
+    expect(s.cook).toBeLessThan(900);
+    // Before a day they keep free it comes right after work.
+    expect(on({ work: works(480, 780), noTrain: [new Date(`${addDays(day, 1)}T12:00:00Z`).getUTCDay()] }, 0).cook).toBe(795);
+  });
+  test('after a long run in the morning there is something to eat right away', () => {
+    const s = dayShape({ ...person, train: 'morning', wake: 360, work: null }, day, { lift: false, run: 'long' }, 120, 1320);
+    expect(s.breakfast).toBeLessThan(s.train!);
+    expect(s.snack).toBe(s.train! + 140);
+  });
+  test('after a night shift bed waits until they are home', () => {
+    expect(on({ wake: 960, work: works(1140, 450), sleepNeed: 450 }, 0).home).toBe(1440 + 450 + 25);
+    expect(on({ work: works(540, 1020) }, 0).home).toBe(0);
+  });
+  test('someone far too light runs short, and after breakfast', () => {
+    const light = { train: 'morning' as const, wake: 360, work: null, weightKg: 48, heightCm: 170, runsPerWeek: 7, limits: { gentle: true, noDeficit: true, extraKcal: 0, maxProtein: null, maxCarbs: null } };
+    const s = on(light, 30);
+    expect(s.breakfast).toBeLessThan(s.train!);
+    expect(runDetail('easy', { ...person, ...light }, 70, 360).meters).toBeLessThan(4200);
+    expect([48, 52, 65].map((weightKg) => needsClearance({ ...light, weightKg }))).toEqual([true, false, false]);
+    expect(runDetail('easy', { ...person, ...light, weightKg: 65 }, 70, 360).meters).toBeGreaterThan(8000);
+  });
+  test('who is pregnant or on warfarin hears what to look after', () => {
+    const p: Profile = { ...person, sex: 'female' };
+    expect(headsUp(p)).toEqual([]);
+    expect(headsUp({ ...p, notes: ['20 weeks pregnant'] })[0]).toContain('prenatal');
+    expect(headsUp({ ...p, aim: 'I want to get pregnant next year' })).toEqual([]);
+    expect(headsUp({ ...p, notes: ['Takes warfarin'] })[0]).toContain('INR');
+    expect(headsUp({ ...p, notes: ['Takes warfarin'], off: ['food'] })).toEqual([]);
+    const told = (note: string, plan: Plan | null = null) => needs({ ...person, notes: [note] }, '2026-12-22', plan).join();
+    const greens = { foods: { broccoli: { name: 'Frozen broccoli' }, rice: { name: 'Rice' } }, recipes: { bowl: { ingredients: [{ food: 'broccoli', grams: 90 }, { food: 'rice', grams: 80 }] } }, days: { a: [{ slot: 'dinner', recipe: 'bowl', servings: 1 }], b: [{ slot: 'dinner', recipe: 'bowl', servings: 1 }] } } as unknown as Plan;
+    expect(told('Takes warfarin', greens)).toContain('That was 90 g of broccoli a day.');
+    const teen = { ...person, birthYear: 2010, goal: 'lose' as const };
+    expect(describePerson(teen, '2026-12-22')).toContain('Goal: maintain.');
+    expect(targets(teen, '2026-12-22').kcal).toBeGreaterThan(targets({ ...teen, birthYear: 2008, goal: 'maintain' }, '2026-12-22').kcal);
+    expect(told('Plays the cello')).toBe('');
+    expect(told('Takes warfarin')).toContain('Vitamin K');
+    expect(told('Gout')).toContain('170 g of meat');
+    expect(targets({ ...person, notes: ['Gout'] }, '2026-12-22').protein).toBe(128);
+    expect(told('low phosphorus diet')).toContain('phos');
+  });
+  test('blood sugar that can fall is checked at bedtime, and fast sugar comes along to work', () => {
+    clock();
+    db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM workouts; DELETE FROM applied; DELETE FROM pantry');
+    set('program', defaultProgram('lb'));
+    const steps = (limits: Profile['limits']) => { set('profile', { ...person, limits }); layOut(); const { detail } = tasksBetween(now().day, addDays(now().day, 1)).find((t) => t.kind === 'sleep')!; return detail.type === 'simple' ? detail.steps : []; };
+    expect(steps(undefined)).toHaveLength(3);
+    expect(steps({ gentle: false, eatFirst: true, noDeficit: false, extraKcal: 0, maxProtein: null, maxCarbs: null })[0]).toContain('Check your sugar');
+    const up = tasksBetween(now().day, addDays(now().day, 1)).findLast((t) => t.kind === 'wake')!;
+    expect(up.detail.type === 'simple' && up.detail.steps[0]).toContain('before you drive');
+    const { id, day } = tasksBetween(now().day, now().day).find((t) => t.kind === 'sleep')!;
+    act({ id: 'earlier', at: Date.now(), op: 'move', task: id, minute: 20 * 60, day });
+    expect(taskById(id)!.task.note).toBe('Lights out at 8:40 PM');
+  });
+  test('whoever must not train on an empty stomach has breakfast first', () => {
+    const limits = { gentle: false, eatFirst: true, noDeficit: false, extraKcal: 0, maxProtein: null, maxCarbs: null };
+    for (const work of [null, works(540, 1020), works(360, 870)]) {
+      const s = on({ train: 'morning', wake: 360, work, limits }, 30);
+      expect(s.train! - s.breakfast).toBeGreaterThanOrEqual(45);
+    }
+  });
+  test('up in time for work', () => {
+    expect(riseFor(390, works(360, 870))).toBe(300);
+    expect(riseFor(390, works(540, 1020))).toBe(390);
+    expect(riseFor(960, works(1140, 450))).toBe(960);
+    // A new job begins when it begins.
+    set('tz', 'America/Los_Angeles');
+    setSystemTime(new Date('2026-12-22T20:00:00Z'));
+    set('profile', { ...person, wake: 540, work: works(1020, 60) });
+    changeProfile({ work: works(540, 1020)!, wake: 420, workFrom: '2026-12-24' });
+    const starts = (d: string) => { const { work, wake } = personOn(get('profile')!, d); return [work!.start, wake]; };
+    expect(['2026-12-22', '2026-12-23', '2026-12-24'].map(starts)).toEqual([[1020, 540], [1020, 540], [540, 420]]);
+    changeProfile({ work: works(600, 1020)! });
+    expect(starts('2026-12-22')).toEqual([600, 420]);
+    clock();
+    // And not on a day off.
+    const early = { ...person, work: works(360, 870) };
+    expect(['2026-12-24', '2026-12-26'].map((d) => personOn(early, d).wake)).toEqual([300, 390]);
+  });
+  test('a day can have hours of its own, and an office is closed on a holiday', () => {
+    set('profile', { ...person });
+    changeProfile({ work: { days: [1, 2, 3, 4], start: 540, end: 1080, atHome: false, other: [{ days: [5], start: 480, end: 780 }] } });
+    const p = get('profile')!, on = (d: string) => personOn(p, d).work;
+    expect(p.work!.days).toEqual([1, 2, 3, 4, 5]);
+    expect([on('2026-12-17')!.end, on('2026-12-18')!.end, on('2026-12-19')]).toEqual([1080, 780, null]);
+    expect(on('2026-12-25')).toBeNull();
+    for (const days of [[4, 5, 6], [1, 3, 5]]) expect(personOn({ ...p, work: { ...p.work!, days } }, '2026-12-25').work).not.toBeNull();
+    // Lunch is packed on the short day, and dinner is not.
+    const friday = personOn(p, '2026-12-18'), s = dayShape(friday, '2026-12-18', undefined, 0, 1350);
+    expect(SLOTS.filter((slot) => isAtWork(friday, s, slot))).toEqual(['lunch']);
+  });
+  test('after a shift past midnight they sleep in', () => {
+    const bar = { ...person, wake: 390, work: { days: [3, 4], start: 1020, end: 1500, atHome: false } };
+    // Tuesday, Wednesday, and the mornings after both shifts.
+    expect(['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26'].map((d) => personOn(bar, d).wake)).toEqual([390, 390, 580, 580, 390]);
+    // Whoever gets up late already does as they said.
+    expect(personOn({ ...bar, wake: 540 }, '2026-12-24').wake).toBe(540);
+  });
+  test('it keeps its shape once they have trained', () => {
+    db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM workouts; DELETE FROM applied; DELETE FROM pantry');
+    set('tz', 'UTC');
+    set('profile', { ...person, train: 'morning', runsPerWeek: 0 });
+    set('program', defaultProgram('lb'));
+    setSystemTime(new Date(`${day}T06:00:00Z`));
+    set('asked', { [day]: { lift: true } } as never);
+    layOut();
+    const eggs = { id: 'eggs', name: 'Eggs', minutes: 10, batch: false, ingredients: [], steps: [], serve: '', storage: '' };
+    set('plan', { start: day, end: day, store: { name: '', address: '', why: '' }, market: null, shops: [], foods: {}, recipes: { eggs }, days: { [day]: [{ slot: 'breakfast', recipe: 'eggs', servings: 1 }] }, prep: [] });
+    layOut();
+    const breakfast = () => taskById(`${day}:breakfast`)!.task.minute;
+    const before = taskById(`${day}:lift`)!.task, planned = breakfast();
+    expect(planned).toBeGreaterThan(before.minute + 30);
+    act({ id: 'x', at: Date.now(), op: 'done', task: before.id, lift: { startedAt: Date.now(), endedAt: Date.now(), exercises: [{ name: 'Squat', weight: 45, target: 5, reps: [5, 5, 5, 5, 5] }] } });
+    layOut();
+    expect(taskById(before.id)!.task.status).toBe('done');
+    expect(breakfast()).toBe(planned);
+    clock();
+  });
+});
+
+describe('training around a life', () => {
+  test('five lifts and a race still leave a hard run every week', () => {
+    const race = (day: string) => ({ left: Math.round((Date.parse('2027-03-07') - Date.parse(day)) / 86_400_000), since: null, off: 0, easy: 0 });
+    for (const runs of [4, 5, 6]) {
+      const days = [...planTraining({ ...person, liftsPerWeek: 5, runsPerWeek: runs }, '2026-12-28', 28, new Map(), new Map(), () => false, race).values()];
+      for (const w of [0, 1, 2, 3]) expect(days.slice(w * 7, w * 7 + 7).filter((s) => s.run === 'quality')).toHaveLength(1);
+      if (runs > 4) expect(days.filter((s) => s.lift)).toHaveLength(20);
+    }
+  });
+  const week = (p: Partial<Profile>) => planTraining({ ...person, ...p }, '2026-12-21', 14, new Map(), new Map());
+  test('days they rule out have none, and the long run moves', () => {
+    const days = [...week({ noTrain: [6] })];
+    expect(days.filter(([d]) => new Date(`${d}T00:00:00Z`).getUTCDay() === 6).every(([, s]) => !s.lift && !s.run)).toBe(true);
+    expect(days.some(([, s]) => s.run === 'long')).toBe(true);
+    expect([...week({ noTrain: [0, 6] })].some(([, s]) => s.run === 'long')).toBe(true);
+  });
+  test('someone who weighs too little to train much runs three days at most, and never long', () => {
+    const limits = { gentle: true, noDeficit: true, extraKcal: 0, maxProtein: null, maxCarbs: null };
+    const p = { limits, weightKg: 50, heightCm: 172, runsPerWeek: 7, liftsPerWeek: 0 };
+    const runs = [...week(p)].map(([, s]) => s.run);
+    expect(runs.filter(Boolean).length).toBeLessThanOrEqual(6);
+    expect(runs).not.toContain('long');
+    expect(targets({ ...person, ...p, goal: 'maintain' }, '2026-12-21').kcal).toBeGreaterThan(targets({ ...person, ...p, goal: 'maintain', limits: undefined }, '2026-12-21').kcal);
+  });
+  test('a day between runs for whoever is new to it, and all of them get done', () => {
+    const runs = [...week({ newRunner: true, weeklyRunKm: 0, runsPerWeek: 3, liftsPerWeek: 0 })].map(([, s]) => !!s.run);
+    expect(runs.some((r, i) => r && runs[i + 1])).toBe(false);
+    expect(runs.slice(7).filter(Boolean).length).toBeGreaterThanOrEqual(3);
+  });
+  test('nothing hard the day before the long run', () => {
+    for (const runsPerWeek of [3, 4, 5, 6]) {
+      const days = [...week({ runsPerWeek, liftsPerWeek: 5 })].map(([, s]) => s.run);
+      expect(days).toContain('quality');
+      days.forEach((run, i) => { if (run === 'long' && i) expect(days[i - 1]).not.toBe('quality'); });
+    }
+  });
+  test('nothing hard for someone who has to take it easy', () => {
+    const limits = { gentle: true, noDeficit: false, extraKcal: 0, maxProtein: null, maxCarbs: null };
+    expect([...week({})].some(([, s]) => s.run === 'quality')).toBe(true);
+    expect([...week({ limits })].some(([, s]) => s.run === 'quality')).toBe(false);
+  });
+});
+
 test('every way of training fits the day', () => {
   for (const train of ['morning', 'midday', 'evening'] as const) for (const wake of [300, 390, 480]) for (const work of [person.work, null]) {
     const p = { ...person, train, wake, work };
     const bed = wake + 1440 - 495;
     const s = dayShape(p, '2026-12-22', { lift: true, run: null }, 60, bed);
     expect(s.breakfast).toBeLessThan(s.lunch);
-    expect(s.lunch).toBeLessThan(s.snack);
-    expect(s.snack).toBeLessThan(s.dinner);
+    // Up long before lunch, the snack comes first.
+    expect(s.breakfast).toBeLessThan(s.snack);
+    expect(s.snack).not.toBe(s.lunch);
+    if (s.lunch - s.breakfast <= 420) expect(s.lunch).toBeLessThan(s.snack);
+    expect(Math.max(s.snack, s.lunch)).toBeLessThan(s.dinner);
     expect(s.dinner).toBeLessThanOrEqual(bed - 90);
   }
 });
@@ -902,7 +1899,8 @@ describe('files', async () => {
 
 describe('a trip', async () => {
   const T = await import('../src/trips.ts');
-  const { awayProblems } = await import('../src/away.ts');
+  const away = await import('../src/away.ts');
+  const awayProblems = (...asked: Parameters<typeof away.awayProblems>) => { const { fatal, minor } = away.awayProblems(...asked); return [...fatal, ...minor]; };
   const { lastName } = await import('../src/progress.ts');
   const macros = { kcal: 600, protein: 45, carbs: 50, fat: 20 };
   const noon = (day: string) => new Date(`${day}T20:00:00Z`);
@@ -925,6 +1923,36 @@ describe('a trip', async () => {
   });
   afterEach(() => { clock(); });
 
+  test('someone who works nights is up by day there, and shops in the evening they are back', () => {
+    const nights: Profile = { ...person, wake: 960, work: { days: [1, 2, 3, 4], start: 1140, end: 450 } };
+    T.putTrip({ ...trip, forWork: true });
+    expect(T.personOn(nights, trip.leave)).toMatchObject({ wake: 960, work: null });
+    expect(T.personOn(nights, '2026-12-25')).toMatchObject({ wake: 450, work: { start: 540, end: 1020 } });
+    expect(T.personOn(nights, '2026-12-28')).toMatchObject({ wake: 960, work: { start: 1140 } });
+    expect(dayShape(person, trip.back, undefined, 0, 1350).shop).toBe(17 * 60 + 15);
+  });
+  test('the shop on the way back waits until they are home, and until the next day when that is late', () => {
+    const shops = () => range('2026-12-26', '2026-12-28').filter((d) => kinds(d).includes('shop'));
+    const back = (home: number) => { set('trips', [{ ...trip, id: 't', home }]); layOut(); return tasksBetween(trip.back, trip.back).find((t) => t.kind === 'shop')?.minute; };
+    set('plan', { ...get('plan')!, shops: [trip.back] });
+    setSystemTime(noon(trip.back));
+    expect(back(19 * 60)).toBe(19 * 60 + 15);
+    expect(back(22 * 60)).toBeUndefined();
+    expect(shops()).toEqual(['2026-12-28']);
+    // The kitchen is empty until then.
+    set('plan', { ...get('plan')!, shops: ['2026-12-28'], days: { ...get('plan')!.days, '2026-12-28': [{ slot: 'dinner', recipe: 'bowl', servings: 1 }] } });
+    layOut();
+    expect(tasksBetween('2026-12-28', '2026-12-28').filter((t) => t.kind === 'meal').map((t) => t.title)).toEqual(['Buy breakfast', 'Buy lunch', 'Buy a snack', 'bowl']);
+  });
+  test('nothing is to do at home before they are there', () => {
+    const plan = get('plan')!;
+    set('trips', [{ ...trip, id: 't', home: 19 * 60 }]);
+    putPortions('portion:bowl', 'bowl', [{ n: 2, until: trip.back }]);
+    set('plan', { ...plan, recipes: { ...plan.recipes, bowl: { ...plan.recipes.bowl!, batch: true, storage: 'Fridge, do not freeze.' } }, days: {} });
+    setSystemTime(noon(trip.back));
+    layOut();
+    expect(tasksBetween(trip.back, trip.back).find((t) => t.kind === 'freeze')!.minute).toBe(19 * 60 + 15);
+  });
   test('stops the kitchen, the shop and the barbell until they are back', () => {
     layOut();
     expect(kinds('2026-12-25')).toContain('prep');
@@ -1020,7 +2048,6 @@ describe('a race', async () => {
   const R = await import('../src/races.ts');
   const G = await import('../src/goals.ts');
   const { bedtime: bed } = await import('../src/body.ts');
-  const { personOn } = await import('../src/trips.ts');
   const race = { id: 'r', name: '7.5 mile race', day: '2027-07-17', start: 480, meters: 12_070, target: null, sure: true };
   const runner = { ...person, weeklyRunKm: 0 };
   const run = (day: string, meters: number) => ({ kind: 'run' as const, day, data: { meters } });
@@ -1084,7 +2111,7 @@ describe('a race', async () => {
   });
   test('its day is laid out around the start', () => {
     reset('2027-07-14');
-    set('profile', { ...runner, wake: 540 });
+    set('profile', { ...runner, wake: 540, work: null });
     G.putRace(race);
     layOut();
     const day = tasksBetween(race.day, race.day);
@@ -1108,7 +2135,9 @@ describe('a race', async () => {
       expect(easy!.meters).toBeGreaterThanOrEqual(1609);
       expect(hard!.steps.length).toBeGreaterThan(3);
       if (week.long) { const long = R.buildRun('long', runner, { race: timed, week }, 390); expect(long.steps.reduce((s, x) => s + x.meters!, 0)).toBe(week.long); }
-      if (week.phase === 'pace') expect(hard!.steps.some((s) => s.cue.includes('8:00 a mile'))).toBe(true);
+      // Once in a week, in the long run or in the one that is short and hard.
+      const paced = [hard!, ...(week.long ? [R.buildRun('long', runner, { race: timed, week }, 390)] : [])].filter((r) => r.steps.some((s) => s.cue.includes('8:00 a mile')));
+      if (week.phase === 'pace') expect(paced.length).toBe(1);
     }
   });
   test('two races: the one that asks more leads, and each has its own week', () => {
@@ -1143,6 +2172,29 @@ describe('a race', async () => {
     expect(R.races()[0]).toMatchObject({ name: '10K', start: 480, target: 3000 });
     apply([{ op: 'cancelRace', race: R.races()[0]!.id }]);
     expect(R.races()).toEqual([]);
+  });
+});
+
+describe('learning to run', async () => {
+  const { firstRun, firstRuns, walk, walksFirst } = await import('../src/training.ts');
+  const ran = (meters: number, seconds: number) => ({ day: '2026-12-22', kind: 'run', data: { meters, seconds } }) as never;
+  test('only for someone who said they do not run, until they can', () => {
+    expect(firstRuns({ weeklyRunKm: 0 }, [])).toBeNull();
+    const p = { weeklyRunKm: 0, newRunner: true };
+    expect(firstRuns(p, [])).toBe(0);
+    expect(firstRuns(p, [ran(2500, 1500)])).toBe(1);
+    expect(firstRuns(p, [ran(5000, 1800)])).toBeNull();
+    expect(firstRuns(p, Array(18).fill(ran(2500, 1500)))).toBeNull();
+    // Walks come first for whoever has to be careful, and stay for a heart.
+    const limits = { gentle: true, noDeficit: false, extraKcal: 0, maxProtein: null, maxCarbs: null };
+    expect([walksFirst(p), walksFirst({ ...p, limits }), walksFirst({ ...p, limits, aim: 'Had a stent two years ago.' })]).toEqual([0, 6, Infinity]);
+    expect(firstRuns({ ...p, limits, aim: 'Had a stent two years ago.' }, Array(40).fill(ran(2500, 1500)))).toBe(40);
+    expect(walk(0, 'imperial').steps.map((x) => x.label)).toEqual(['Walk', 'Brisk walk', 'Walk']);
+  });
+  test('it starts with a minute, and ends at half an hour', () => {
+    const run = (n: number) => firstRun(n, 'metric').steps.filter((x) => x.kind === 'steady').map((x) => x.seconds);
+    expect(run(0)).toEqual(Array(8).fill(60));
+    expect(run(17)).toEqual([900, 900]);
   });
 });
 
@@ -1216,6 +2268,17 @@ describe('runs', async () => {
     expect(r.longest!.id).toBe('a');
     expect(r.runs[0]).toMatchObject({ id: 'b', name: expect.stringContaining('un') });
     expect(r.togo).toBeGreaterThan(5000);
+  });
+  test('one that was deleted stays deleted, and a flight does not double what there is', () => {
+    const run = { id: 'apple:1', startedAt: at(1380), endedAt: at(1410), meters: 4900, seconds: 1800 };
+    act({ id: 'm', at: at(1410), op: 'run', run: { ...run, id: undefined, points: [] } as never });
+    logRun(run);
+    set('tz', 'Europe/Paris');
+    logRun({ ...run, id: 'apple:other app' }); logRun(run);
+    expect(workoutsSince('').map((w) => w.id)).toEqual(['m']);
+    act({ id: 'd', at: at(1420), op: 'drop', key: 'm' });
+    logRun(run);
+    expect(workoutsSince('')).toEqual([]);
   });
   test('said in words, and nonsense is left out', () => {
     apply([{ op: 'run', meters: 4989, seconds: 1800, day: '2026-12-21', treadmill: true, incline: null, hr: null, kcal: null }, { op: 'run', meters: -4, seconds: 0, day: '2026-12-22', treadmill: true, incline: null, hr: null, kcal: null }]);
@@ -1368,6 +2431,14 @@ describe('only what they need', () => {
     expect(get('profile')).toMatchObject({ off: [], weightKg: 82 });
     expect(changeProfile({ shopDay: 3 })).toBeNull();
   });
+  test('the phone never gets half a day or a minute, which it cannot read', () => {
+    set('profile', person);
+    changeProfile({ liftsPerWeek: 3.5, runsPerWeek: 9, wake: 390.4, shopDay: 2.2, work: { days: [1, 2.5, 3], start: 540.5, end: 1020 } });
+    expect(get('profile')).toMatchObject({ liftsPerWeek: 4, runsPerWeek: 7, wake: 390, shopDay: 2, work: { days: [1, 3], start: 541, end: 1020 } });
+  });
+  test('what comes in again is known by its id', () => {
+    expect([once('a message'), once('a message')]).toEqual([true, false]);
+  });
   test('turning food off drops the plan', () => {
     set('profile', person);
     set('plan', { start: '2026-12-21', end: '2026-12-27', store: { name: '', address: '', why: '' }, shops: [], foods: {}, recipes: {}, days: {}, prep: [] });
@@ -1398,7 +2469,7 @@ describe('only what they need', () => {
   });
   test('exercise of their own still takes food', () => {
     const idle = { ...person, liftsPerWeek: 0, runsPerWeek: 0 };
-    expect(targets({ ...idle, exerciseDays: 6 }, '2026-12-22')).toEqual(targets(person, '2026-12-22'));
+    expect(targets({ ...idle, exerciseDays: 6 }, '2026-12-22')).toEqual(targets({ ...person, weeklyRunKm: 0 }, '2026-12-22'));
     expect(targets(idle, '2026-12-22').kcal).toBeLessThan(targets(person, '2026-12-22').kcal);
   });
 });

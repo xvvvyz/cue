@@ -1,6 +1,6 @@
-import { db, healthSince, patchHealth, putTask, putWeight, putWorkout, setUndo, taskById, tz, weighIns, workoutsSince } from './db.ts';
+import { db, healthSince, once, patchHealth, putTask, putWeight, putWorkout, setUndo, taskById, tz, weighIns, workoutsSince } from './db.ts';
 import { isWeight, weigh } from './actions.ts';
-import { knownRun } from './runs.ts';
+import { knownRun, overlaps } from './runs.ts';
 import { dayOf, today as dayNow } from './now.ts';
 import { layOut } from './tasks.ts';
 import { addDays, civil, monday, weeksTo } from './time.ts';
@@ -24,8 +24,8 @@ export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, clim
   if (!(endedAt > startedAt + 5 * 60_000)) return;
   const day = dayOf(startedAt);
   // Recorded by Cue too, or by two apps.
-  if (knownRun(day, { startedAt, endedAt, seconds, hr, kcal })) return;
-  if (!db.query('INSERT OR IGNORE INTO applied VALUES (?, ?)').run(id, Date.now()).changes) return;
+  const isNew = once(id);
+  if (knownRun(day, { startedAt, endedAt, seconds, hr, kcal }) || !isNew) return;
   const task = taskById(`${day}:run`)?.task;
   const type = task?.detail.type === 'run' ? task.detail.run : 'easy';
   putWorkout({ id, day, kind: 'run', name: task?.title ?? words().run.any, startedAt, endedAt, data: { startedAt, endedAt, meters, seconds, points: [], run: type, hr, kcal, climb } });
@@ -38,7 +38,7 @@ type WatchWorkout = { id: string; type: string; name: string; startedAt: number;
 function logOther({ id, type, name, startedAt, endedAt, seconds, meters, hr, kcal }: WatchWorkout) {
   if (!(endedAt > startedAt + 5 * 60_000)) return;
   const day = dayOf(startedAt);
-  if (type === STRENGTH && workoutsSince(day, 'lift', day).length) return;
+  if (type === STRENGTH && workoutsSince(addDays(day, -1), 'lift', addDays(day, 1)).some((w) => w.day === day || overlaps(w, { startedAt, endedAt }))) return;
   putWorkout({ id, day, kind: 'other', name: String(name).slice(0, 40), startedAt, endedAt, data: { type: String(type).slice(0, 40), seconds, meters, hr, kcal } });
 }
 
@@ -77,8 +77,10 @@ export type AppleHealth = {
 export const logApple = db.transaction((a: AppleHealth) => {
   if (![a?.nights, a?.days, a?.weights, a?.runs].every(Array.isArray)) throw new Bad('Expected Apple Health.');
   const today = dayNow();
+  const known = new Map(healthSince('').map((h) => [h.wokeAt, h.day]));
   for (const n of a.nights) {
-    const { date: day } = civil(n.wokeAt, tz());
+    // The day it was on where they were.
+    const day = known.get(n.wokeAt) ?? civil(n.wokeAt, tz()).date;
     // Before 4 am the night may not be over.
     if (day > today) continue;
     patchHealth(day, { sleepMinutes: n.minutes, bedAt: n.bedAt, wokeAt: n.wokeAt, hrv: n.hrv });
@@ -90,7 +92,8 @@ export const logApple = db.transaction((a: AppleHealth) => {
   const weighed = new Set(weighIns('').map((w) => w.day));
   for (const w of a.weights) {
     const day = dayOf(w.at);
-    if (weighed.has(day) || !isWeight(w.kg)) continue;
+    // Once, or in another time zone it would be on the day beside it too.
+    if (!isWeight(w.kg) || !once(`weight:${w.at}`) || weighed.has(day)) continue;
     // One from long ago is only for the record: it does not say what they weigh now.
     if (day > addDays(today, -40)) weigh(day, w.kg); else putWeight(day, w.kg);
     weighed.add(day);

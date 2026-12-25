@@ -14,13 +14,29 @@ export type Profile = {
   /** Minutes after midnight. */
   wake: number;
   sleepNeed: number;
-  work: { days: number[]; start: number; end: number } | null;
+  /** `atHome`: false for whoever leaves the house for it, and carries their food. `other`: the days of these with hours of their own. */
+  work: { days: number[]; start: number; end: number; atHome?: boolean; other?: { days: number[]; start: number; end: number }[] } | null;
+  /** Their hours until a day still to come, on which those above begin. */
+  oldWork?: { until: string; work: Profile['work']; wake: number };
   train: 'morning' | 'midday' | 'evening';
   liftsPerWeek: number;
   runsPerWeek: number;
   weeklyRunKm: number;
+  /** They said they do not run yet, so runs start with walking in between. */
+  newRunner?: boolean;
+  /** Weekdays they never train on. */
+  noTrain?: number[];
+  /** The weekdays they said they lift or run on, where they named them. */
+  liftDays?: number[];
+  runDays?: number[];
+  /** They run easy, by their own words, so nothing hard unless a race asks for it. */
+  easyRuns?: boolean;
   /** 0 is Sunday. */
   shopDay: number;
+  /** They only shop every other week. */
+  shopsRarely?: boolean;
+  /** Minutes to get to the store, where it is far. */
+  toStore?: number;
   zip: string;
   stores: string;
   food: string;
@@ -35,6 +51,22 @@ export type Profile = {
   off?: Off[];
   /** Days a week of exercise that Cue does not plan, which still takes food. */
   exerciseDays?: number;
+  limits?: Limits;
+};
+
+/** What their health asks of their food, whatever their goal is. */
+export type Limits = {
+  /** Eating less than they burn would do harm. */
+  noDeficit: boolean;
+  /** Calories a day on top, for a baby. */
+  extraKcal: number;
+  /** Grams a day at most, where a doctor or a diet sets it. */
+  maxProtein: number | null;
+  maxCarbs: number | null;
+  /** Training that stays easy: no hard runs, and weight added slowly. */
+  gentle: boolean;
+  /** Training on an empty stomach is dangerous for them. */
+  eatFirst?: boolean;
 };
 
 type Off = 'food' | 'sleep';
@@ -60,6 +92,10 @@ export type Food = {
   shelfLifeDays: number;
   /** In season near them when it was planned. */
   season?: boolean;
+  /** How long it keeps once open, where that is much shorter: a can, a carton. */
+  openDays?: number | null;
+  /** From the freezer it goes to the fridge the evening before. */
+  thaw?: boolean;
   per100: Macros;
 };
 
@@ -77,8 +113,8 @@ export type Recipe = {
   /** Batch only: how to serve a cooked portion, and how to keep it. */
   serve: string;
   storage: string;
-  /** Ordered or picked up on a trip, so it comes with its macros and leaves the kitchen alone. */
-  out?: { where: string; items: string[]; macros: Macros };
+  /** Ordered or picked up on a trip, so it comes with its macros. Its ingredients are only what comes along from home, and so are the cooked portions, by recipe. */
+  out?: { where: string; items: string[]; macros: Macros; portions?: Record<string, number> };
 };
 
 export type Trip = {
@@ -92,6 +128,8 @@ export type Trip = {
   kitchen: boolean;
   forWork: boolean;
   notes: string;
+  /** When they are home again on the last day, once the trip is planned. */
+  home?: number;
 };
 
 export type Race = {
@@ -107,7 +145,11 @@ export type Race = {
   sure: boolean;
 };
 
-export type PlannedMeal = { slot: Slot; recipe: string; servings: number };
+export type PlannedMeal = {
+  slot: Slot; recipe: string; servings: number;
+  /** Portions of it that other people eat. */
+  others?: number;
+};
 
 export type Prep = {
   id: string;
@@ -116,6 +158,8 @@ export type Prep = {
   minutes: number;
   recipe: string | null;
   servings: number;
+  /** What it was to make at first, when it makes less now. Its steps were written for that. */
+  planned?: number;
   steps: string[];
 };
 
@@ -132,6 +176,8 @@ export type Plan = {
   recipes: Record<string, Recipe>;
   days: Record<string, PlannedMeal[]>;
   prep: Prep[];
+  /** Foods no recipe uses that have to be in the house: glucose tablets. */
+  extras?: string[];
 };
 
 /** One working set, where they are not all alike. */
@@ -162,7 +208,8 @@ export type Exercise = {
 };
 
 /** The working weight of a lift, shared by every workout it appears in. */
-type Lift = { weight: number; increment: number; fails: number };
+/** `wins`: how often in a row it went well at this weight, while that is not enough to add to it. */
+type Lift = { weight: number; increment: number; fails: number; wins?: number };
 
 /** What there is to lift with at home. Null is as much of anything as it takes, as in a gym. */
 export type Gear = {
@@ -180,6 +227,8 @@ export type Program = {
   lifts: Record<string, Lift>;
   /** Index of the workout to do next. */
   next: number;
+  /** Weight is added every second or third time, for whoever is past adding it every time. */
+  isSlow?: boolean;
   /** Weeks of lifting before an easy one. 0 is never; 6 when it does not say. */
   deloadEvery?: number;
   /** The first day of an easy week they asked for. */
@@ -228,6 +277,8 @@ type PrepDetail = {
   use: Record<string, number>;
   makes: { recipe: string; servings: number } | null;
   storage: string;
+  /** The meals that this makes that morning, to be eaten at work. */
+  meals?: string[];
 };
 
 export type ShopItem = {
@@ -247,14 +298,14 @@ export type ShopDetail = { type: 'shop'; store: string; address: string; why: st
 
 export type StretchDetail = { type: 'stretch'; holds: { name: string; cue: string; seconds: number; sides: boolean }[] };
 
-type SimpleDetail = { type: 'simple'; steps: string[] };
+type SimpleDetail = { type: 'simple'; steps: string[]; /** Grams of each food that this takes out of the freezer. */ thaw?: Record<string, number>; /** Cooked portions that this puts in it. */ ice?: Record<string, number>; /** Cooked portions that this takes out of it. */ melt?: Record<string, number> };
 
 type WeighDetail = { type: 'weigh'; last: number };
 
 export type Detail =
   | MealDetail | PrepDetail | ShopDetail | LiftDetail | RunDetail | StretchDetail | SimpleDetail | WeighDetail;
 
-type Kind = 'wake' | 'weigh' | 'meal' | 'prep' | 'shop' | 'lift' | 'run' | 'stretch' | 'sleep' | 'pack' | 'freeze';
+type Kind = 'wake' | 'weigh' | 'meal' | 'prep' | 'shop' | 'lift' | 'run' | 'stretch' | 'sleep' | 'pack' | 'freeze' | 'carry';
 
 export type Task = {
   id: string;

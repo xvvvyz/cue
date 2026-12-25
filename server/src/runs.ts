@@ -21,16 +21,18 @@ function clean(r: RunResult): RunResult {
 }
 
 type Span = Pick<RunResult, 'startedAt' | 'endedAt' | 'seconds' | 'treadmill'>;
+export const overlaps = (a: Pick<Span, 'startedAt' | 'endedAt'>, b: Pick<Span, 'startedAt' | 'endedAt'>) => a.startedAt < b.endedAt && a.endedAt > b.startedAt;
 /** One run recorded twice. A treadmill's is logged some time after, so there its length says so. */
-const isSame = (a: Span, b: Span) =>
-  (a.startedAt < b.endedAt && a.endedAt > b.startedAt) || (!!(a.treadmill || b.treadmill) && Math.abs(a.seconds - b.seconds) < 0.2 * Math.max(a.seconds, b.seconds));
+const isSame = (a: Span, b: Span, isSameDay: boolean) =>
+  overlaps(a, b) || (isSameDay && !!(a.treadmill || b.treadmill) && Math.abs(a.seconds - b.seconds) < 0.2 * Math.max(a.seconds, b.seconds));
 
 /** Not done in Cue. Google Health was read too, once, and what came from there is still on record. */
 export const isFromWatch = (w: Pick<Workout, 'id'>) => /^(apple|google):/.test(w.id);
 
 /** What a watch says about a run that is on record already: its heart rate and calories are news. Null when it is a new one. */
 export function knownRun(day: string, r: Span & { hr?: number; kcal?: number }) {
-  const found = workoutsSince(day, 'run', day).find((x) => isSame(x.data, r));
+  // A day either side: in another time zone it can be on another one.
+  const found = workoutsSince(addDays(day, -1), 'run', addDays(day, 1)).find((x) => isSame(x.data, r, x.day === day));
   const w = found && workoutById(found.id);
   if (!w) return null;
   if ((r.hr && !w.data.hr) || (r.kcal && !w.data.kcal)) putWorkout({ ...w, data: { ...w.data, hr: w.data.hr ?? r.hr, kcal: w.data.kcal ?? r.kcal } });
@@ -62,10 +64,10 @@ export function saveRun(id: string, raw: RunResult, task: Task | null) {
   let planned = task;
   if (!planned) {
     const found = taskById(`${day}:run`);
-    if (found && (found.task.status === 'todo' || (twin && found.undo?.workout === twin.id))) {
+    if (found && (found.task.status === 'todo' || (found.task.status === 'done' && !found.undo?.workout) || (twin && found.undo?.workout === twin.id))) {
       planned = found.task;
       putTask({ ...planned, status: 'done', doneAt: run.endedAt });
-      setUndo(planned.id, { workout: id });
+      setUndo(planned.id, { ...found.undo, workout: id });
     }
   }
   const type: RunType = planned?.detail.type === 'run' ? planned.detail.run : 'easy';

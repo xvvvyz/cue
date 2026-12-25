@@ -1,7 +1,7 @@
 import { db, get, healthSince, pantry, tasksBetween, weighIns, workoutsSince } from './db.ts';
 import { cycleNow } from './cycle.ts';
 import { bedtime, readiness, targetsOn } from './body.ts';
-import { current } from './jobs.ts';
+import { current, dropJobs } from './jobs.ts';
 import { nextDeload } from './day.ts';
 import { now } from './now.ts';
 import { addDays, monday, weeksTo } from './time.ts';
@@ -55,4 +55,8 @@ export function revision(s: ReturnType<typeof state>) {
   return Bun.hash(JSON.stringify({ ...s, minute: 0 })).toString(36);
 }
 
-export const wipe = () => db.exec('DELETE FROM kv WHERE key NOT IN (\'tz\', \'lang\', \'home\', \'pairing\', \'cycle\'); DELETE FROM tasks; DELETE FROM pantry; DELETE FROM applied;');
+/** Starts over. What they did stays. */
+export function wipe() {
+  dropJobs();
+  db.exec('DELETE FROM kv WHERE key NOT IN (\'tz\', \'lang\', \'home\', \'pairing\', \'cycle\'); DELETE FROM tasks; DELETE FROM pantry; DELETE FROM applied;');
+}

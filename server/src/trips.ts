@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { get, set, tz } from './db.ts';
 import { today } from './now.ts';
 import { wakeFor } from './races.ts';
-import { civil, daysBetween, isDay } from './time.ts';
+import { addDays, civil, daysBetween, isDay, isHoliday, weekday } from './time.ts';
 import { Bad, type Exercise, type LiftDetail, type Profile, type Trip } from './types.ts';
 import { words } from './words.ts';
 
@@ -20,6 +20,15 @@ export const isAway = (day: string) => trips().some((t) => t.leave <= day && day
 
 /** A day spent getting there or back has no training in it. */
 export const isTravelDay = (day: string) => trips().some((t) => t.leave === day || t.back === day);
+
+/** When they come home that day, or null on any other. Late in the afternoon, as long as nobody knows. */
+export function homeAt(day: string) {
+  const trip = trips().find((t) => t.back === day && t.leave < day);
+  return trip ? trip.home ?? 17 * 60 : null;
+}
+
+/** Home too late that day to go to the store. */
+export const isHomeLate = (day: string) => (homeAt(day) ?? 0) > 19 * 60 + 30;
 
 /** Adds a trip, in place of any it overlaps. Returns the days that changed. */
 export function putTrip(raw: Partial<Trip>) {
@@ -90,13 +99,44 @@ export function moveTo(zone: string) {
   return words().trip.newZone;
 }
 
-/** The person as they are on a day: adjusting to the clock or to a race's early start, and on a trip only working if it is for work. */
-export function personOn(p: Profile, day: string): Profile {
+/** Up an hour before work, when they said a time that would have them late. */
+export const riseFor = (wake: number, work: Profile['work']) =>
+  (work && work.end > work.start && work.start < wake + 30 && work.end > wake ? Math.max(3 * 60, work.start - 60) : wake);
+
+/** When they work and get up on a day, which may still be from before a new job. */
+export const hoursOn = ({ work, wake, oldWork }: Profile, day: string): Pick<Profile, 'work' | 'wake'> => (oldWork && day < oldWork.until ? { work: oldWork.work, wake: oldWork.wake } : { work, wake });
+
+/** When a shift is over. One at night ends the morning after, past 1440. */
+export const shiftEnd = ({ start, end }: { start: number; end: number }) => (end > start ? end : end + 1440);
+
+/** The shift they have on a day, or null when they are off. */
+function shiftOn(p: Profile, day: string): Profile['work'] {
+  const { work } = hoursOn(p, day), on = weekday(day);
+  if (!work?.days.includes(on)) return null;
+  // An office is closed on a holiday. Whoever works weekends, nights or only some weekdays may well be needed.
+  if (isHoliday(day) && work.end > work.start && [...work.days].sort().join('') === '12345') return null;
+  const { other, ...usual } = work, own = other?.find((o) => o.days.includes(on));
+  return own ? { ...usual, start: own.start, end: own.end } : usual;
+}
+
+/** The night after a shift that ends past midnight is slept out, where getting up as ever would leave less than six hours of it. */
+function lieIn(p: Profile, day: string) {
+  const eve = addDays(day, -1), { wake } = hoursOn(p, eve), work = shiftOn(p, eve);
+  if (!work || tripOn(eve)) return 0;
+  const end = shiftEnd(work) - 1440;
+  return end > 0 && end < wake && wake - end - 40 < 6 * 60 ? end + 40 + p.sleepNeed : 0;
+}
+
+/** The person as they are on a day. `work` is that day's shift, and null when they are off or on a trip that is not for work. They are up in time for it, adjusting to the clock or to a race's early start. */
+export function personOn(usually: Profile, day: string): Profile {
+  const p = { ...usually, ...hoursOn(usually, day) };
   const trip = tripOn(day);
   const ease = easing(day);
-  const wake = wakeFor(p.wake + Math.round(ease / 5) * 5, day);
-  if (!trip && wake === p.wake) return p;
-  return { ...p, wake, work: trip && !trip.forWork ? null : p.work };
+  // The world elsewhere is open by day, also for someone who works nights.
+  const isNight = p.wake >= 12 * 60;
+  const usual = trip && isNight && day > trip.leave ? 7 * 60 + 30 : Math.max(p.wake, lieIn(usually, day));
+  const work = trip && (!trip.forWork || isTravelDay(day)) ? null : trip && isNight ? { days: [weekday(day)], start: 9 * 60, end: 17 * 60 } : shiftOn(usually, day);
+  return { ...p, work, oldWork: undefined, wake: wakeFor(riseFor(usual, work) + Math.round(ease / 5) * 5, day) };
 }
 
 // ---------------------------------------------------------------------------
