@@ -37,9 +37,10 @@ export const PROGRAM = obj({
   workouts: { ...list(obj({ name: str, exercises: list(EXERCISE) })), description: 'In rotation order.' },
   lifts: {
     ...list(obj({ name: str, weight: num, increment: num })),
-    description: 'One for every distinct exercise name: its next working weight (the total on the bar; one dumbbell; 0 for bodyweight) and what a success adds.',
+    description: 'One for every distinct exercise name: its next working weight (the total on the bar; one dumbbell; 0 for bodyweight) and what a success adds: 5 lb or 2.5 kg, half that for a woman pressing or rowing, and up to twice that for deadlifts and for squats of a beginner. A weight they gave without saying for how many reps may be their best: start at 85% of it.',
   },
   next: { ...num, description: 'Index of the workout to do next. 0 unless they say.' },
+  isSlow: { ...bool, description: 'True when they can no longer add weight every single time: they have lifted for more than a year, their weights are heavy for their size, they are over 50, or they lift to stay fit through a pregnancy or an illness. False for a beginner, or someone coming back.' },
   deloadEvery: { ...num, description: `Weeks of lifting before a lighter one. ${DELOAD_EVERY} unless they say; 0 for never.` },
 });
 
@@ -47,7 +48,7 @@ export const PROGRAM = obj({
 export const GEAR = {
   plates: {
     type: ['array', 'null'], items: obj({ weight: num, pairs: { ...num, description: 'One for each side of the bar is a pair: four 10s are 2.' } }),
-    description: 'All the plates they own, when they lift with their own. null when they train in a gym or have not said: as many as it takes of 20, 10, 5 and 2.5 kg, or of any in lb. With smaller ones for kg (1.25), list them all with 10 pairs each.',
+    description: 'All the plates they own, when they lift with their own. null when they train in a gym or have not said: as many as it takes of 20, 10, 5 and 2.5 kg, or of 45, 35, 25, 10, 5 and 2.5 lb. With smaller ones, list them all with 10 pairs each.',
   },
   dumbbells: {
     type: ['array', 'null'], items: num,
@@ -104,7 +105,7 @@ export function cleanProgram(raw: RawProgram): Program {
   const old = get('program');
   for (const l of raw.lifts) {
     const before = old?.lifts[l.name];
-    lifts[l.name] = { weight: Math.max(0, l.weight), increment: Math.max(0, l.increment), fails: before?.weight === l.weight ? before.fails : 0 };
+    lifts[l.name] = { weight: Math.max(0, l.weight), increment: Math.max(0, l.increment), fails: before?.weight === l.weight ? before.fails : 0, ...(before?.wins && before.weight === l.weight && { wins: before.wins }) };
   }
   const workouts = raw.workouts.filter((w) => w.exercises.length).map((w) => ({
     // "A" reads as a workout only with the word in front.
@@ -114,7 +115,7 @@ export function cleanProgram(raw: RawProgram): Program {
   if (!workouts.length) return defaultProgram(raw.unit);
   for (const w of workouts) for (const e of w.exercises) lifts[e.name] ??= { weight: e.equipment === 'barbell' ? raw.bar : 0, increment: e.equipment === 'bodyweight' ? 0 : plateStep(raw.unit), fails: 0 };
   return {
-    name: raw.name.replace(/(\d) ?x ?(?=\d)/gi, '$1×'), unit: raw.unit, bar: raw.bar, workouts, lifts, next: Math.max(0, Math.round(raw.next)) % workouts.length,
+    name: raw.name.replace(/(\d) ?x ?(?=\d)/gi, '$1×'), unit: raw.unit, bar: raw.bar, workouts, lifts, next: Math.max(0, Math.round(raw.next)) % workouts.length, ...(raw.isSlow && { isSlow: true }),
     deloadEvery: clamp(Math.round(raw.deloadEvery ?? DELOAD_EVERY), 0, 16), deloadFrom: old?.deloadFrom ?? null, ...(old?.gear && { gear: old.gear }),
   };
 }

@@ -1,7 +1,8 @@
 import type { Exercise, LiftDetail, LiftResult, LiftSet, Program, Profile, RunDetail, RunType, WorkSet } from './types.ts';
 import type { Asked, Workout } from './db.ts';
+import { hasHeart, isFrail } from './body.ts';
 import { clamp, distanceUnit } from './numbers.ts';
-import { around, easyRun, intervals, tidy } from './races.ts';
+import { around, easyRun, intervals, step, tidy } from './races.ts';
 import { addDays, daysBetween, range, weekday } from './time.ts';
 import { words } from './words.ts';
 
@@ -17,7 +18,7 @@ export type Session = { lift: boolean; run: RunType | null };
  * and a week with more sessions than days puts an easy run after a lift.
  *
  * With a race ahead the long run comes first on the weekend, on legs that did not lift the
- * day before. The race's own week has no long run and no lifting in its last two days.
+ * day before. Whoever lifts and runs five days or more then lifts three days running to fit it in. The race's own week has no long run and no lifting in its last two days.
  *
  * What they moved to a day is on it whatever the week would say, unless they are resting.
  */
@@ -27,8 +28,17 @@ export function planTraining(p: Profile, today: string, count: number, done: Map
   const at = (d: string) => history.get(d);
   const back = (d: string, n: number) => range(addDays(d, -n), addDays(d, -1));
   const lifts = p.liftsPerWeek;
-  const runs = p.runsPerWeek;
+  const runs = isFrail(p) ? Math.min(3, p.runsPerWeek) : p.runsPerWeek;
+  /** A day between runs, for legs that are new to it or have to be careful. */
+  const isSpaced = (!!p.newRunner || !!p.limits?.gentle) && runs <= 4;
   const doubles = Math.max(0, lifts + runs - 6);
+  // The weekend, or the last day of the week they do train on.
+  const free = [6, 0, 5, 4, 3, 2, 1].filter((d) => !p.noTrain?.includes(d));
+  /** The days they named, as long as there are as many as they want to train. */
+  const named = (days: number[] | undefined, n: number) => (days?.length === n && n ? days : null);
+  const liftDays = named(p.liftDays, lifts), runDays = named(p.runDays, runs);
+  const ends = (runDays ? free.filter((d) => runDays.includes(d)) : free);
+  const longDays = ends.filter((d) => d === 6 || d === 0).length ? ends.filter((d) => d === 6 || d === 0) : ends.slice(0, 1);
 
   for (const day of range(today, addDays(today, count - 1))) {
     const actual = day === today ? done.get(day) : undefined;
@@ -44,30 +54,32 @@ export function planTraining(p: Profile, today: string, count: number, done: Map
     }
     if (left === 0) {
       if (!resting && !passed?.run) session.run ??= 'race';
-    } else if (!resting && !isOff(day) && left !== 1 && !(since !== null && since <= off)) {
+    } else if (!resting && !isOff(day) && !p.noTrain?.includes(weekday(day)) && left !== 1 && !(since !== null && since <= off)) {
       const raceWeek = left !== null && left < 7;
-      const liftDays = week.filter((d) => at(d)?.lift).length;
+      const lifted = week.filter((d) => at(d)?.lift).length;
       const yesterday = at(addDays(day, -1));
-      const before = at(addDays(day, -2));
-      const spaced = lifts <= 3 ? !yesterday?.lift : !(yesterday?.lift && before?.lift);
-      const weekend = [0, 6].includes(weekday(day));
-      const longDue = !raceWeek && !week.some((d) => at(d)?.run === 'long');
-      const fresh = left !== null && longDue && runs > 0 && !passed?.run && (weekend || (lifts <= 3 && weekday(day) === 5));
-      if (!session.lift && want?.lift !== false && !passed?.lift && lifts > 0 && liftDays < lifts && spaced && !fresh && !(left !== null && left <= 2)) session.lift = true;
+      const spaced = liftDays ? liftDays.includes(weekday(day)) : lifts <= 3 ? !yesterday?.lift : !back(day, left !== null && lifts >= 5 && runs >= 5 ? 3 : 2).every((d) => at(d)?.lift);
+      const weekend = longDays.includes(weekday(day));
+      const longDue = !raceWeek && !isFrail(p) && !week.some((d) => at(d)?.run === 'long');
+      // With one day for it, or a race ahead, the long run goes before lifting.
+      const fresh = longDue && runs > 0 && !passed?.run && (left !== null ? weekend || (lifts <= 3 && weekday(day) === 5) : weekend && longDays.length === 1);
+      if (!session.lift && want?.lift !== false && !passed?.lift && lifts > 0 && lifted < lifts && spaced && !(fresh && !liftDays) && !(left !== null && left <= 2)) session.lift = true;
 
       const active = week.every((d) => at(d)?.lift || at(d)?.run);
-      const runDays = week.filter((d) => at(d)?.run);
+      const ran = week.filter((d) => at(d)?.run);
       const doubled = week.filter((d) => at(d)?.lift && at(d)?.run).length;
-      const room = session.lift ? doubled < doubles : !active;
-      const long = longDue && weekend && !session.lift;
+      const room = !!runDays || (session.lift ? doubled < doubles : !active);
+      const long = longDue && weekend && (!session.lift || !!runDays);
       // Weekdays leave one run for the weekend, and a light week leaves days between sessions.
-      const saved = longDue && !weekend && runs > 1 ? 1 : 0;
-      const spread = long || lifts + runs > 4 || !(yesterday?.lift || yesterday?.run);
-      if (!session.run && want?.run !== null && !passed?.run && runs > 0 && runDays.length < runs - saved && room && spread) {
-        const hardDue = runs > 1 && !(left !== null && left < 3) && !(since !== null && since <= easy) && !week.some((d) => at(d)?.run === 'quality');
-        if (session.lift) session.run = 'easy';
-        else if (long) session.run = 'long';
-        else if (hardDue && !weekend && yesterday?.run !== 'long') session.run = 'quality';
+      const saved = longDue && !weekend && runs > 1 && !p.newRunner ? 1 : 0;
+      // Not the day before the long run either.
+      const spread = runDays ? runDays.includes(weekday(day)) : isSpaced ? !yesterday?.run : long || lifts + runs > 4 || !(yesterday?.lift || yesterday?.run || (saved && weekday(addDays(day, 1)) === longDays[0]));
+      if (!session.run && want?.run !== null && !passed?.run && runs > 0 && ran.length < runs - (runDays ? 0 : saved) && room && spread) {
+        const hardDue = runs > 1 && !p.limits?.gentle && !(p.easyRuns && left === null) && !(left !== null && left < 3) && !(since !== null && since <= easy) && !week.some((d) => at(d)?.run === 'quality');
+        if (long) session.run = 'long';
+        // Five lifts and a long run leave no other day for it.
+        else if (session.lift && !(left !== null && lifts >= 5 && runs >= 4)) session.run = 'easy';
+        else if (hardDue && !weekend && yesterday?.run !== 'long' && !(saved && weekday(addDays(day, 1)) === longDays[0])) session.run = 'quality';
         else session.run = 'easy';
       }
     }
@@ -126,6 +138,7 @@ function describe(program: Program, ex: Exercise, weight: number) {
   const fails = program.lifts[ex.name]?.fails ?? 0;
   if (fails === 1) return lift.again;
   if (fails === 2) return lift.third;
+  if (program.lifts[ex.name]?.wins) return lift.oncemore;
   if (weight <= program.bar && isBar(ex.equipment)) return lift.justTheBar;
   return ex.work?.at(-1)?.plus ? lift.plus : '';
 }
@@ -214,9 +227,23 @@ export function nextLift(p: Program, ease: Ease = null): LiftDetail {
   };
 }
 
-/** What a lift goes up to once it went well: the next weight there is, or no further than the last. */
+/**
+ * How often a weight has to go well before there is more. Once, for a beginner and a small step. More often when what there
+ * is to load makes the step bigger than the program wants or than a tenth of the weight, and when weight should come slowly.
+ */
+function winsFor(p: Program, ex: Exercise, lift: { weight: number; increment: number }) {
+  const step = heavier(p, ex, lift.weight, lift.increment) - lift.weight;
+  if (step <= 0 || lift.weight <= 0) return 1;
+  const isSmall = isBar(ex.equipment) && step <= plateStep(p.unit);
+  // Every lift on every training day, or weight that should come slowly.
+  const often = (p.workouts.length === 1 ? 2 : 1) * (p.isSlow ? 2 : 1);
+  const big = Math.max(lift.increment > 0 ? Math.round(step / lift.increment) : 1, isSmall ? 1 : Math.ceil(step / lift.weight / 0.1 - 0.01));
+  return clamp(big * often, 1, 3);
+}
+
+/** What a lift goes up to once it went well: the next weight there is, or no further than the last. On a bar that is a plate on each side, unless they said they have smaller ones. */
 function heavier(p: Program, ex: Exercise, weight: number, increment: number) {
-  const more = Math.round((weight + increment) * 100) / 100;
+  const more = Math.round((weight + (increment > 0 && isBar(ex.equipment) && !p.gear?.plates ? Math.max(increment, plateStep(p.unit)) : increment)) * 100) / 100;
   const have = weights(p, ex.equipment);
   return have ? Math.max(weight, have.find((w) => w >= more) ?? have.at(-1) ?? 0) : more;
 }
@@ -255,12 +282,18 @@ export function advance(program: Program, result: LiftResult): Program {
     const ex = workout.exercises.find((e) => e.name === done.name);
     const lift = p.lifts[done.name];
     if (!ex || !lift || ex.raises === false || !done.reps.some((r) => r > 0)) continue;
+    if (lift.weight !== done.weight) delete lift.wins;
     lift.weight = done.weight;
     const aim = aims(ex);
     const all = (isEnough: (reps: number, set: number) => boolean) => done.reps.length >= ex.sets && done.reps.slice(0, ex.sets).every(isEnough);
     if (all((r, i) => r >= aim[i]!)) {
       lift.fails = 0;
-      if (!ex.timed) lift.weight = heavier(p, ex, done.weight, lift.increment);
+      // Without a weight on record there is nothing to add to.
+      if (ex.timed || done.weight <= 0) continue;
+      const wins = (lift.wins ?? 0) + 1;
+      if (wins < winsFor(p, ex, lift)) { lift.wins = wins; continue; }
+      delete lift.wins;
+      lift.weight = heavier(p, ex, done.weight, lift.increment);
     } else if (!ex.work && all((r) => r >= ex.reps)) {
       lift.fails = 0;
     } else if (++lift.fails >= 3) {
@@ -300,12 +333,65 @@ export function defaultProgram(unit: 'lb' | 'kg'): Program {
 // ---------------------------------------------------------------------------
 // Running
 
-const DEFAULT_PACE = 390; // seconds per km
+/** Easy pace of someone with no runs on record, in seconds a kilometre, by how far they run a week. */
+const EASY_PACE = (km: number) => (km < 15 ? 440 : km < 50 ? 390 : 340);
+const WALK_PACE = 690;
+const FIRST_PACE = 540; // of someone who runs a minute and walks the next
 
-/** Easy pace, from the last month of runs. */
-export function easyPace(workouts: Workout[]) {
+/**
+ * From walking to half an hour of running in six weeks, three runs a week: seconds to run and
+ * to walk, and how often. It goes by the runs done, so a missed one is still to come.
+ */
+const FIRST_RUNS: [run: number, walk: number, times: number][] = [
+  [60, 90, 8], [90, 120, 6], [120, 90, 6], [180, 90, 5], [240, 120, 4], [300, 120, 4], [420, 120, 3], [600, 120, 2], [900, 120, 2],
+];
+const RUNS_EACH = 2;
+
+/** Walks that come before the first step is run. With a heart to look after they go on until they say that they run. */
+export const walksFirst = (p: Partial<Pick<Profile, 'limits' | 'newRunner'>> & Parameters<typeof hasHeart>[0]) => (!p.limits?.gentle ? 0 : hasHeart(p) ? Infinity : 6);
+
+/** The walk that comes after `done` others: from half an hour to three quarters. */
+export function walk(done: number, units: Profile['units']): RunDetail {
+  const { step: say, run } = words(), brisk = Math.min(35, 20 + Math.floor(done / 2) * 5) * 60;
+  return {
+    type: 'run', run: 'easy', meters: tidy(((brisk + 600) / WALK_PACE) * 1000, units),
+    steps: [step('warm', say.walk, { seconds: 300 }, run.stop), step('steady', say.brisk, { seconds: brisk }, say.talkCue), step('cool', say.walk, { seconds: 300 }, say.coolCue)],
+  };
+}
+
+/** How far they are with learning to run, or null for someone who can. */
+export function firstRuns(p: Pick<Profile, 'newRunner' | 'weeklyRunKm'> & Parameters<typeof walksFirst>[0], workouts: Workout[]) {
+  const runs = workouts.filter((w) => w.kind === 'run');
+  if (!p.newRunner || p.weeklyRunKm > 0 || runs.length >= FIRST_RUNS.length * RUNS_EACH + walksFirst(p)) return null;
+  // Whoever has run three kilometres in one go, and not slowly, is past this.
+  if (runs.some((w) => w.data.meters >= 3000 && w.data.seconds / (w.data.meters / 1000) < 450)) return null;
+  return runs.length;
+}
+
+/** The run that comes after `done` others, for someone learning to. */
+export function firstRun(done: number, units: Profile['units']): RunDetail {
+  const { step: say } = words();
+  const [run, walk, times] = FIRST_RUNS[Math.min(Math.floor(done / RUNS_EACH), FIRST_RUNS.length - 1)]!;
+  const steps = [step('warm', say.walk, { seconds: 300 }, say.briskCue)];
+  for (let i = 1; i <= times; i++) {
+    steps.push(step('steady', say.rep(say.run, i, times), { seconds: run }, say.easyCue));
+    if (i < times) steps.push(step('easy', say.walk, { seconds: walk }, say.recoverCue));
+  }
+  steps.push(step('cool', say.walk, { seconds: 300 }, say.coolCue));
+  return { type: 'run', run: 'easy', meters: tidy((steps.reduce((s, x) => s + x.seconds!, 0) / FIRST_PACE) * 1000, units), steps };
+}
+
+/** The easy pace of someone with a heart, joints or years to be careful with: twelve minutes a mile. */
+const CAREFUL = 450;
+
+/** Easy pace, from the last month of runs. Until there are three, from the race they aim for and how much they run. */
+export function easyPace(workouts: Workout[], p: Pick<Profile, 'weeklyRunKm' | 'limits' | 'birthYear' | 'weightKg' | 'heightCm'>, races: { meters: number; target?: number | null }[] = []) {
   const paces = workouts.filter((w) => w.kind === 'run' && w.data.meters > 1500).map((w) => w.data.seconds / (w.data.meters / 1000)).sort((a, b) => a - b);
-  return paces.length >= 3 ? paces[Math.floor(paces.length / 2)]! : DEFAULT_PACE;
+  if (paces.length >= 3) return paces[Math.floor(paces.length / 2)]!;
+  // A fifth to a third slower than they race, the more so the shorter the race.
+  const aims = races.flatMap((r) => (r.target ? [(r.target / (r.meters / 1000)) * (r.meters > 30_000 ? 1.2 : r.meters > 15_000 ? 1.27 : 1.35)] : []));
+  const isCareful = !aims.length && p.weeklyRunKm < 25 && (p.limits?.gentle || p.birthYear <= new Date().getFullYear() - 60 || p.weightKg >= 30 * (p.heightCm / 100) ** 2);
+  return clamp(isCareful ? CAREFUL : Math.min(EASY_PACE(p.weeklyRunKm), ...aims), 240, 540);
 }
 
 /** Kilometres to run this week: 8% over the recent average, with every fourth week lighter. */
@@ -314,18 +400,23 @@ export function weeklyKm(p: Profile, workouts: Workout[], today: string) {
     workouts.filter((x) => x.kind === 'run' && x.day >= addDays(today, -7 * w) && x.day < addDays(today, -7 * (w - 1)))
       .reduce((s, x) => s + x.data.meters / 1000, 0));
   const ran = recent.filter((k) => k > 0);
-  const base = ran.length ? ran.reduce((a, b) => a + b, 0) / ran.length : p.weeklyRunKm;
+  // What they said counts until there are two weeks to go by.
+  const isNew = !workouts.some((x) => x.kind === 'run' && x.day < addDays(today, -14));
+  const base = Math.max(isNew ? p.weeklyRunKm : 0, ran.reduce((a, b) => a + b, 0) / Math.max(1, ran.length));
   const start = Math.max(base, p.runsPerWeek * 3);
   const deload = Math.floor(Date.parse(today) / (7 * 86_400_000)) % 4 === 3;
   return ran.length === 0 ? start : start * (deload ? 0.8 : 1.08);
 }
+
+/** The most for someone who weighs too little, until that is put right: about half an hour. */
+const SHORT_RUN = 4000;
 
 export function runDetail(run: RunType, p: Profile, km: number, pace: number): RunDetail {
   const { step } = words();
   const share = { easy: 1, quality: 1, long: 1.5, race: 1 };
   const n = Math.max(1, p.runsPerWeek);
   const units = n === 1 ? 1 : n + 0.5;
-  const meters = tidy((km * 1000 * (n === 1 ? 1 : share[run])) / units, p.units);
+  const meters = tidy(Math.min((km * 1000 * (n === 1 ? 1 : share[run])) / units, isFrail(p) ? SHORT_RUN : Infinity), p.units);
   if (run !== 'quality') return easyRun(run, run === 'long' ? step.long : step.easy, meters);
   const work = Math.max(600, (meters / 1000) * pace - 900);
   return intervals(p.units, pace, { reps: clamp(Math.round(work / 300), 3, 6), seconds: 180, between: 120 });

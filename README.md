@@ -27,6 +27,10 @@ docker compose exec cue bun src/pair.ts remove <id>
 docker compose pull && docker compose up -d          # update
 ```
 
+To back it up, copy `data/backup.db`, which is made anew every day. To go back
+to it, stop the server, delete `cue.db`, `cue.db-wal` and `cue.db-shm`, and
+rename the copy to `cue.db`.
+
 ## Development
 
 ```sh

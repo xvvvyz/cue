@@ -100,7 +100,7 @@ export function course(p: Runner, race: Race, workouts: Ran[], from: string): We
       const meters = l ? tidy(l, p.units) : 0;
       out.push({ ...week, phase, long: meters, total: Math.round(Math.max(total, meters + (n - 1) * 2000)) });
     };
-    if (w === 0) { add('race', 0, load * 0.4); continue; }
+    if (w === 0) { add('race', 0, load * 0.5); continue; }
     if (k < 0) { const ease = w === 1 ? 0.55 : 0.75; add('taper', long * ease, load * (ease + 0.1)); continue; }
     const phase = k >= 14 ? 'base' : k >= 6 ? 'build' : 'pace';
     // Three weeks up, one down. The weeks up share what is left to add, a tenth more at most.
@@ -154,7 +154,8 @@ const pace = (perMeter: number, units: Profile['units']) => {
   const s = Math.round(perMeter * distanceUnit(units).meters);
   return words().run.pace(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, units === 'imperial');
 };
-const step = (kind: RunStep['kind'], label: string, by: { seconds?: number; meters?: number }, cue: string): RunStep => ({ kind, label, seconds: by.seconds ?? null, meters: by.meters ?? null, cue });
+/** One step of a run. */
+export const step = (kind: RunStep['kind'], label: string, by: { seconds?: number; meters?: number }, cue: string): RunStep => ({ kind, label, seconds: by.seconds ?? null, meters: by.meters ?? null, cue });
 
 /** All of it at a pace that is easy to keep up. */
 export const easyRun = (run: RunType, label: string, meters: number): RunDetail =>
@@ -184,16 +185,16 @@ export function buildRun(run: RunType, p: Pick<Profile, 'units' | 'runsPerWeek'>
   const n = Math.max(1, p.runsPerWeek);
   // At what they aim for, if they do; else by feel.
   const effort = race.target ? `${pace(race.target / race.meters, p.units)}.` : say.racePaceCue;
+  // Every other week near the race, the end of the long run goes at the pace of the race.
+  const fast = week.phase === 'pace' && race.meters <= 45_000 && (daysBetween(week.to, race.day) / 7) % 2 === 0 ? tidy(week.long * 0.2, p.units) : 0;
   if (run === 'long') {
-    // Every other week near the race, the end of it goes at the pace of the race.
-    const fast = week.phase === 'pace' && race.meters <= 45_000 && (daysBetween(week.to, race.day) / 7) % 2 === 0 ? tidy(week.long * 0.2, p.units) : 0;
     if (!fast) return easyRun(run, say.long, week.long);
     return { type: 'run', run, meters: week.long, steps: [step('steady', say.long, { meters: week.long - fast }, say.easyCue), step('hard', say.racePace, { meters: fast }, effort)] };
   }
   const rest = tidy(Math.min((week.total - week.long) / Math.max(1, week.long ? n - 1 : n), 14_000), p.units);
   if (run === 'easy' || run === 'race') return easyRun('easy', say.easy, rest);
-  if (week.phase === 'base') {
-    // Easy, with a few quick bits at the end: speed without the strain.
+  if (week.phase === 'base' || fast) {
+    // Easy, with a few quick bits at the end: speed without the strain, also when the long run is the hard one.
     const steps = [step('steady', say.easy, { meters: rest }, say.easyCue)];
     for (let i = 1; i <= 4; i++) steps.push(step('hard', say.rep(say.stride, i, 4), { seconds: 20 }, say.strideCue), step('easy', say.recover, { seconds: 60 }, say.walkCue));
     return { type: 'run', run, meters: rest + 1000, steps };
@@ -212,6 +213,11 @@ export function buildRun(run: RunType, p: Pick<Profile, 'units' | 'runsPerWeek'>
 export function fedFor(goal: Goal, day: string, list = races()): Goal {
   if (goal !== 'lose' && goal !== 'recomp') return goal;
   return list.some((r) => { const left = daysBetween(day, r.day); return left >= -2 && left <= (r.meters < 8000 ? 7 : 21); }) ? 'maintain' : goal;
+}
+
+/** Carbohydrate a day to fill up on before a race of well over an hour, in grams a kilo: the two days before it. 0 on any other day. */
+export function storedFor(day: string, list = races()) {
+  return list.some((r) => r.meters >= 18_000 && [1, 2].includes(daysBetween(day, r.day))) ? 7 : 0;
 }
 
 /** Getting up for a race: two and a half hours before it, moved to in steps over the days before. */
