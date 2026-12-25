@@ -51,7 +51,7 @@ struct HealthLog: Codable, Equatable {
 /// Puts stretches of sleep together into nights.
 enum Nights {
     /// Two apps may have recorded the same night, so what overlaps counts once. Naps are left out.
-    static func from(asleep: [DateInterval], hrv: [(at: Date, ms: Double)] = [], calendar: Calendar = .current) -> [HealthLog.Night] {
+    static func from(asleep: [DateInterval], hrv: [(at: Date, ms: Double)] = [], calendar: Calendar = .days) -> [HealthLog.Night] {
         var stretches: [DateInterval] = []
         for next in asleep.sorted(by: { $0.start < $1.start }) {
             if let last = stretches.last, next.start <= last.end {

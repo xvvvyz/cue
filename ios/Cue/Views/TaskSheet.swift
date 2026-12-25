@@ -101,7 +101,7 @@ struct TaskSheet: View {
     private func footer(_ task: CueTask) -> some View {
         Group {
             if task.status != .todo {
-                Button("Not done") { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
+                Button(task.undoing) { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
             } else {
                 switch task.detail {
                 case .lift, .run, .stretch:

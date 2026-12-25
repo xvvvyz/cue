@@ -8,6 +8,7 @@ struct YouView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
     @State private var startingOver = false
+    @State private var leaving = false
     @State private var topic: Topic?
     @State private var startingFood = false
 
@@ -48,13 +49,19 @@ struct YouView: View {
                     NavigationLink("Where the numbers come from") { SourcesView() }
                     Link("Privacy", destination: URL(string: "https://cuefor.me/privacy")!).foregroundStyle(.tint)
                 } header: { Heading("About").inList() }
-                if !store.isDemo { Section { Button("Start over", role: .destructive) { startingOver = true }.foregroundStyle(.red) } header: { Apart() } }
+                if !store.isDemo {
+                    Section {
+                        Button("Use another server") { leaving = true }.foregroundStyle(.tint)
+                        Button("Start over", role: .destructive) { startingOver = true }.foregroundStyle(.red)
+                    } header: { Apart() }
+                }
             }
             .navigationTitle("You")
             .toolbarTitleDisplayMode(.inlineLarge)
             .scrollDismissesKeyboard(.interactively)
             .changes(.anything)
             .asking("Start over?", store.snapshot?.cycle == nil ? "Your workouts, weight and sleep are kept." : "Your workouts, weight, sleep and cycle are kept.", isPresented: $startingOver, Choice("Erase my plan and setup", .destructive) { Task { await store.ask("reset") }; dismiss() }, .cancel)
+            .asking("Use another server?", "This one keeps everything it has. What it hasn’t received yet is lost.", isPresented: $leaving, Choice("Disconnect", .destructive) { store.unpair() }, .cancel)
         }
         .asks($topic)
         .over($startingFood) { if let profile = store.snapshot?.profile { FoodStart(profile: profile) } }

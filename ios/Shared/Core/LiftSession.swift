@@ -77,6 +77,8 @@ struct LiftSession: Codable, Equatable {
     var isDone: Bool { entries.allSatisfy(\.isDone) }
     var hasAny: Bool { entries.contains { $0.sets.contains { ($0 ?? 0) > 0 } } }
     var isStarted: Bool { entries.contains { $0.isStarted || $0.warmed > 0 } }
+    /// When the last set was done.
+    var lastDone: Date? { entries.flatMap { ($0.times ?? []).compactMap(\.self) }.max().map { Date(timeIntervalSince1970: $0 / 1000) } }
     /// The next exercise with sets left, looking onward from the current one first.
     var upNext: Int? {
         let order = Array(current..<entries.count) + Array(0..<current)

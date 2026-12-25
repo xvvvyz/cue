@@ -30,6 +30,8 @@ struct Snapshot: Codable, Equatable {
     var deload: Span?
     var cycle: Cycle?
     var revision: String?
+
+    var news: News? { reply.map { News(id: $0.id, text: $0.text) } ?? error.map { News(id: $0, text: $0, isError: true) } }
 }
 
 struct Span: Codable, Equatable {
@@ -115,6 +117,13 @@ struct Busy: Codable, Equatable {
         default: String(localized: "Planning your food")
         }
     }
+}
+
+/// What there is to tell them: an answer, or what went wrong.
+struct News: Equatable, Identifiable {
+    var id: String
+    var text: String
+    var isError = false
 }
 
 struct Reply: Codable, Equatable, Identifiable {

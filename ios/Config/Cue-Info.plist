@@ -35,6 +35,8 @@
 	<string>To plan around how you slept and recovered, and count your weight, steps and watch runs without you logging them. If you track your cycle, also to know when your periods were.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>To save the runs, lifts and weigh-ins you do in Cue.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>To reach your Cue server when it is on your own network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>To measure the distance, pace and route of your runs, and to have the sun in Cue rise and set with the one outside.</string>
 	<key>NSMicrophoneUsageDescription</key>

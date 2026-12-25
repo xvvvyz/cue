@@ -65,7 +65,7 @@ struct ShopView: View {
                         if task.status == .done, !isReading {
                             RoundButton(symbol: "doc.viewfinder", label: scanLabel) { scan() }
                         }
-                        Button("Not done") { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
+                        Button(task.undoing) { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
                     }
                 }
             }
@@ -180,10 +180,10 @@ struct ShopView: View {
     }
 
     private func send() {
-        struct Scan: Encodable { var task: String; var images: [Photo] }
+        struct Scan: Encodable { var id: String; var task: String; var images: [Photo] }
         isSending = true
         Task {
-            if await store.ask("receipt", Scan(task: task.id, images: receipt)) {
+            if await store.ask("receipt", Scan(id: receipt.map(\.id.uuidString).joined(separator: " "), task: task.id, images: receipt)) {
                 // The ticks stay, for if it cannot be read and the trip is still open.
                 receipt = []
                 isOver = true

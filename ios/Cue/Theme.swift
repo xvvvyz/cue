@@ -29,6 +29,9 @@ extension View {
     /// Around what a sheet holds, clear of its grabber.
     func sheetMargins(bottom: CGFloat = 0) -> some View { padding(EdgeInsets(top: 34, leading: 20, bottom: bottom, trailing: 20)) }
 
+    /// How high a sheet opens. With large text it takes all there is.
+    func opens(at height: CGFloat) -> some View { modifier(Opening(height: height)) }
+
     /// The buttons along the bottom, level with each other on every page.
     func atFoot() -> some View { padding(.horizontal, 20).padding(.bottom, 8) }
 
@@ -457,6 +460,15 @@ extension URL {
     static let settings = URL(string: UIApplication.openSettingsURLString)!
     /// The Health app, which keeps what Cue may read. It has no way to go straight to that page.
     static let health = URL(string: "x-apple-health://")!
+}
+
+private struct Opening: ViewModifier {
+    let height: CGFloat
+    @Environment(\.dynamicTypeSize) private var type
+
+    func body(content: Content) -> some View {
+        content.presentationDetents([type >= .xxxLarge ? .large : .height(height)])
+    }
 }
 
 private struct Asking: ViewModifier {

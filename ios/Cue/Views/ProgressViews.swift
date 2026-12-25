@@ -95,7 +95,7 @@ struct ProgressSheet: View {
             Spacer(minLength: 0)
         }
         .sheetMargins()
-        .presentationDetents([.height(356)])
+        .opens(at: 356)
         .onChange(of: store.snapshot?.busy?.isPlanning) { _, isPlanning in if isPlanning != true { dismiss() } }
     }
 }

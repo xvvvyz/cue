@@ -72,6 +72,8 @@ struct NowView: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 200 } action: { _, new in isAway = new }
         .runsOut(top: true, bar: 48, isScrolled: $isScrolled)
         .safeAreaBar(edge: .bottom) { bar(shown) }
+        // Over the page rather than in it, so a long answer does not push it down. Outside the bar, touches would go through it.
+        .overlay(alignment: .top) { NewsCards().padding(.horizontal, 16).padding(.top, 12) }
         .safeAreaBar(edge: .top) { top }
         .sensoryFeedback(.success, trigger: taps)
         .sheet(item: $sheet, onDismiss: { session = afterSheet; afterSheet = nil }) { sheet in
@@ -119,8 +121,7 @@ struct NowView: View {
 
     private var top: some View {
         HStack(alignment: .top, spacing: 12) {
-            // Over the page rather than in it, so a long answer does not push it down.
-            Color.clear.frame(height: 44).overlay(alignment: .topLeading) { Status(isOverPage: $isScrolled) { sheet = .progress } }
+            Status(isOverPage: $isScrolled) { sheet = .progress }.frame(maxWidth: .infinity, alignment: .leading)
             if let days = store.snapshot?.rewards?.streak.days, days > 1 {
                 Button { sheet = .rewards } label: {
                     HStack(spacing: 5) {
@@ -164,7 +165,7 @@ struct NowView: View {
                         Button { press(task) } label: { Text(store.action(task)).contentTransition(.opacity) }
                             .buttonStyle(.primary(isSolid: shown?.isDue == true))
                     } else {
-                        Button("Not done") { store.undo(task); toNow() }.buttonStyle(.primary(isSolid: false))
+                        Button(task.undoing) { store.undo(task); toNow() }.buttonStyle(.primary(isSolid: false))
                     }
                 } else {
                     Spacer()
@@ -244,6 +245,10 @@ struct NowView: View {
                   task.status == .todo, saved.isStarted, saved.startedAt > .now.addingTimeInterval(-4 * 3600), case .lift(let d) = task.detail {
             session = .lift(task, d)
         } else {
+            // Too long ago to go on with, but what was done still counts.
+            if let saved = Files.read(LiftSession.self, Lifting.file), saved.hasAny, store.tasks.first(where: { $0.id == saved.task })?.status == .todo {
+                store.perform(Action(op: "done", task: saved.task, lift: saved.result(now: saved.lastDone ?? saved.startedAt)))
+            }
             // Left on the lock screen by one that is over.
             Lifting.end()
         }

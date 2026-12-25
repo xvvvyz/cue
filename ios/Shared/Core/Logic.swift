@@ -2,6 +2,15 @@ import Foundation
 
 // MARK: - Days
 
+extension Calendar {
+    /// The one days are named in, whichever one the phone shows.
+    static var days: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+}
+
 /// A day runs from 4 am to 4 am, as on the server.
 struct Moment: Equatable {
     var day: String
@@ -12,7 +21,7 @@ struct Moment: Equatable {
         self.minute = minute
     }
 
-    init(_ date: Date, calendar: Calendar = .current) {
+    init(_ date: Date, calendar: Calendar = .days) {
         let c = calendar.dateComponents([.hour, .minute], from: date)
         let minute = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         if minute < 240, let before = calendar.date(byAdding: .day, value: -1, to: date) {
@@ -22,12 +31,12 @@ struct Moment: Equatable {
         }
     }
 
-    static func name(_ date: Date, _ calendar: Calendar = .current) -> String {
+    static func name(_ date: Date, _ calendar: Calendar = .days) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    static func date(day: String, minute: Int = 0, calendar: Calendar = .current) -> Date? {
+    static func date(day: String, minute: Int = 0, calendar: Calendar = .days) -> Date? {
         let p = day.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3 else { return nil }
         // By the clock rather than by adding seconds, so a clock change does not shift it.
@@ -40,7 +49,7 @@ struct Moment: Equatable {
         return Int((y.timeIntervalSince(x) / 86_400).rounded())
     }
 
-    static func day(_ day: String, plus days: Int) -> String? { date(day: day, minute: 720).flatMap { Calendar.current.date(byAdding: .day, value: days, to: $0) }.map { name($0) } }
+    static func day(_ day: String, plus days: Int) -> String? { date(day: day, minute: 720).flatMap { Calendar.days.date(byAdding: .day, value: days, to: $0) }.map { name($0) } }
 }
 
 // MARK: - What to do now

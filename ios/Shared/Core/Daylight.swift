@@ -30,7 +30,7 @@ struct Daylight: Equatable {
     }
 
     /// Worked out on the phone, to within a couple of minutes. None where the sun stays up or down all day.
-    init?(day: String, at place: Place, calendar: Calendar = .current) {
+    init?(day: String, at place: Place, calendar: Calendar = .days) {
         guard let noon = Moment.date(day: day, minute: 720, calendar: calendar) else { return nil }
         func wave(_ degrees: Double) -> Double { sin(degrees * .pi / 180) }
         // Days since noon on 1 January 2000, at the noon of this place that is nearest the clock's.

@@ -18,7 +18,7 @@ struct Demo: Codable, Equatable {
     private static var noServer: String { String(localized: "This is the demo. On your own server, Cue takes it from here.") }
 
     /// Moved in time so that the day it was made on is today, with what comes before now done.
-    init(_ data: Data, now: Moment, calendar: Calendar = .current) throws {
+    init(_ data: Data, now: Moment, calendar: Calendar = .days) throws {
         struct Made: Codable { var day: String; var midnight: Double }
         let made = try JSONDecoder().decode(Made.self, from: data)
         let later = Moment.days(from: made.day, to: now.day)

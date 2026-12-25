@@ -1857,6 +1857,16 @@
         }
       }
     },
+    "Cue needs your precise location to measure a run" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue necesita tu ubicación exacta para medir una carrera"
+          }
+        }
+      }
+    },
     "Cue plans with Claude" : {
       "localizations" : {
         "es" : {
@@ -2113,6 +2123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cómo llegar"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconectar"
           }
         }
       }
@@ -2593,6 +2613,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu primer maratón"
+          }
+        }
+      }
+    },
+    "First side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primer lado"
           }
         }
       }
@@ -3447,6 +3477,16 @@
         }
       }
     },
+    "Last one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El último"
+          }
+        }
+      }
+    },
     "Last synced" : {
       "localizations" : {
         "es" : {
@@ -4126,6 +4166,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lo que sigue, a las %1$@: %2$@."
+          }
+        }
+      }
+    },
+    "Next: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue: %@"
           }
         }
       }
@@ -6084,6 +6134,16 @@
         }
       }
     },
+    "Then the other side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luego, el otro lado"
+          }
+        }
+      }
+    },
     "Then, %@" : {
       "localizations" : {
         "es" : {
@@ -6144,12 +6204,32 @@
         }
       }
     },
+    "This one keeps everything it has. What it hasn’t received yet is lost." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este conserva todo lo que tiene. Lo que aún no ha recibido se pierde."
+          }
+        }
+      }
+    },
     "This year" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este año"
+          }
+        }
+      }
+    },
+    "Those files are too large together. Send them one at a time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esos archivos juntos son demasiado grandes. Envíalos de uno en uno."
           }
         }
       }
@@ -6444,12 +6524,32 @@
         }
       }
     },
+    "Turn on precise location" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar la ubicación exacta"
+          }
+        }
+      }
+    },
     "Undo" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "Undo skip" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No omitir"
           }
         }
       }
@@ -6510,6 +6610,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar otra foto"
+          }
+        }
+      }
+    },
+    "Use another server" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar otro servidor"
+          }
+        }
+      }
+    },
+    "Use another server?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar otro servidor?"
           }
         }
       }

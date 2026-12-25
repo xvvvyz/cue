@@ -21,7 +21,7 @@ struct KitchenView: View {
     private static let places: [(key: String, name: LocalizedStringResource)] = [("fridge", "Fridge"), ("freezer", "Freezer"), ("counter", "Counter"), ("pantry", "Pantry")]
 
     var body: some View {
-        let stock = store.snapshot?.kitchen ?? []
+        let stock = store.kitchenStock
         CardList(isHeaded: !stock.isEmpty) {
             if let busy = store.snapshot?.busy, !busy.isPlanning {
                 Section { Waiting(busy.kind == "receipt" ? busy.title : String(localized: "Updating your kitchen")) }
