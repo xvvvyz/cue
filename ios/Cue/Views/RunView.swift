@@ -72,6 +72,7 @@ struct RunView: View {
             Group {
                 switch tracker.signal {
                 case .denied: Label("Cue needs your location to measure a run", systemImage: "location.slash")
+                case .vague: Label("Cue needs your precise location to measure a run", systemImage: "location.slash")
                 case .waiting: Label("Finding you", systemImage: "location")
                 case .good: Label("GPS ready", systemImage: "location.fill").foregroundStyle(.tint)
                 }
@@ -80,7 +81,7 @@ struct RunView: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 28).padding(.bottom, 18)
             Group {
-                if tracker.signal == .denied { LocationButton { Text("Turn on location") } } else {
+                if tracker.signal == .denied { LocationButton { Text("Turn on location") } } else if tracker.signal == .vague { LocationButton { Text("Turn on precise location") } } else {
                     Button("Start") { withAnimation(.smooth) { tracker.begin(task: task, steps: detail?.steps ?? []) } }
                 }
             }
@@ -165,9 +166,11 @@ struct RunView: View {
     // MARK: After
 
     private func finish() {
+        // Too short to be one, which they should know before it is gone.
+        guard let recorder = tracker.recorder, recorder.meters >= 50 else { throwingAway = true; return }
         // Still today's planned run, even if the app was closed and came back without it.
         finishedTask = task?.id ?? tracker.task
-        guard let result = tracker.finish(), result.meters >= 50 else { dismiss(); return }
+        guard let result = tracker.finish() else { dismiss(); return }
         // Before it is one of the runs it is held against.
         honors = RunHonors(meters: result.meters, efforts: result.efforts ?? [:], before: store.snapshot?.rewards)
         withAnimation(.smooth) { finished = result }

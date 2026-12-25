@@ -15,8 +15,8 @@ struct Night: Codable, Equatable, Identifiable {
         guard let at, let midnight = Moment.date(day: day, calendar: calendar) else { return nil }
         return (at / 1000 - midnight.timeIntervalSince1970) / 60
     }
-    func bed(_ calendar: Calendar = .current) -> Double? { minute(bedAt, calendar) }
-    func woke(_ calendar: Calendar = .current) -> Double? { minute(wokeAt, calendar) }
+    func bed(_ calendar: Calendar = .days) -> Double? { minute(bedAt, calendar) }
+    func woke(_ calendar: Calendar = .days) -> Double? { minute(wokeAt, calendar) }
 }
 
 struct Sleep: Codable, Equatable {

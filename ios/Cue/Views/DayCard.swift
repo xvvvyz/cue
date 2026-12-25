@@ -32,7 +32,7 @@ struct DayCard: View {
                             Button("Done", systemImage: "checkmark") { act("done", task) }
                             Button("Skip", systemImage: "forward") { act("skip", task) }
                         } else {
-                            Button("Not done", systemImage: "arrow.uturn.backward") { store.undo(task) }
+                            Button(task.undoing, systemImage: "arrow.uturn.backward") { store.undo(task) }
                         }
                     }
                 }
@@ -74,7 +74,7 @@ private struct TaskRow: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(task.status == .todo ? "Mark \(task.title) done" : "Mark \(task.title) not done")
+            .accessibilityLabel(task.status == .todo ? "Mark \(task.title) done" : task.status == .skipped ? "Undo skip" : "Mark \(task.title) not done")
         }
         .padding(.leading, 14)
     }

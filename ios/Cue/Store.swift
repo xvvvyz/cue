@@ -47,9 +47,11 @@ final class Store {
 
     /// Looking around with made-up data, without a server.
     private var demo: Demo?
-    @ObservationIgnored private var outbox: [Action] = []
+    private var outbox: [Action] = []
     @ObservationIgnored private var board: Board?
     @ObservationIgnored private var flushing: Task<Void, Never>?
+    /// News that is not to be shown again, until the server has forgotten it as well.
+    private var dismissed: String?
     @ObservationIgnored private var justDidTimer: Task<Void, Never>?
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var lingering: (Task<Void, Never>, UIBackgroundTaskIdentifier)?
@@ -76,6 +78,11 @@ final class Store {
     func action(_ task: CueTask) -> LocalizedStringResource { task.id == underWay ? "Continue" : task.action }
     func plans(_ part: Part) -> Bool { snapshot?.profile?.plans(part) ?? true }
     var eaten: Macros { tasks.eaten(on: now.day) }
+    /// Without what was just taken out, whether or not the server knows.
+    var kitchenStock: [Stock] {
+        let gone = Set(outbox.filter { $0.op == "stock" && $0.amount == 0 }.compactMap(\.key))
+        return (snapshot?.kitchen ?? []).filter { !gone.contains($0.key) }
+    }
     var isDemo: Bool { demo != nil }
     var isImperial: Bool { snapshot?.profile?.isImperial ?? (Locale.current.measurementSystem != .metric) }
 
@@ -135,6 +142,8 @@ final class Store {
             } catch APIError.refused {
                 // It will never be accepted, so it must not hold up what comes after.
                 sent(sending)
+            } catch is CancellationError {
+                return
             } catch {
                 isOffline = true
                 return
@@ -213,6 +222,7 @@ final class Store {
         } catch APIError.unpaired {
             unpair()
         } catch is CancellationError {
+        } catch let error as URLError where error.code == .cancelled {
         } catch {
             isOffline = true
         }
@@ -222,6 +232,7 @@ final class Store {
     private func adopt(_ new: Snapshot?, isHistory: Bool = false) {
         guard let new else { return }
         isOffline = false
+        if new.news?.id != dismissed { dismissed = nil }
         withAnimation(.smooth) {
             snapshot = new
             rebuild()
@@ -278,6 +289,16 @@ final class Store {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// What Claude has to say, until it is swiped away.
+    var news: News? { snapshot?.news.flatMap { $0.id == dismissed ? nil : $0 } }
+
+    /// Gone here at once, whatever the connection is like.
+    func dismissNews() {
+        guard let id = news?.id else { return }
+        dismissed = id
+        Task { _ = await send("dismiss", [String: String]()) }
+    }
+
     // MARK: Asking the server for something
 
     /// Sends a request that answers with a new snapshot. False, with `problem` set, when it did not work.
@@ -290,6 +311,8 @@ final class Store {
             adopt(new)
             if loop != nil { start() }
             return true
+        } catch is CancellationError {
+            return false
         } catch {
             problem = message(error)
             return false
@@ -350,11 +373,20 @@ final class Store {
         defer { offered = nil }
         var address = host.trimmingCharacters(in: .whitespacesAndNewlines)
         while address.hasSuffix("/") { address.removeLast() }
-        if !address.contains("://") { address = "https://" + address }
+        let isBare = !address.contains("://")
+        if isBare { address = "https://" + address }
         guard URL(string: address)?.host() != nil else { problem = String(localized: "That address doesn’t look right."); return false }
         UserDefaults.standard.set(address, forKey: "server")
         do {
-            let token: Token? = try await call("POST", "pair", encode(["name": UIDevice.current.name, "code": code].compactMapValues(\.self)))
+            let body = try encode(["name": UIDevice.current.name, "code": code].compactMapValues(\.self))
+            var token: Token?
+            do {
+                token = try await call("POST", "pair", body)
+            } catch let error as URLError where isBare && [.secureConnectionFailed, .cannotConnectToHost, .networkConnectionLost].contains(error.code) {
+                // At home there is often no certificate. The phone itself only allows this on the network it is on.
+                UserDefaults.standard.set(address.replacing("https://", with: "http://"), forKey: "server")
+                token = try await call("POST", "pair", body)
+            }
             guard let token else { return false }
             Keychain.token = token.token
             isPaired = true
@@ -385,10 +417,12 @@ final class Store {
     /// Back to the first screen, to say where the server is.
     func leaveDemo() { if isDemo { unpair() } }
 
-    private func unpair() {
+    /// Also how to leave a server for another one.
+    func unpair() {
         Keychain.token = nil
         demo = nil
         isPaired = false
+        isOffline = false
         snapshot = nil
         outbox = []
         newMedals = []
@@ -438,12 +472,17 @@ final class Store {
         request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "x-timezone")
         // The one Cue is shown in, which what the server says should be in, too.
         request.setValue(Bundle.main.preferredLocalizations.first, forHTTPHeaderField: "x-language")
-        if let token = Keychain.token { request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }
+        let token = Keychain.token
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
             request.httpBody = body
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        // What a server says once they have left it is nobody's any more.
+        func isStillIt() -> Bool { UserDefaults.standard.string(forKey: "server") == server && Keychain.token == token }
+        let data: Data, response: URLResponse
+        do { (data, response) = try await URLSession.shared.data(for: request) } catch { throw isStillIt() ? error : CancellationError() }
+        guard isStillIt() else { throw CancellationError() }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 204 { return nil }
         if (200..<300).contains(status) { return try JSONDecoder().decode(T.self, from: data) }
@@ -451,7 +490,8 @@ final class Store {
         switch status {
         case 401: throw APIError.unpaired
         case 403: throw APIError.needsCode
-        case 400..<500: throw APIError.refused(text)
+        case 400: throw APIError.refused(text)
+        // Anything else can come from what is in front of the server, and may be over in a minute.
         default: throw APIError.failed(text)
         }
     }

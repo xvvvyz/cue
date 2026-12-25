@@ -32,6 +32,8 @@ struct Topic: Identifiable {
 }
 
 struct Message: Encodable {
+    /// The same when it is sent again, so the server does not take it twice.
+    var id: String
     var text: String
     var images: [Photo] = []
     var files: [Upload] = []
@@ -46,6 +48,7 @@ struct SayView: View {
     @State private var attached = Attachments()
     @State private var dictation = Dictation()
     @State private var isSending = false
+    @State private var id = UUID()
     @FocusState private var isFocused: Bool
 
     private var canSend: Bool { !attached.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -78,7 +81,7 @@ struct SayView: View {
             }
         }
         .sheetMargins(bottom: 14)
-        .presentationDetents([.height(230 + (attached.photos.isEmpty ? 0 : 112) + CGFloat(attached.files.count) * 54)])
+        .opens(at: 230 + (attached.photos.isEmpty ? 0 : 112) + CGFloat(attached.files.count) * 54)
         .onAppear {
             attached = topic.attached
             isFocused = attached.isEmpty
@@ -89,8 +92,10 @@ struct SayView: View {
         isSending = true
         Task {
             await dictation.stop()
+            // Another one once anything in it is different.
+            let sent = ([id] + attached.photos.map(\.id) + attached.files.map(\.id)).map(\.uuidString) + [String(text.hashValue)]
             // Open until it has arrived, so nothing typed is lost without a connection.
-            if await store.ask("say", Message(text: topic.lead + text, images: attached.photos, files: attached.files)) { dismiss() }
+            if await store.ask("say", Message(id: sent.joined(separator: " "), text: topic.lead + text, images: attached.photos, files: attached.files)) { dismiss() }
             isSending = false
         }
     }

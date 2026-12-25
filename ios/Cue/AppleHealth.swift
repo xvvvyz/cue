@@ -23,6 +23,7 @@ final class AppleHealth {
 
     @ObservationIgnored private let health = HKHealthStore()
     @ObservationIgnored private var syncing: Task<Void, Never>?
+    @ObservationIgnored private var writing: Task<Void, Never>?
     @ObservationIgnored private var lastCycle: [CycleLog.Day]?
     @ObservationIgnored private var observers: [HKQuery] = []
 
@@ -115,7 +116,7 @@ final class AppleHealth {
             let flow: Int? = switch HKCategoryValueVaginalBleeding(rawValue: s.value) { case .unspecified: 3; case .light: 2; case .medium: 3; case .heavy: 4; case .some(.none): 0; default: nil }
             guard let flow else { continue }
             // The day it was where they were, which a trip since would otherwise shift.
-            var calendar = Calendar.current
+            var calendar = Calendar.days
             if let zone = (s.metadata?[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }
             let day = Moment.name(s.startDate, calendar)
             days[day] = max(days[day] ?? 0, flow)
@@ -287,7 +288,9 @@ final class AppleHealth {
         // Undoing names the task, so that is what a saved thing is filed under.
         let name = action.task ?? action.id
         let filed: [String: Any] = [HKMetadataKeyExternalUUID: name]
-        Task {
+        // One after the other, so that undoing finds what it undoes.
+        writing = Task { [before = writing] in
+            await before?.value
             if action.op == "undo" || action.op == "drop" {
                 // A deleted run is filed under its own id, or under the task it completed.
                 let names = [name] + [action.key].compactMap(\.self)

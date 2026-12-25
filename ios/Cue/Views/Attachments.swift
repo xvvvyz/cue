@@ -33,6 +33,7 @@ struct Attachments: Equatable {
     mutating func add(_ name: String, _ bytes: Data) throws {
         if let image = UIImage(data: bytes), let photo = Photo(image) { photos.append(photo); return }
         guard bytes.count < 8_000_000 else { throw Dictation.Trouble(String(localized: "\(name) is too large. Cue reads files up to 8 MB.")) }
+        guard files.reduce(bytes.count, { $0 + $1.bytes.count }) < 14_000_000 else { throw Dictation.Trouble(String(localized: "Those files are too large together. Send them one at a time.")) }
         files.append(Upload(name: name, bytes: bytes))
     }
 }

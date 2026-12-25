@@ -17,7 +17,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         var recorder: RunRecorder
     }
 
-    enum Signal { case waiting, denied, good }
+    enum Signal { case waiting, denied, vague, good }
 
     private(set) var recorder: RunRecorder?
     private(set) var signal: Signal = .waiting
@@ -33,6 +33,8 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var savedAt = Date.distantPast
     @ObservationIgnored private var shownAt = Date.distantPast
     @ObservationIgnored private var imperial = true
+    /// Only roughly where the phone is, to within kilometers, which makes no run.
+    private var isVague: Bool { manager.accuracyAuthorization == .reducedAccuracy }
 
     override init() {
         super.init()
@@ -53,7 +55,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .denied, .restricted: signal = .denied
-        default: manager.startUpdatingLocation()
+        default: look()
         }
         // The app was closed mid-run: it comes back paused.
         if let r = recorder {
@@ -61,6 +63,11 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
             recorder?.pause(now: stoppedAt)
             keepGoing()
         }
+    }
+
+    private func look() {
+        signal = isVague ? .vague : .waiting
+        manager.startUpdatingLocation()
     }
 
     func begin(task: CueTask?, steps: [RunDetail.Step]) {
@@ -93,6 +100,16 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     func pause() { recorder?.pause(); haptic += 1; save(); show(force: true) }
     func resume() { recorder?.resume(); haptic += 1; save(); show(force: true) }
 
+    /// The app was closed mid-run, which the lock screen does not know until something is pressed on it.
+    static func freeze() async {
+        let old = RunTracker()
+        guard let recorder = old.recorder else { return LiveSession.endAll() }
+        old.imperial = Store.shared.isImperial
+        old.recorder?.pause(now: recorder.lastSeen)
+        old.save()
+        await old.show(force: true)?.value
+    }
+
     /// Ends the run and hands over what was recorded.
     func finish() -> RunResult? {
         recorder?.pause()
@@ -120,7 +137,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         }
         MainActor.assumeIsolated {
             for fix in fixes {
-                signal = fix.accuracy >= 0 && fix.accuracy <= 30 ? .good : .waiting
+                signal = isVague ? .vague : fix.accuracy >= 0 && fix.accuracy <= 30 ? .good : .waiting
                 handle(recorder?.add(fix) ?? [])
             }
             if recorder != nil, Date.now.timeIntervalSince(savedAt) > 15 { save() }
@@ -130,7 +147,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         MainActor.assumeIsolated {
             switch self.manager.authorizationStatus {
-            case .authorizedAlways, .authorizedWhenInUse: self.manager.startUpdatingLocation(); if signal == .denied { signal = .waiting }
+            case .authorizedAlways, .authorizedWhenInUse: look()
             case .denied, .restricted: signal = .denied
             default: break
             }
@@ -170,12 +187,13 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         Files.write(Saved(task: task, name: name, recorder: recorder), Self.file)
     }
 
-    private func show(force: Bool = false) {
-        guard let r = recorder, force || Date.now.timeIntervalSince(shownAt) > 5 else { return }
+    @discardableResult
+    private func show(force: Bool = false) -> Task<Void, Never>? {
+        guard let r = recorder, force || Date.now.timeIntervalSince(shownAt) > 5 else { return nil }
         shownAt = .now
         let moving = r.state == .running
         let seconds = r.seconds(at: .now)
-        live.update(.init(
+        return live.update(.init(
             title: r.step.flatMap { r.steps.count > 1 ? $0.label : nil } ?? (moving ? name : String(localized: "Paused")),
             line: Format.rate(r.averagePace(at: .now), imperial: imperial),
             distance: Format.length(r.meters, imperial: imperial),
@@ -204,6 +222,10 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     func stop() { synthesizer.stopSpeaking(at: .word) }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        if !synthesizer.isSpeaking { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        if !synthesizer.isSpeaking { Self.letMusicBack() }
     }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { Self.letMusicBack() }
+
+    private nonisolated static func letMusicBack() { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
 }

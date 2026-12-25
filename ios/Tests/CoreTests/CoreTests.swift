@@ -671,6 +671,7 @@ private struct Almanac { let day: String, latitude: Double, longitude: Double, z
     let result = s.result(now: start + 700).exercises[0]
     #expect(result.warmAt == [1_000_060_000, 1_000_120_000])
     #expect(result.at == [1_000_300_000, 1_000_600_000])
+    #expect(s.lastDone == start + 600)
     s.put(0, 1, nil)
     #expect(s.result().exercises[0].at == [1_000_300_000, nil])
     let item = LiftItem(id: "x", day: "2026-12-22", name: "A", startedAt: start.epoch, endedAt: (start + 700).epoch, unit: "lb", deload: false, exercises: [.init(name: "Squat", weight: 135, target: 5, reps: [5, 4], at: result.at, warmAt: result.warmAt)])

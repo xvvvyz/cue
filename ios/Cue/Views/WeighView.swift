@@ -27,7 +27,7 @@ struct WeighView: View {
             .atFoot()
         }
         .onAppear { tenths = Int((last * Format.perKilo(store.isImperial) * 10).rounded()) }
-        .presentationDetents([.height(400)])
+        .opens(at: 400)
     }
 
     private func wheel(_ range: Range<Int>, _ value: Binding<Int>, _ text: @escaping (Int) -> String) -> some View {

@@ -60,7 +60,7 @@ private struct BodyFields: View {
     @Environment(Store.self) private var store
 
     private var imperial: Bool { form.isImperial }
-    private static let thisYear = Calendar.current.component(.year, from: .now)
+    private static let thisYear = Calendar.days.component(.year, from: .now)
 
     var body: some View {
         if AppleHealth.isAvailable, !AppleHealth.shared.isOn { fill("Fill in from Apple Health", "heart", useHealth) }

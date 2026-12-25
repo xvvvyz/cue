@@ -17,11 +17,14 @@ extension CueTask {
         }
     }
 
+    /// What takes back that it was done or skipped.
+    var undoing: LocalizedStringResource { status == .skipped ? "Undo skip" : "Not done" }
+
     /// What kind of thing it is, in a word.
     var label: LocalizedStringResource {
         switch detail {
         case .meal(let d): ["breakfast": "Breakfast", "lunch": "Lunch", "snack": "Snack", "dinner": "Dinner"][d.slot] ?? "Extra"
-        case .prep: minutes > 5 ? "Cook" : "Kitchen"
+        case .prep: minutes > 5 && kind != "carry" ? "Cook" : "Kitchen"
         case .shop: "Shop"
         case .lift: "Lift"
         case .run(let d): d.run == "race" ? "Race day" : "Run"
@@ -34,7 +37,7 @@ extension CueTask {
     var symbol: String {
         switch detail {
         case .meal(let d): d.slot == "breakfast" ? "cup.and.saucer.fill" : ["snack", "extra"].contains(d.slot) ? "carrot.fill" : "fork.knife"
-        case .prep: minutes > 5 ? "frying.pan.fill" : "refrigerator.fill"
+        case .prep: kind == "carry" ? "takeoutbag.and.cup.and.straw.fill" : minutes > 5 ? "frying.pan.fill" : "refrigerator.fill"
         case .shop: "basket.fill"
         case .lift: "dumbbell.fill"
         case .run(let d): d.run == "race" ? "flag.checkered" : "figure.run"
