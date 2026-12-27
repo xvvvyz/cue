@@ -386,23 +386,27 @@ struct UnitField: View {
 /// When they get up.
 struct WakePicker: View {
     @Binding var time: Int
+    /// Among rows that have no symbols either.
+    var isPlain = false
 
     var body: some View {
-        Picker("Wake up", selection: $time) {
+        Picker(selection: $time) {
             // Whatever is set now is in the list, even between quarter hours.
             ForEach(Array(Set(stride(from: 240, through: 660, by: 15)).union([time])).sorted(), id: \.self) { Text(Format.clock($0)).tag($0) }
-        }
+        } label: { if isPlain { Text("Wake up") } else { PlaceLabel("Wake up", "sunrise.fill") } }
     }
 }
 
 /// When in the day to train.
 struct TrainPicker: View {
     @Binding var time: String
+    /// Among rows that have no symbols either.
+    var isPlain = false
 
     var body: some View {
-        Picker("Train", selection: $time) {
+        Picker(selection: $time) {
             Text("Morning").tag("morning"); Text("Midday").tag("midday"); Text("Evening").tag("evening")
-        }
+        } label: { if isPlain { Text("Train") } else { PlaceLabel("Train", "figure.strengthtraining.traditional") } }
     }
 }
 

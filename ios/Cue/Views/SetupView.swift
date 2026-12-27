@@ -254,25 +254,17 @@ private struct PartsPage: View {
             VStack(spacing: 0) {
                 ForEach(Part.allCases) { part in
                     if part != Part.allCases.first { Divider().padding(.leading, 56) }
-                    PartToggle(part: part, isOn: Binding(get: { parts.contains(part) }, set: { isOn in
+                    Toggle(isOn: Binding(get: { parts.contains(part) }, set: { isOn in
                         parts = Part.allCases.filter { $0 == part ? isOn : parts.contains($0) }
-                    }))
+                    })) {
+                        Label { Named(part.name, part.about) } icon: { Image(systemName: part.symbol).foregroundStyle(.quiet) }
+                    }
                     .padding(.horizontal, 16).padding(.vertical, 14)
                 }
             }
+            .labelStyle(RowLabelStyle())
+            .toggleStyle(Switch())
         }
-    }
-}
-
-struct PartToggle: View {
-    let part: Part
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            Label { Named(part.name, part.about) } icon: { Image(systemName: part.symbol).foregroundStyle(.quiet) }.labelStyle(RowLabelStyle())
-        }
-        .toggleStyle(Switch())
     }
 }
 

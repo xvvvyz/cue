@@ -17,6 +17,7 @@ struct DevicesView: View {
     @State private var devices: [Device]?
     @State private var removing: Device?
     @State private var isBusy = false
+    @State private var leaving = false
 
     var body: some View {
         CardList {
@@ -38,6 +39,10 @@ struct DevicesView: View {
                 }
             }
             Section { NavigationLink { AddPhoneView() } label: { Label("Add a phone", systemImage: "plus") } }
+            Section {
+                Button("Use another server") { leaving = true }.foregroundStyle(.tint)
+                    .asking("Use another server?", "This one keeps everything it has. What it hasn’t received yet is lost.", isPresented: $leaving, Choice("Disconnect", .destructive) { store.unpair() }, .cancel)
+            }
         }
         .disabled(isBusy)
         .navigationTitle("Devices")

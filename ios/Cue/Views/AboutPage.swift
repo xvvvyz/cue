@@ -9,8 +9,8 @@ struct AboutPage: View {
             Group {
                 if form.has(.food) { Section { BodyFields(form: $form) } header: { title } }
                 Section {
-                    WakePicker(time: $form.wake)
-                    if form.trains { TrainPicker(time: $form.train) }
+                    WakePicker(time: $form.wake, isPlain: true)
+                    if form.trains { TrainPicker(time: $form.train, isPlain: true) }
                     if form.has(.food) { ZipField(zip: $form.zip) } else {
                         SexPicker(sex: $form.sex)
                         if form.trains { UnitsPicker(units: $form.units) }

@@ -959,16 +959,6 @@
         }
       }
     },
-    "About" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acerca de"
-          }
-        }
-      }
-    },
     "About %lld weeks at this pace" : {
       "localizations" : {
         "es" : {
@@ -1185,16 +1175,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Algo que agregar?"
-          }
-        }
-      }
-    },
-    "App" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App"
           }
         }
       }
@@ -3109,6 +3089,16 @@
         }
       }
     },
+    "Hours of sleep" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas de sueño"
+          }
+        }
+      }
+    },
     "HRV" : {
       "localizations" : {
         "es" : {
@@ -4673,6 +4663,16 @@
         }
       }
     },
+    "On this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En este iPhone"
+          }
+        }
+      }
+    },
     "One thing at a time" : {
       "localizations" : {
         "es" : {
@@ -4974,16 +4974,6 @@
         }
       }
     },
-    "Plan my food again" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planear mi comida de nuevo"
-          }
-        }
-      }
-    },
     "Planning your food" : {
       "localizations" : {
         "es" : {
@@ -5010,6 +5000,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Libras, millas"
+          }
+        }
+      }
+    },
+    "Preferences" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferencias"
           }
         }
       }
@@ -5296,16 +5296,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Día difícil"
-          }
-        }
-      }
-    },
-    "Routine" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rutina"
           }
         }
       }
