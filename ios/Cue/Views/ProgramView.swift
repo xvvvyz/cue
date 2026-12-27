@@ -24,7 +24,7 @@ struct ProgramView: View {
                 }
                 Section {
                     Picker("Bar", selection: Binding(get: { p.bar }, set: { n in Task { await store.ask("program", ["bar": n]) } })) {
-                        ForEach(Array(Set(p.unit == "kg" ? [20, 15, 10, 7.5] : [45, 35, 25, 15]).union([p.bar])).sorted(by: >), id: \.self) { Text("\(Format.number($0)) \(p.unit)").tag($0) }
+                        ForEach(Array(Set(p.unit == "kg" ? [20, 15, 10, 7.5] : [45, 35, 25, 15]).union([p.bar])).sorted(by: >), id: \.self) { Text(Format.amount($0, p.unit)).tag($0) }
                     }
                     NavigationLink { PlatesView(program: p) } label: { LabeledContent("Plates", value: p.gear?.plates.map(plates) ?? (p.unit == "kg" ? "20, 10, 5, 2.5" : String(localized: "All"))) }
                     NavigationLink { DumbbellsView(program: p) } label: { LabeledContent("Dumbbells", value: p.gear?.dumbbells.map(sizes) ?? String(localized: "dumbbells.all", defaultValue: "All")) }
@@ -56,9 +56,9 @@ struct ProgramView: View {
     private func row(_ e: Exercise, _ p: Program) -> some View {
         let lift = p.rack.working(p.lifts[e.name]?.weight ?? 0, adding: p.lifts[e.name]?.increment ?? 0, e.equipment)
         return HStack(alignment: .firstTextBaseline) {
-            Named(e.name, e.scheme + (lift.more > 0 && e.raises != false ? " · +\(Format.number(lift.more)) \(p.unit)" : ""))
+            Named(e.name, e.scheme + (lift.more > 0 && e.raises != false ? " · +\(Format.amount(lift.more, p.unit))" : ""))
             Spacer()
-            Text(lift.weight > 0 ? "\(Format.number(lift.weight)) \(p.unit)" : "").monospacedDigit().foregroundStyle(.quiet)
+            Text(lift.weight > 0 ? Format.amount(lift.weight, p.unit) : "").monospacedDigit().foregroundStyle(.quiet)
         }
     }
 }

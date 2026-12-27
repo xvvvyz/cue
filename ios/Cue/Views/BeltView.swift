@@ -36,7 +36,7 @@ struct BeltView: View {
                 if let line { Text(line).font(.headline).foregroundStyle(.quiet).multilineTextAlignment(.center) }
             }
             Spacer(minLength: 16)
-            Text(after ?? " ").frame(maxWidth: .infinity).contentTransition(.opacity)
+            Text(after ?? " ").overButton().contentTransition(.opacity)
         }
         .animation(.smooth, value: recorder.stepIndex)
     }
@@ -63,7 +63,7 @@ struct BeltView: View {
     }
 
     private var number: String {
-        if let part, let meters = part.meters, part.seconds == nil { return Format.length(meters, imperial: imperial) }
+        if let part, let meters = part.meters, part.seconds == nil { return Format.planned(meters, imperial: imperial, places: 2) }
         if part != nil, let left { return Format.timer(max(0, left).rounded(.up)) }
         return Format.timer(recorder.seconds(at: now))
     }
@@ -75,10 +75,10 @@ struct BeltView: View {
     }
 
     private var after: String? {
-        if isOver { return nil }
+        if isOver || recorder.state == .paused { return String(localized: "Finish to add the treadmill’s numbers.") }
         if steps.indices.contains(recorder.stepIndex + 1) { return String(localized: "Then \(steps[recorder.stepIndex + 1].label.lowercased())") }
         if part != nil { return String(localized: "Last one") }
         // Only its own screen says how far they are.
-        return steps.first?.meters.map { String(localized: "Until the treadmill says \(Format.length($0, imperial: imperial, places: 1))") }
+        return steps.first?.meters.map { String(localized: "Until the treadmill says \(Format.planned($0, imperial: imperial))") }
     }
 }

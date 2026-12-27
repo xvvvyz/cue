@@ -50,7 +50,7 @@ struct RunningView: View {
     }
 
     private func total(_ s: Running.Sum) -> String {
-        "\(Int((s.meters / Format.unitMeters(imperial)).rounded()).formatted()) \(unit) · \(Format.count(s.runs, "1 run", "\(s.runs) runs"))"
+        "\(Format.amount(Int((s.meters / Format.unitMeters(imperial)).rounded()).formatted(), unit)) · \(Format.count(s.runs, "1 run", "\(s.runs) runs"))"
     }
 
     @ViewBuilder

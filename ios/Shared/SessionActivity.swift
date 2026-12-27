@@ -7,7 +7,7 @@ struct SessionActivity: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         /// "Bench Press", or the step of a run.
         var title: String
-        /// "Set 3 of 5, 165 lb", or the pace.
+        /// "Set 3 of 5, 165lb", or the pace.
         var line: String
         /// A run's distance, with its unit. Nobody knows it on a treadmill.
         var distance: String?

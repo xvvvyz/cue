@@ -54,7 +54,7 @@ struct StretchView: View {
             Spacer(minLength: 16)
             clock
             Spacer(minLength: 16)
-            Text(upNext).frame(maxWidth: .infinity).contentTransition(.opacity)
+            Text(upNext).overButton().contentTransition(.opacity)
             GlassEffectContainer(spacing: 12) {
                 HStack(spacing: 12) {
                     RoundButton(symbol: "backward.end.fill", label: "Back") { back() }
@@ -62,7 +62,6 @@ struct StretchView: View {
                     RoundButton(symbol: "forward.end.fill", label: "Next") { next() }
                 }
             }
-            .padding(.top, 20)
         }
         .padding(.horizontal, .margin)
         .padding(.top, 6)

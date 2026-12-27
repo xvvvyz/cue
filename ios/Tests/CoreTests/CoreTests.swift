@@ -348,7 +348,7 @@ struct Track {
     let squat = d.exercises[0], row = d.exercises[2]
     let light = after(("Squat", Tweak(gone: true)), ("Bench", Tweak(sets: same(115, 6, 4))), ("Bench", Tweak(sets: same(135, 6, 3))))
     #expect(light?.exercises.map(\.name) == ["Bench", "Row"] && light?.planned == d.exercises)
-    #expect(light?.exercises[0].inWords == "3 sets of 6" && d.weight(squat, rack) == "225 lb" && light?.exercises[0].warmups == rack.warmups(to: 135))
+    #expect(light?.exercises[0].inWords == "3 sets of 6" && d.weight(squat, rack) == "225lb" && light?.exercises[0].warmups == rack.warmups(to: 135))
     // An empty field is no weight, and the same numbers are no change. What is typed is what can be loaded.
     #expect(squat.change(to: same(0, 5, 5), rack: rack) == nil && squat.change(to: same(225, 0, 5), rack: rack) == nil && squat.change(to: [], rack: rack) == nil)
     #expect(squat.change(to: same(225, 5, 5), rack: rack) == nil && squat.change(to: same(226, 5, 5), rack: rack) == nil)
@@ -364,7 +364,7 @@ struct Track {
     #expect(row.each(rack) == [LiftSet(weight: 110, reps: 5), LiftSet(weight: 135, reps: 3)])
     let own = [LiftSet(weight: 95, reps: 8), LiftSet(weight: 115, reps: 5), LiftSet(weight: 140, reps: 3)]
     let mixed = after(("Squat", Tweak(sets: own)))!.exercises[0]
-    #expect(mixed.each(rack) == own && mixed.weight == 140 && mixed.inWords == "3 sets of 8, 5, 3" && d.weight(mixed, rack) == "95–140 lb" && mixed.warmups == rack.warmups(to: 95))
+    #expect(mixed.each(rack) == own && mixed.weight == 140 && mixed.inWords == "3 sets of 8, 5, 3" && d.weight(mixed, rack) == "95–140lb" && mixed.warmups == rack.warmups(to: 95))
     #expect(mixed.loads(at: 70, rack)?.last == 70 && mixed.loads(at: 70, rack)?.first == 50)
     #expect(after(("Row", Tweak(sets: own)), ("Row", Tweak(sets: row.each(rack))))?.exercises[2].work == row.work)
     #expect(after(("Squat", Tweak(sets: same(95, 5, 5))), (nil, nil)) == d)
@@ -391,14 +391,17 @@ struct Track {
     #expect(Format.timer(3729) == "1:02:09" && Format.timer(65) == "1:05")
     #expect(Format.pace(0.325, imperial: true) == "8:43")
     #expect(Format.pace(nil, imperial: false) == "–:––")
+    #expect(Format.planned(3219, imperial: true) == "2mi" && Format.planned(5633, imperial: true) == "3.5mi" && Format.planned(42_195, imperial: true, places: 2) == "26.22mi")
+    #expect(Format.sentences(["2 mi", "", "Slow enough to talk."]) == "2 mi. Slow enough to talk." && Format.sentences(["So keep it easy.", "Slow."]) == "So keep it easy. Slow." && Format.sentences(["5×5"]) == "5×5")
     #expect(Format.dates("2027-01-10", "2027-01-10") == Format.date("2027-01-10") && !Format.dates("2026-12-31", "2027-01-02").contains("202"))
     #expect(Format.number(187.5) == "187.5" && Format.number(45) == "45")
-    #expect(Format.weight(79.4, imperial: true) == "175 lb")
+    #expect(Format.weight(79.4, imperial: true) == "175lb")
 }
 
 @Test func rewritesTimesTheWayThePhoneIsSet() {
     #expect(Format.times("Lights out at 10:15 PM") == "Lights out at \(Format.clock(1335))")
-    #expect(Format.glued("Weigh 8.5 oz in 2 bowls") == "Weigh 8.5\u{A0}oz in 2\u{A0}bowls")
+    #expect(Format.glued("Weigh 8.5 oz in 2 bowls") == "Weigh 8.5oz in 2\u{A0}bowls")
+    #expect(Format.glued("2 cans · 615 g, 3 green") == "2\u{A0}cans\u{A0}· 615g, 3\u{A0}green" && Format.close("1½ lb, 10 fl oz, 6 mi, 3 large, 2 minutes") == "1½lb, 10fl oz, 6mi, 3 large, 2 minutes" && Format.grams(137.6) == "138g")
     #expect(Format.glued("Trader Joe's, 5'10") == "Trader Joe’s, 5'10")
     #expect(Format.times("By 12 AM or 1 PM, 5 PMs") == "By \(Format.clock(0)) or \(Format.clock(780)), 5 PMs")
 }
@@ -607,11 +610,11 @@ private func pyramid(_ work: [WorkSet] = [.init(percent: 70, reps: 12), .init(pe
 @Test func setsAreSaidShortly() {
     func said(_ work: [WorkSet]?) -> String { var d = pyramid(); d.exercises[0].work = work; return d.amount(d.exercises[0]) }
     func set(_ percent: Double, _ reps: Int, _ plus: Bool? = nil) -> WorkSet { .init(percent: percent, reps: reps, plus: plus) }
-    #expect(said(nil) == "4×5  200 lb")
-    #expect(said([set(70, 12), set(80, 10), set(100, 6)]) == "12, 10, 6  200 lb")
-    #expect(said([set(100, 5), set(85, 8), set(85, 8), set(85, 8)]) == "1×5, 3×8  200 lb")
-    #expect(said([set(50, 5), set(75, 5), set(100, 5)]) == "3×5  200 lb")
-    #expect(said([set(65, 5), set(75, 5), set(85, 5, true)]) == "2×5, 1×5+  170 lb")
+    #expect(said(nil) == "4×5  200lb")
+    #expect(said([set(70, 12), set(80, 10), set(100, 6)]) == "12, 10, 6  200lb")
+    #expect(said([set(100, 5), set(85, 8), set(85, 8), set(85, 8)]) == "1×5, 3×8  200lb")
+    #expect(said([set(50, 5), set(75, 5), set(100, 5)]) == "3×5  200lb")
+    #expect(said([set(65, 5), set(75, 5), set(85, 5, true)]) == "2×5, 1×5+  170lb")
 }
 
 // MARK: - What there is to lift with

@@ -9,18 +9,14 @@ struct TaskSheet: View {
     let start: (CueTask, Bool) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var isOnTreadmill = false
 
     var body: some View {
         if let task = store.tasks.first(where: { $0.id == id }) {
-            Group {
-                switch task.detail {
-                case .shop(let d): ShopView(task: task, detail: d)
-                case .weigh(let last): WeighView(task: task, last: last)
-                default: general(task)
-                }
+            switch task.detail {
+            case .shop(let d): ShopView(task: task, detail: d)
+            case .weigh(let last): WeighView(task: task, last: last)
+            default: general(task)
             }
-            .over($isOnTreadmill) { TreadmillView(task: task) { dismiss() } }
         } else if let past {
             if case .shop(let d) = past.detail { ShopView(task: past, detail: d, isPast: true) } else { general(past, isOver: true) }
         }
@@ -33,16 +29,14 @@ struct TaskSheet: View {
                 switch task.detail {
                 case .meal(let d):
                     let grams = [(d.macros.protein, "Protein"), (d.macros.carbs, "Carbs"), (d.macros.fat, "Fat")] as [(Double, LocalizedStringResource)]
-                    Figures([("\(Int(d.macros.kcal.rounded()))", "Calories")] + grams.map { ("\(Int($0.rounded()))\u{A0}g", $1) }).padding(16).card()
+                    Figures([("\(Int(d.macros.kcal.rounded()))", "Calories")] + grams.map { (Format.grams($0), $1) }).padding(16).card()
                     parts(d.out == true ? "What to order" : "Ingredients", items: d.items, steps: d.steps)
                 case .prep(let d):
                     parts(items: d.items, steps: d.steps)
                     if !d.storage.isEmpty { SheetSection("Storing it") { Prose(d.storage).padding(.vertical, 14) } }
                 case .lift(let d): LiftPlan(task: task, detail: d)
                 case .run(let d) where task.status == .done: TaskRun(task: task, detail: d)
-                case .run(let d):
-                    RunPlan(task: task, detail: d)
-                    if task.status == .todo, task.day <= store.now.day, !isOver { Button("Already ran on a treadmill?") { isOnTreadmill = true }.quietAction() }
+                case .run(let d): RunPlan(task: task, detail: d)
                 case .stretch(let d): StretchPlan(task: task, detail: d)
                 case .simple(let steps):
                     parts(items: [], steps: steps)
@@ -113,7 +107,7 @@ struct SheetTitle: View {
         switch task.detail {
         case .meal: ""
         case .shop: task.note.components(separatedBy: " · ").dropFirst().joined(separator: " · ")
-        case .run where task.status != .done: task.remarks(races: store.snapshot?.races)
+        case .run(let d) where task.status != .done: Format.sentences([task.remarks(races: store.snapshot?.races), d.cue])
         default: task.note
         }
     }

@@ -68,7 +68,7 @@ private struct BodyFields: View {
         }
         UnitsPicker(units: $form.units)
         Picker("Height", selection: Binding(get: { Int((form.heightCm / (imperial ? 2.54 : 1)).rounded()) }, set: { form.heightCm = Double($0) * (imperial ? 2.54 : 1) })) {
-            ForEach(imperial ? 48...84 : 120...215, id: \.self) { Text(verbatim: imperial ? "\($0 / 12)′ \($0 % 12)″" : "\($0) cm").tag($0) }
+            ForEach(imperial ? 48...84 : 120...215, id: \.self) { Text(verbatim: imperial ? "\($0 / 12)′ \($0 % 12)″" : Format.amount("\($0)", "cm")).tag($0) }
         }
         NumberField("Weight", $weight, imperial ? "lb" : "kg")
             .onAppear(perform: showWeight)

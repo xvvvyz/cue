@@ -39,7 +39,7 @@ struct PulseChart: View {
             .chartYScale(domain: floor...(high + room))
             .chartXScale(domain: 0...length)
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(Format.number(n)).font(.subheadline).monospacedDigit() } } } }
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisValueLabel { if let n = v.as(Double.self), n > 0, n < length * 0.83 { Text("\(Format.number(n)) min").font(.subheadline).monospacedDigit() } } } }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisValueLabel { if let n = v.as(Double.self), n > 0, n < length * 0.83 { Text(Format.amount(n, "min")).font(.subheadline).monospacedDigit() } } } }
             .frame(height: 170)
             .accessibilityLabel("Heart rate over the workout")
             if peaks.count > 1 {

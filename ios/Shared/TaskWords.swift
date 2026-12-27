@@ -53,7 +53,7 @@ extension CueTask {
         switch detail {
         case .meal(let d):
             // The slot goes without saying. What follows it, if anything, is worth keeping.
-            let numbers = String(localized: "\(Int(d.macros.kcal.rounded())) kcal · \(Int(d.macros.protein.rounded())) g protein")
+            let numbers = Format.kcal(d.macros.kcal) + " · " + String(localized: "\(Format.grams(d.macros.protein)) protein")
             // Where to get it has a line to itself.
             return ([numbers] + parts.dropFirst()).joined(separator: d.out == true ? "\n" : " · ")
         // And so has the store.
@@ -62,12 +62,25 @@ extension CueTask {
         }
     }
 
-    /// The summary where there is room for a few words only.
-    var brief: String {
+    /// The summary where there is little room: the one number it comes to, "6mi", and what else there is to know,
+    /// "about 55min, 12 weeks to go", in fewer and fewer words. What is only about the hour, such as getting up, has no number.
+    var gist: (number: String?, rest: [String]) {
+        var parts = Format.close(note).components(separatedBy: " · ")
+        let time = Format.duration(Double(minutes))
+        func fewer(_ parts: [String]) -> [String] { parts.indices.reversed().map { parts[...$0].joined(separator: ", ") }.filter { !$0.isEmpty } }
         switch detail {
-        case .meal(let d): String(localized: "\(Int(d.macros.kcal.rounded())) kcal, \(Int(d.macros.protein.rounded())) g protein")
-        case .lift(let d): d.exercises.map(\.name).joined(separator: ", ")
-        default: ""
+        case .meal(let d): return (Format.kcal(d.macros.kcal), [String(localized: "\(Format.grams(d.macros.protein)) protein")])
+        case .lift(let d):
+            let all = d.exercises.map(\.name)
+            return (time, all.isEmpty ? [] : [all.joined(separator: ", "), Format.count(all.count, "1 exercise", "\(all.count) exercises")])
+        case .stretch(let d): return (time, [Format.count(d.holds.count, "1 stretch", "\(d.holds.count) stretches")])
+        case .prep: return (time, fewer(parts))
+        // One that was made easier only says why.
+        case .run: return parts.count > 1 ? (parts[0], fewer(Array(parts.dropFirst()))) : (time, fewer(parts))
+        case .shop(let d):
+            let items = parts.firstIndex { $0.hasPrefix("\(d.items.count) ") }.map { parts.remove(at: $0) }
+            return (items, fewer(parts))
+        default: return (nil, fewer(parts))
         }
     }
 

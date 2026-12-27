@@ -17,14 +17,14 @@ private func session(_ reps: [[Int?]], names: [String] = ["Squat", "Bench"]) -> 
 
 @Test func aRecordIsMoreWeightOrMoreReps() {
     let e = session([[5, 4, nil], [nil, nil, nil]]).entries
-    #expect(e[0].gain(over: best("Squat", 95, 5), unit: "lb") == "up 5 lb")
+    #expect(e[0].gain(over: best("Squat", 95, 5), unit: "lb") == "up 5lb")
     #expect(e[0].gain(over: best("Squat", 100, 4), unit: "lb") == "1 more rep")
     #expect(e[0].gain(over: best("Squat", 100, 5), unit: "lb") == nil)
     #expect(e[0].gain(over: best("Squat", 105, 1), unit: "lb") == nil)
     // Nothing to beat, or nothing done.
     #expect(e[0].gain(over: nil, unit: "lb") == nil)
     let record = LiftRecord(e[0], over: best("Squat", 95, 5), unit: "lb", day: "2026-12-23")
-    #expect(record?.new.line("lb") == "100 lb × 5" && record?.old.line("lb") == "95 lb × 5" && record?.gain == "up 5 lb")
+    #expect(record?.new.line("lb") == "100lb × 5" && record?.old.line("lb") == "95lb × 5" && record?.gain == "up 5lb")
     #expect(LiftRecord(e[0], over: best("Squat", 100, 5), unit: "lb", day: "2026-12-23") == nil)
     #expect(e[1].gain(over: best("Bench", 50, 5), unit: "lb") == nil)
 }
@@ -35,7 +35,7 @@ private func session(_ reps: [[Int?]], names: [String] = ["Squat", "Bench"]) -> 
     let known = [best("Squat", 95, 5), best("Bench", 100, 5)]
     let r = LiftReport(full, rewards: rewards(lifts: known, most: 5000), now: end)
     #expect(r.title == "New record" && r.moved == 3000 && r.sets == 6 && r.reps == 30 && r.seconds == 1800)
-    #expect(r.rows.map(\.gain) == ["up 5 lb", nil] && r.rows[0].sets == "3×5")
+    #expect(r.rows.map(\.gain) == ["up 5lb", nil] && r.rows[0].sets == "3×5")
     let same = [best("Squat", 100, 5), best("Bench", 100, 5)]
     #expect(LiftReport(full, rewards: rewards(lifts: same, most: 2500), now: end).title == "Your biggest workout yet")
     #expect(LiftReport(full, rewards: rewards(lifts: same, most: 5000), isTired: true, now: end).title == "You showed up tired")

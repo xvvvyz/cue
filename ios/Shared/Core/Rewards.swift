@@ -42,9 +42,9 @@ struct Rewards: Codable, Equatable {
 }
 
 extension Rewards.Best {
-    /// "225 lb × 5", "12 reps", or "45s".
+    /// "225lb × 5", "12 reps", or "45s".
     func line(_ unit: String) -> String {
-        timed ? "\(reps)s" : weight > 0 ? "\(Format.number(weight)) \(unit) × \(reps)" : Format.reps(reps)
+        timed ? "\(reps)s" : weight > 0 ? "\(Format.amount(weight, unit)) × \(reps)" : Format.reps(reps)
     }
 }
 
@@ -52,7 +52,7 @@ extension Rewards.Best {
 struct LiftRecord: Equatable, Identifiable {
     var new: Rewards.Best
     var old: Rewards.Best
-    /// "up 5 lb".
+    /// "up 5lb".
     var gain: String
     var unit: String
     var id: String { new.name }
@@ -80,11 +80,11 @@ extension LiftSession.Entry {
     var reps: [Int] { sets.map { $0 ?? 0 } }
     var moved: Double { LiftItem.moved(reps, load, timed: plan.timed, equipment: plan.equipment) }
 
-    /// "Up 5 lb" or "1 more rep", once this beats the best there was. Nil the first time a lift is done.
+    /// "Up 5lb" or "1 more rep", once this beats the best there was. Nil the first time a lift is done.
     func gain(over old: Rewards.Best?, unit: String) -> String? {
         guard let old, top > 0 else { return nil }
         let more = best.weight - old.weight
-        if more > 0.01 { return String(localized: "up \(Format.number(more)) \(unit)") }
+        if more > 0.01 { return String(localized: "up \(Format.amount(more, unit))") }
         guard abs(more) <= 0.01, top > old.reps else { return nil }
         let reps = top - old.reps
         return plan.timed ? String(localized: "\(reps)s longer") : Format.count(reps, "1 more rep", "\(reps) more reps")
@@ -142,7 +142,7 @@ struct RunHonors: Equatable {
 
     private static let firsts: [String: LocalizedStringResource] = ["5k": "First 5K", "10k": "First 10K", "half": "First half marathon", "marathon": "First marathon"]
     private static let fastests: [String: LocalizedStringResource] = [
-        "400m": "Fastest 400 m yet", "1k": "Fastest kilometer yet", "1mi": "Fastest mile yet", "5k": "Fastest 5K yet", "10k": "Fastest 10K yet", "half": "Fastest half marathon yet", "marathon": "Fastest marathon yet",
+        "400m": "Fastest 400m yet", "1k": "Fastest kilometer yet", "1mi": "Fastest mile yet", "5k": "Fastest 5K yet", "10k": "Fastest 10K yet", "half": "Fastest half marathon yet", "marathon": "Fastest marathon yet",
     ]
 
     init(meters: Double, efforts: [String: Double], before r: Rewards?) {

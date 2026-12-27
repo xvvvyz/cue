@@ -59,11 +59,11 @@ enum Lifting {
         Notifications.sessionAlerts(alerts, leaving: due)
     }
 
-    /// "Set 2 of 5, 165 lb".
+    /// "Set 2 of 5, 165lb".
     private static func line(_ s: LiftSession) -> String {
         let e = s.entries[s.current]
         let set = e.isWarming ? String(localized: "Warm-up \(e.warmed + 1) of \(e.warmups.count)") : e.next.map { String(localized: "Set \($0 + 1) of \(e.sets.count)") } ?? String(localized: "Done")
-        return e.weight > 0 ? "\(set), \(Format.number(e.loaded)) \(s.unit)" : set
+        return e.weight > 0 ? "\(set), \(Format.amount(e.loaded, s.unit))" : set
     }
 
     private static func state(_ s: LiftSession) -> SessionActivity.ContentState {

@@ -68,7 +68,7 @@ struct Amount: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: name, 6)) {
             Text(value).numeral(34, .bold).contentTransition(.numericText())
             Text(name).font(.headline).foregroundStyle(.quiet)
         }
@@ -111,7 +111,7 @@ struct ItemRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             Prose(item.name).frame(maxWidth: .infinity, alignment: .leading)
-            if !item.amount.isEmpty { Text(item.amount).foregroundStyle(.quiet).monospacedDigit().layoutPriority(1) }
+            if !item.amount.isEmpty { Text(Format.glued(item.amount)).foregroundStyle(.quiet).monospacedDigit().layoutPriority(1) }
         }
     }
 }
@@ -367,8 +367,7 @@ struct UnitField: View {
     @FocusState private var isTyping: Bool
 
     var body: some View {
-        // An s is part of the number, as in 40s.
-        HStack(spacing: unit == "s" ? 0 : 4) {
+        HStack(spacing: Format.gap(to: unit)) {
             TextField("0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().frame(width: width)
                 // As everything there is to tap.
                 .foregroundStyle(.tint)

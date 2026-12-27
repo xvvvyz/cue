@@ -35,8 +35,8 @@ extension View {
     /// The buttons along the bottom, level with each other on every page.
     func atFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, 8) }
 
-    /// Something to press under a card, that is not what the page is for.
-    func quietAction() -> some View { font(.headline).foregroundStyle(.tint).padding(.horizontal, 8) }
+    /// The note over them, about the button it is nearest to: why to press it, or what comes after.
+    func overButton() -> some View { font(.subheadline).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.bottom, 12) }
 
     /// What every sheet has: a handle to pull it down by, and the same light as the page beneath, so
     /// it is part of the app and not a grey panel over it. Only a form has buttons to close it too.

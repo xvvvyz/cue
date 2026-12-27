@@ -271,16 +271,16 @@ private struct ExercisePage: View {
     /// The weight to change is the one worked with, and the one that is next.
     private var canAdjust: Bool { !isWarmup && (look == nil || look?.set == entry.next) }
 
-    /// "5×5 at 225 lb", or "12, 10, 8, 6 up to 225 lb", then what there is to know about it.
+    /// "5×5 at 225lb", or "12, 10, 8, 6 up to 225lb", then what there is to know about it.
     private var line: String {
         let top = entry.loads?.max() ?? entry.weight
-        let sets = entry.plan.scheme, most = "\(Format.number(top)) \(unit)"
+        let sets = entry.plan.scheme, most = Format.amount(top, unit)
         let work = if top <= 0 { sets }
             else if entry.loads.map({ $0.min() == top }) ?? true { String(localized: "\(sets) at \(most)") }
             else if entry.loads?.first == top { String(localized: "\(sets) from \(most)") }
             else if entry.loads?.last == top { String(localized: "\(sets) up to \(most)") }
             else { String(localized: "\(sets) at up to \(most)") }
-        return ([isDeload ? String(localized: "Deload") : "", work, entry.plan.note].filter { !$0.isEmpty }).joined(separator: ". ")
+        return Format.sentences([isDeload ? String(localized: "Deload") : "", work, entry.plan.note])
     }
 
     var body: some View {
@@ -291,7 +291,7 @@ private struct ExercisePage: View {
             if entry.weight > 0 || entry.plan.hasWeight {
                 HStack(spacing: 8) {
                     if canAdjust { RoundButton(symbol: "minus", label: "Less weight", size: 50) { withAnimation(.snappy) { adjust(false) } } }
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: unit, 5)) {
                         Text(Format.number(loaded)).numeral(92, .bold).contentTransition(.numericText(value: loaded))
                         Text(unit).font(.system(.body, design: .rounded, weight: .semibold))
                     }
@@ -324,7 +324,7 @@ private struct ExercisePage: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Warm-up \(i + 1), \(Format.number(set.weight)) \(unit), \(Format.reps(set.reps)), \(isDone ? String(localized: "done") : String(localized: "not done"))")
+                        .accessibilityLabel("Warm-up \(i + 1), \(Format.amount(set.weight, unit)), \(Format.reps(set.reps)), \(isDone ? String(localized: "done") : String(localized: "not done"))")
                         .contentShape(.contextMenuPreview, .rect(cornerRadius: 12))
                         .contextMenu {
                             if entry.isWarming {
@@ -363,7 +363,7 @@ private struct ExercisePage: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(verbatim: [String(localized: "Set \(i + 1)"), entry.loads == nil ? "" : "\(Format.number(entry.load(i))) \(unit)", done.map(Format.reps) ?? String(localized: "not done")].filter { !$0.isEmpty }.joined(separator: ", ")))
+                        .accessibilityLabel(Text(verbatim: [String(localized: "Set \(i + 1)"), entry.loads == nil ? "" : Format.amount(entry.load(i), unit), done.map(Format.reps) ?? String(localized: "not done")].filter { !$0.isEmpty }.joined(separator: ", ")))
                     }
                 }
             }
@@ -430,7 +430,7 @@ private struct ExercisePage: View {
                     .accessibilityHint("Shows what it beat")
                     .transition(.blurReplace)
                 } else if entry.warmups.isEmpty, entry.weight > 0, entry.loads == nil {
-                    Text("\(Format.number(entry.weight)) \(unit)").monospacedDigit().foregroundStyle(.quiet).contentTransition(.numericText()).transition(.blurReplace)
+                    Text(Format.amount(entry.weight, unit)).monospacedDigit().foregroundStyle(.quiet).contentTransition(.numericText()).transition(.blurReplace)
                 }
             }
             HStack(alignment: .top, spacing: 10) { circles() }
@@ -475,7 +475,7 @@ private struct LiftSummary: View {
                         Named(row.name, [row.sets, row.gain ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
                         if row.gain != nil { RecordMark() }
                         Spacer()
-                        if row.weight > 0 { Text("\(Format.number(row.weight)) \(report.unit)").figure() }
+                        if row.weight > 0 { Text(Format.amount(row.weight, report.unit)).figure() }
                     }
                     .padding(.vertical, 12)
                     .accessibilityElement(children: .combine)

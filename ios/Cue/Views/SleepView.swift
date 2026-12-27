@@ -112,7 +112,7 @@ struct SleepView: View {
         [
             nights.average { $0.bed() }.map { (clock($0), "Asleep") },
             nights.average { $0.woke() }.map { (clock($0), "Awake") },
-            nights.average(\.hrv).map { ("\(Int($0.rounded())) ms", "HRV") } ?? nights.average(\.restingHr).map { (Format.bpm($0), "Resting") },
+            nights.average(\.hrv).map { (Format.amount($0.rounded(), "ms"), "HRV") } ?? nights.average(\.restingHr).map { (Format.bpm($0), "Resting") },
         ].compactMap(\.self)
     }
 }

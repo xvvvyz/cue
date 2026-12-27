@@ -86,7 +86,7 @@ struct LiftGoal: Codable, Equatable, Identifiable {
     /// Where they are.
     var standing: String {
         guard isDone != true else { return String(localized: "You did it") }
-        return now.map { String(localized: "Now about \(Format.number($0.rounded())) \(unit)") } ?? String(localized: "Do it once to see how near you are")
+        return now.map { String(localized: "Now about \(Format.amount($0.rounded(), unit))") } ?? String(localized: "Do it once to see how near you are")
     }
 
     /// How long it still takes, once that can be told.
@@ -494,17 +494,17 @@ struct LiftDetail: Codable, Equatable {
     /// As it was, where they changed it for the day.
     var planned: [Entry]?
 
-    /// "225 lb", or "95–135 lb" where the sets differ.
+    /// "225lb", or "95–135lb" where the sets differ.
     func weight(_ e: Entry, _ rack: Rack) -> String? {
         let all = e.each(rack).map(\.weight)
         guard let least = all.min(), let most = all.max(), most > 0 else { return nil }
-        return (least < most ? "\(Format.number(least))–" : "") + "\(Format.number(most)) \(unit)"
+        return (least < most ? "\(Format.number(least))–" : "") + Format.amount(most, unit)
     }
 
-    /// "5×5  225 lb", by the heaviest set.
+    /// "5×5  225lb", by the heaviest set.
     func amount(_ e: Entry) -> String {
         guard let most = e.each(.standard(unit)).map(\.weight).max(), most > 0 else { return e.scheme }
-        return "\(e.scheme)  \(Format.number(most)) \(unit)"
+        return "\(e.scheme)  \(Format.amount(most, unit))"
     }
 }
 

@@ -36,7 +36,7 @@ struct KitchenView: View {
                             HStack(alignment: .firstTextBaseline) {
                                 Named(item.name, expiry(item))
                                 Spacer()
-                                Text(amount(item)).foregroundStyle(.quiet).monospacedDigit()
+                                Text(Format.glued(amount(item))).foregroundStyle(.quiet).monospacedDigit()
                             }
                         }
                         .onDelete { at in for i in at { store.perform(Action(op: "stock", key: items[i].key, amount: 0)) } }
@@ -87,7 +87,7 @@ struct KitchenView: View {
 
     private func amount(_ s: Stock) -> String {
         if s.isPortion { return s.amount == 1 ? String(localized: "1 portion") : String(localized: "\(Format.number((s.amount * 4).rounded() / 4)) portions") }
-        guard let pack = s.packGrams, pack > 0, let label = s.packLabel else { return "\(Int(s.amount)) g" }
+        guard let pack = s.packGrams, pack > 0, let label = s.packLabel else { return Format.grams(s.amount) }
         let packs = s.amount / pack
         if abs(packs - 1) < 0.05 { return label }
         if packs > 1 { return "\(Format.number((packs * 2).rounded() / 2)) × \(label)" }

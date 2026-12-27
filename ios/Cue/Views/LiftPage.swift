@@ -28,7 +28,7 @@ struct LiftPage: View {
                             LiftPreview(name: e.name, weight: e.top)
                             Named(e.name, e.line)
                             Spacer()
-                            if e.top > 0 { Text("\(Format.number(e.top)) \(lift.unit)").figure() }
+                            if e.top > 0 { Text(Format.amount(e.top, lift.unit)).figure() }
                             Chevron()
                         }
                         .contentShape(.rect)

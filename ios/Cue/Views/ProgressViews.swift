@@ -35,7 +35,7 @@ struct PlanSteps: View {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let took = context.date.timeIntervalSince1970 - busy.since / 1000, usual = busy.usual ?? 240
                     HStack {
-                        Text(took > usual * 1.4 ? "Taking longer than usual" : "Usually about \(max(1, Int((usual / 60).rounded()))) min")
+                        Text(took > usual * 1.4 ? "Taking longer than usual" : "Usually about \(Format.minutes(max(1, Int((usual / 60).rounded()))))")
                         Spacer()
                         Text(Format.timer(took)).monospacedDigit()
                     }

@@ -166,11 +166,11 @@ struct RaceWeeks: View {
     /// The day of the long run it is about. The race itself when there is none.
     var run: String?
 
-    /// "Long runs, 4 to 9.5 mi"
+    /// "Long runs, 4 to 9.5mi"
     private func longRuns(_ weeks: [Race.Week]) -> String {
         let long = weeks.dropLast().map { ($0.long / Format.unitMeters(imperial) * 10).rounded() / 10 }.filter { $0 > 0 }
         guard let first = long.first, let most = long.max() else { return "" }
-        let end = "\(Format.number(most)) \(Format.unit(imperial))"
+        let end = Format.amount(most, Format.unit(imperial))
         return first < most ? String(localized: "Long runs, \(Format.number(first)) to \(end)") : String(localized: "Long runs, \(end)")
     }
 
@@ -268,7 +268,7 @@ private struct RaceForm: View {
     }
 
     private func save() {
-        if race.name.trimmingCharacters(in: .whitespaces).isEmpty { race.name = imperial ? String(localized: "\(distance) mile race") : String(localized: "\(distance) km race") }
+        if race.name.trimmingCharacters(in: .whitespaces).isEmpty { race.name = imperial ? String(localized: "\(distance) mile race") : String(localized: "\(Format.amount(distance, "km")) race") }
         done(race)
         dismiss()
     }

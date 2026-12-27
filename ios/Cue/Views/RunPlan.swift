@@ -10,17 +10,7 @@ struct RunPlan: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 0) {
-                Figures(numbers).padding(.vertical, 16)
-                // What to keep in mind, when it is all the same.
-                if detail.steps.count == 1, let cue = detail.steps.first?.cue, !cue.isEmpty {
-                    Divider()
-                    Prose(cue).padding(.vertical, 14)
-                }
-            }
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
+            Figures(numbers).padding(16).card()
             if detail.steps.count > 1 { SheetSection("The run") { ItemList(items: detail.lines(imperial: imperial), isRuled: true).padding(.vertical, 2) } }
             if let race = task.leadsTo(store.snapshot?.races) {
                 SheetSection(race.name) { RaceWeeks(race: race, imperial: imperial, today: store.now.day, run: task.day).padding(.vertical, 16) }

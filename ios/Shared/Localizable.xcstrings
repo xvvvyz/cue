@@ -96,26 +96,6 @@
         }
       }
     },
-    "%@ kcal left" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quedan %@ kcal"
-          }
-        }
-      }
-    },
-    "%@ km race" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Competencia de %@ km"
-          }
-        }
-      }
-    },
     "%@ lifted" : {
       "localizations" : {
         "es" : {
@@ -132,16 +112,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Competencia de %@ millas"
-          }
-        }
-      }
-    },
-    "%@ min" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ min"
           }
         }
       }
@@ -298,32 +268,6 @@
     "%lld" : {
       "shouldTranslate" : false
     },
-    "%lld / %lld g" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld / %2$lld g"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld / %2$lld g"
-          }
-        }
-      }
-    },
-    "%lld bpm" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lpm"
-          }
-        }
-      }
-    },
     "%lld days" : {
       "localizations" : {
         "es" : {
@@ -370,58 +314,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld días cumplidos"
-          }
-        }
-      }
-    },
-    "%lld g protein" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld g de proteína"
-          }
-        }
-      }
-    },
-    "%lld g protein left" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quedan %lld g de proteína"
-          }
-        }
-      }
-    },
-    "%lld kcal · %lld g protein" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld kcal · %2$lld g protein"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld kcal · %2$lld g de proteína"
-          }
-        }
-      }
-    },
-    "%lld kcal, %lld g protein" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld kcal, %2$lld g protein"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld kcal, %2$lld g de proteína"
           }
         }
       }
@@ -701,16 +593,6 @@
         }
       }
     },
-    "%lldm" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld min"
-          }
-        }
-      }
-    },
     "+30s" : {
       "localizations" : {
         "es" : {
@@ -773,16 +655,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 kilómetro"
-          }
-        }
-      }
-    },
-    "1 km" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 km"
           }
         }
       }
@@ -887,16 +759,6 @@
         }
       }
     },
-    "100 kcal more a day until your period, as carbs. Your body burns a little more now." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "100 kcal más al día hasta tu periodo, en carbohidratos. Tu cuerpo gasta un poco más ahora."
-          }
-        }
-      }
-    },
     "10K" : {
       "localizations" : {
         "es" : {
@@ -913,16 +775,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3 meses"
-          }
-        }
-      }
-    },
-    "400 m" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "400 m"
           }
         }
       }
@@ -983,6 +835,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "1 exercise" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ejercicio"
+          }
+        }
+      }
+    },
+    "%lld exercises" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ejercicios"
+          }
+        }
+      }
+    },
+    "1 stretch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 estiramiento"
+          }
+        }
+      }
+    },
+    "%lld stretches" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld estiramientos"
+          }
+        }
+      }
+    },
+    "%@ protein" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de proteína"
+          }
+        }
+      }
+    },
+    "%@ protein left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan %@ de proteína"
+          }
+        }
+      }
+    },
+    "%@ left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan %@"
+          }
+        }
+      }
+    },
+    "%@ race" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Competencia de %@"
+          }
+        }
+      }
+    },
+    "1km" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 km"
+          }
+        }
+      }
+    },
+    "400m" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "400 m"
+          }
+        }
+      }
+    },
+    "100kcal more a day until your period, as carbs. Your body burns a little more now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 kcal más al día hasta tu periodo, en carbohidratos. Tu cuerpo gasta un poco más ahora."
           }
         }
       }
@@ -1193,16 +1155,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Casi no queda"
-          }
-        }
-      }
-    },
-    "Already ran on a treadmill?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Ya corriste en caminadora?"
           }
         }
       }
@@ -1927,22 +1879,22 @@
         }
       }
     },
-    "Cue needs your location to measure a run" : {
+    "Cue needs your location to measure a run." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue necesita tu ubicación para medir"
+            "value" : "Cue necesita tu ubicación para medir una carrera."
           }
         }
       }
     },
-    "Cue needs your precise location to measure a run" : {
+    "Cue needs your precise location to measure a run." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cue necesita tu ubicación exacta para medir una carrera"
+            "value" : "Cue necesita tu ubicación exacta para medir una carrera."
           }
         }
       }
@@ -2567,7 +2519,7 @@
         }
       }
     },
-    "Fastest 400 m yet" : {
+    "Fastest 400m yet" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2693,6 +2645,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminar y guardar"
+          }
+        }
+      }
+    },
+    "Finish to add the treadmill’s numbers." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina para anotar lo que marcó la caminadora."
           }
         }
       }
@@ -3387,12 +3349,12 @@
         }
       }
     },
-    "In %lld min" : {
+    "In %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En %lld min"
+            "value" : "En %@"
           }
         }
       }
@@ -4560,12 +4522,12 @@
         }
       }
     },
-    "Now about %@ %@" : {
+    "Now about %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoy: unos %1$@ %2$@"
+            "value" : "Hoy: unos %@"
           }
         }
       }
@@ -4576,6 +4538,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ahora: %@."
+          }
+        }
+      }
+    },
+    "of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de %@"
+          }
+        }
+      }
+    },
+    "Of 20, 10, 5 and 2.5kg, as in a gym" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 20, 10, 5 y 2.5 kg, como en un gimnasio"
           }
         }
       }
@@ -4596,16 +4578,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
-          }
-        }
-      }
-    },
-    "Of 20, 10, 5 and 2.5 kg, as in a gym" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De 20, 10, 5 y 2.5 kg, como en un gimnasio"
           }
         }
       }
@@ -6384,16 +6356,6 @@
         }
       }
     },
-    "Then, %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Luego, %@"
-          }
-        }
-      }
-    },
     "There is no workout left today." : {
       "localizations" : {
         "es" : {
@@ -6854,6 +6816,16 @@
         }
       }
     },
+    "up %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ más"
+          }
+        }
+      }
+    },
     "Up late tonight?" : {
       "localizations" : {
         "es" : {
@@ -6924,12 +6896,12 @@
         }
       }
     },
-    "Usually about %lld min" : {
+    "Usually about %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suele tardar unos %lld min"
+            "value" : "Suele tardar unos %@"
           }
         }
       }
@@ -7030,18 +7002,12 @@
         }
       }
     },
-    "Warm-up %lld, %@ %@, %@, %@" : {
+    "Warm-up %lld, %@, %@, %@" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Warm-up %1$lld, %2$@ %3$@, %4$@, %5$@"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Calentamiento %1$lld, %2$@ %3$@, %4$@, %5$@"
+            "value" : "Calentamiento %1$lld, %2$@, %3$@, %4$@"
           }
         }
       }
@@ -7869,16 +7835,6 @@
         }
       }
     },
-    "of %@ kcal" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "de %@ kcal"
-          }
-        }
-      }
-    },
     "of %@ this week" : {
       "localizations" : {
         "es" : {
@@ -8029,22 +7985,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ – %2$@"
-          }
-        }
-      }
-    },
-    "up %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "up %1$@ %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ más"
           }
         }
       }

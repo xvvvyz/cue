@@ -24,13 +24,13 @@ struct PlatesView: View {
 
     var body: some View {
         CardList {
-            Section { Toggle(isOn: $isAll.animation(.smooth)) { Named("As many as it takes", unit == "kg" ? LocalizedStringResource("Of 20, 10, 5 and 2.5 kg, as in a gym") : LocalizedStringResource("Of every size, as in a gym")) } }
+            Section { Toggle(isOn: $isAll.animation(.smooth)) { Named("As many as it takes", unit == "kg" ? LocalizedStringResource("Of 20, 10, 5 and 2.5kg, as in a gym") : LocalizedStringResource("Of every size, as in a gym")) } }
             if !isAll {
                 Section {
                     ForEach(sizes, id: \.self) { size in
                         // One goes on each side, so they come in twos.
                         Stepper(value: Binding(get: { pairs[size] ?? 0 }, set: { pairs[size] = $0 }), in: 0...10) {
-                            LabeledContent("\(Format.number(size)) \(unit)") { Text((pairs[size] ?? 0) == 0 ? "None" : "\(pairs[size]! * 2)").monospacedDigit().padding(.trailing, 8) }
+                            LabeledContent(Format.amount(size, unit)) { Text((pairs[size] ?? 0) == 0 ? "None" : "\(pairs[size]! * 2)").monospacedDigit().padding(.trailing, 8) }
                         }
                     }
                 } header: { Heading("What you have").inList() }

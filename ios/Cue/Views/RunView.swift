@@ -70,20 +70,14 @@ struct RunView: View {
             Spacer()
             Prose(task?.title ?? String(localized: "Run")).display()
             if let detail {
-                ItemList(items: detail.lines(imperial: imperial), isRuled: true).padding(.horizontal, 16).padding(.vertical, 2).card().padding(.top, 16)
-                if detail.steps.count == 1, let cue = detail.steps.first?.cue { Prose(cue).padding(.top, 14) }
-            }
-            Group {
-                switch tracker.signal {
-                case .denied: Label("Cue needs your location to measure a run", systemImage: "location.slash")
-                case .vague: Label("Cue needs your precise location to measure a run", systemImage: "location.slash")
-                case .waiting: Label("Finding you", systemImage: "location")
-                case .good: Label("GPS ready", systemImage: "location.fill").foregroundStyle(.tint)
+                if detail.steps.count > 1 {
+                    ItemList(items: detail.lines(imperial: imperial), isRuled: true).padding(.horizontal, 16).padding(.vertical, 2).card().padding(.top, 16)
+                } else {
+                    // The title has said what it is, so this is only how far and how.
+                    Prose(Format.sentences([detail.length(imperial: imperial), detail.cue])).underTitle()
                 }
             }
-            .font(.subheadline.weight(.medium))
-            .frame(maxWidth: .infinity)
-            .padding(.top, 28).padding(.bottom, 18)
+            Prose(signal).overButton().padding(.top, 40)
             Group {
                 if tracker.signal == .denied { LocationButton { Text("Turn on location") } } else if tracker.signal == .vague { LocationButton { Text("Turn on precise location") } } else {
                     Button("Start") { withAnimation(.smooth) { tracker.begin(task: task, detail: detail, imperial: imperial) } }
@@ -97,6 +91,15 @@ struct RunView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var signal: LocalizedStringResource {
+        switch tracker.signal {
+        case .denied: "Cue needs your location to measure a run."
+        case .vague: "Cue needs your precise location to measure a run."
+        case .waiting: "Finding you"
+        case .good: "GPS ready"
+        }
+    }
+
     // MARK: During
 
     private func startTreadmill() { tracker.begin(task: task, detail: detail, onTreadmill: true, imperial: imperial) }
@@ -106,11 +109,11 @@ struct RunView: View {
         let isPaused = r.state == .paused
         return VStack(alignment: .leading, spacing: 0) {
             if tracker.isOnTreadmill {
-                BeltView(recorder: r, now: now, title: tracker.name, expected: planned.map { Double($0.minutes * 60) }, imperial: imperial).padding(.bottom, 20)
+                BeltView(recorder: r, now: now, title: tracker.name, expected: planned.map { Double($0.minutes * 60) }, imperial: imperial)
             } else {
                 if r.steps.count > 1 { coach(r, now) }
                 Spacer()
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: unit, 8)) {
                     Text(Format.distance(r.meters, imperial: imperial))
                         .numeral(108, .bold)
                         .contentTransition(.numericText(value: r.meters))
@@ -133,7 +136,7 @@ struct RunView: View {
                         Button("Resume") { withAnimation(.smooth) { tracker.resume() } }.buttonStyle(.primary(isSolid: false))
                         Button("Finish", action: finish).buttonStyle(.primary)
                     } else {
-                        Button("Pause", systemImage: "pause.fill") { withAnimation(.smooth) { tracker.pause() } }.buttonStyle(.primary)
+                        Button("Pause") { withAnimation(.smooth) { tracker.pause() } }.buttonStyle(.primary(isSolid: false))
                         // The treadmill says when they have gone as far as a part of it asks, and the phone cannot tell.
                         if tracker.isOnTreadmill, r.steps.count > 1, r.step != nil { RoundButton(symbol: "forward.end.fill", label: "Next") { withAnimation(.smooth) { tracker.skip() } } }
                     }
@@ -182,8 +185,9 @@ struct RunView: View {
 
     private func finish() {
         if tracker.isOnTreadmill, let recorder = tracker.recorder {
-            guard recorder.seconds(at: .now) >= 30 else { throwingAway = true; return }
-            timed = Timed(from: recorder.startedAt, to: .now, seconds: recorder.seconds(at: .now).rounded())
+            // Its screen has the last word, also about a run that was over before this was started.
+            let seconds = recorder.seconds(at: .now).rounded()
+            timed = Timed(from: recorder.startedAt, to: .now, seconds: seconds < 30 ? nil : seconds)
             return
         }
         // Too short to be one, which they should know before it is gone.

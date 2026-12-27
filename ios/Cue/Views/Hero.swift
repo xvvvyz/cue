@@ -94,7 +94,7 @@ struct Hero: View {
         if isLooking { return time }
         if focus.isDue { return nil }
         let wait = task.minute - now.minute
-        return wait <= 90 ? String(localized: "In \(wait) min") : String(localized: "At \(time)")
+        return wait <= 90 ? String(localized: "In \(Format.minutes(wait))") : String(localized: "At \(time)")
     }
 }
 
@@ -103,7 +103,7 @@ private extension Store {
     var recap: [Item] {
         let done = tasks.filter { $0.day == now.day && $0.status == .done }
         var lines = done.filter { ["lift", "run"].contains($0.kind) }.map { Item(name: $0.title, amount: String(localized: "Done")) }
-        if let target = snapshot?.targets?.protein, target > 0, eaten.protein >= target * 0.9 { lines.append(Item(name: String(localized: "Protein"), amount: "\(Int(eaten.protein)) g")) }
+        if let target = snapshot?.targets?.protein, target > 0, eaten.protein >= target * 0.9 { lines.append(Item(name: String(localized: "Protein"), amount: Format.grams(eaten.protein))) }
         if let streak = snapshot?.rewards?.streak, streak.week.last?.state == "kept" { lines.append(Item(name: String(localized: "On plan"), amount: Format.count(streak.days, "1 day", "\(streak.days) days in a row"))) }
         return lines
     }

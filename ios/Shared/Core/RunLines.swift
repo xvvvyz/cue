@@ -2,16 +2,16 @@ import Foundation
 
 extension RunDetail {
     /// A race is as long as it says to the hundredth.
-    func length(imperial: Bool) -> String { Format.length(meters, imperial: imperial, places: run == "race" ? 2 : 1) }
+    func length(imperial: Bool) -> String { Format.planned(meters, imperial: imperial, places: run == "race" ? 2 : 1) }
 
-    /// How it reads as lines: one line for a steady run, and repeats folded for intervals.
+    /// What to keep in mind, when it is the same all the way.
+    var cue: String { steps.count == 1 ? steps[0].cue : "" }
+
+    /// How it reads as lines: each part with how long it is, and repeats folded into one.
     func lines(imperial: Bool) -> [Item] {
-        guard steps.count > 1 else {
-            return [Item(name: steps.first?.label ?? String(localized: "Run"), amount: length(imperial: imperial))]
-        }
         func amount(_ s: Step) -> String {
-            guard let seconds = s.seconds else { return Format.length(s.meters ?? 0, imperial: imperial, places: 1) }
-            return seconds < 90 && Int(seconds) % 60 != 0 ? "\(Int(seconds))s" : "\(Format.number(seconds / 60)) min"
+            guard let seconds = s.seconds else { return Format.planned(s.meters ?? 0, imperial: imperial) }
+            return seconds < 90 && Int(seconds) % 60 != 0 ? "\(Int(seconds))s" : Format.amount(seconds / 60, "min")
         }
         let hard = steps.filter { $0.kind == "hard" }
         var out = steps.filter { ["warm", "steady"].contains($0.kind) }.map { Item(name: $0.label, amount: amount($0)) }

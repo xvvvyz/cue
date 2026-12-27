@@ -8,9 +8,10 @@ enum Format {
         return date.formatted(date: .omitted, time: .shortened)
     }
 
+    /// "31min", "1h", "1h 5m"
     static func duration(_ minutes: Double) -> String {
         let m = Int(minutes.rounded())
-        return m < 60 ? String(localized: "\(m)m") : m % 60 == 0 ? String(localized: "\(m / 60)h") : String(localized: "\(m / 60)h \(m % 60)m")
+        return m < 60 ? Format.minutes(m) : m % 60 == 0 ? String(localized: "\(m / 60)h") : String(localized: "\(m / 60)h \(m % 60)m")
     }
 
     /// Seconds as "4:05" or "1:02:09".
@@ -19,10 +20,36 @@ enum Format {
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    static func bpm(_ n: Double) -> String { String(localized: "\(Int(n.rounded())) bpm") }
+    static func bpm(_ n: Double) -> String { amount("\(Int(n.rounded()))", String(localized: "bpm")) }
 
     static func number(_ n: Double) -> String {
         n == n.rounded() ? String(Int(n)) : String(format: "%g", (n * 100).rounded() / 100)
+    }
+
+    // MARK: Units
+
+    /// Whether a short unit is one with its number, as in "7h 40m", "138g" and "6mi". Spanish keeps them apart.
+    private static let isClose = String(localized: "\(1)h") == "1h"
+    /// The short ones. A whole word, such as "19 items", always has its space.
+    private static let units: Set = ["kcal", "cal", "min", "lb", "lbs", "kg", "mg", "g", "oz", "fl oz", "ml", "mL", "l", "L", "tbsp", "tsp", "mi", "km", "ft", "m", "cm", "bpm", "ms", "mph", "h", "/mi", "/km"]
+    private static func isClose(_ unit: some StringProtocol) -> Bool { isClose && units.contains(String(unit)) }
+
+    static func amount(_ number: String, _ unit: String) -> String { number + (isClose(unit) ? "" : " ") + unit }
+    static func amount(_ n: Double, _ unit: String) -> String { amount(number(n), unit) }
+    static func grams(_ n: Double) -> String { amount(n.rounded(), "g") }
+    static func kcal(_ n: Double) -> String { amount(Int(n.rounded()).formatted(), "kcal") }
+    static func minutes(_ n: Int) -> String { amount("\(n)", "min") }
+
+    /// The room between a number and what comes after it, where the two are set apart. An s is part of the number in
+    /// every language, as in 40s.
+    static func gap(to text: String, _ word: CGFloat = 4) -> CGFloat {
+        let unit = text.prefix { !$0.isWhitespace && $0 != "," }
+        return ["s", "%"].contains(unit) ? 0 : isClose(unit) ? 1.5 : word
+    }
+
+    /// What was written elsewhere, by the server or on a package, with its units as they are here.
+    static func close(_ text: String) -> String {
+        text.replacing(#/(\p{N}) (fl oz|\p{L}+)/#) { "\($0.1)\(isClose($0.2) ? "" : " ")\($0.2)" }
     }
 
     /// "1 day" or "3 days": whole phrases, since what changes besides the number is up to the language.
@@ -38,13 +65,23 @@ enum Format {
 
     static func unit(_ imperial: Bool) -> String { imperial ? "mi" : "km" }
 
-    /// "3.12 mi"
+    /// "3.12mi"
     static func length(_ meters: Double, imperial: Bool, places: Int = 2) -> String {
-        "\(distance(meters, imperial: imperial, places: places)) \(unit(imperial))"
+        amount(distance(meters, imperial: imperial, places: places), unit(imperial))
+    }
+
+    /// "3mi", "3.5mi": how far a run is planned to be, which is a round number.
+    static func planned(_ meters: Double, imperial: Bool, places: Int = 1) -> String {
+        amount(Double(distance(meters, imperial: imperial, places: places)) ?? 0, unit(imperial))
+    }
+
+    /// One after another as sentences, whether or not each ends as one: "2mi. Slow enough to talk."
+    static func sentences(_ parts: [String]) -> String {
+        parts.filter { !$0.isEmpty }.reduce("") { $0.isEmpty ? $1 : $0 + ($0.hasSuffix(".") ? " " : ". ") + $1 }
     }
 
     static func climb(_ meters: Double, imperial: Bool) -> String {
-        imperial ? "\(Int((meters * 3.28084).rounded())) ft" : "\(Int(meters.rounded())) m"
+        imperial ? amount((meters * 3.28084).rounded(), "ft") : amount(meters.rounded(), "m")
     }
 
     /// Seconds a mile or kilometre as "8:42".
@@ -53,14 +90,14 @@ enum Format {
         return timer((p * unitMeters(imperial)).rounded())
     }
 
-    /// "8:42 /mi"
-    static func rate(_ secondsPerMeter: Double?, imperial: Bool) -> String { "\(pace(secondsPerMeter, imperial: imperial)) /\(unit(imperial))" }
+    /// "8:42/mi"
+    static func rate(_ secondsPerMeter: Double?, imperial: Bool) -> String { amount(pace(secondsPerMeter, imperial: imperial), "/\(unit(imperial))") }
 
     /// How many of the unit there are in a kilogram.
     static func perKilo(_ imperial: Bool) -> Double { imperial ? 2.2046226 : 1 }
 
     static func weight(_ kg: Double, imperial: Bool) -> String {
-        "\(number((kg * perKilo(imperial) * 10).rounded() / 10)) \(imperial ? "lb" : "kg")"
+        amount((kg * perKilo(imperial) * 10).rounded() / 10, imperial ? "lb" : "kg")
     }
 }
 
@@ -81,9 +118,9 @@ extension Format {
         }
     }
 
-    /// Keeps a number on the same line as what it counts, as in "24 oz" or "10:15 PM", and sets apostrophes as they are in print.
+    /// Keeps a number on the same line as what it counts, as in "3 eggs" or "10:15 PM", and sets units and apostrophes as they are in print.
     static func glued(_ text: String) -> String {
-        text.replacing(#/(\d) (?=\p{L})/#) { "\($0.1)\u{A0}" }.replacing(" · ", with: "\u{A0}· ")
+        close(text).replacing(#/(\d) (?=\p{L})/#) { "\($0.1)\u{A0}" }.replacing(" · ", with: "\u{A0}· ")
             .replacing(#/(\p{L})'(?=\p{L})/#) { "\($0.1)’" }
     }
 

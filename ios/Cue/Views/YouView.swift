@@ -51,7 +51,7 @@ struct YouView: View {
             let days = Moment.days(from: store.now.day, to: race.day)
             return days < 14 ? Format.day(race.day, today: store.now.day) : String(localized: "Race in \(Int((Double(days) / 7).rounded())) weeks")
         }
-        if store.plans(.lift), let lift = store.snapshot?.liftGoals?.first(where: { $0.isDone != true }) { return "\(lift.name) \(Format.number(lift.weight)) \(lift.unit)" }
+        if store.plans(.lift), let lift = store.snapshot?.liftGoals?.first(where: { $0.isDone != true }) { return "\(lift.name) \(Format.amount(lift.weight, lift.unit))" }
         return store.plans(.food) ? aim : ""
     }
 
@@ -62,8 +62,8 @@ struct YouView: View {
 
     private func today(_ targets: Macros) -> some View {
         let eaten = store.eaten
-        return VStack(alignment: .leading, spacing: 14) {
-            Amount(Int(eaten.kcal).formatted(), "of \(Int(targets.kcal).formatted()) kcal")
+        return VStack(alignment: .leading, spacing: 16) {
+            Amount(Int(eaten.kcal).formatted(), "of \(Format.kcal(targets.kcal))")
             // Side by side, or under each other when the text is very large.
             (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 18))) {
                 bar("Protein", eaten.protein, targets.protein)
@@ -75,18 +75,26 @@ struct YouView: View {
         .padding(.vertical, 6)
     }
 
-    /// "Slept 7 h 21 min · 5,210 steps · Well recovered."
+    /// "Slept 7h 21m · 5,210 steps · Well recovered."
     private func recovery(_ health: Health?) -> String? {
         let parts = [health?.sleepMinutes.map { String(localized: "Slept \(Format.duration($0))") }, health?.steps.map { String(localized: "\(Int($0).formatted()) steps") }, health?.readiness?.line].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func bar(_ name: LocalizedStringResource, _ value: Double, _ target: Double) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
             Capsule().fill(.primary.opacity(0.1)).frame(height: 7)
                 .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(.tint).frame(width: g.size.width * min(1, target > 0 ? value / target : 0)) } }
-            Text("\(Int(value)) / \(Int(target)) g").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
-            Text(name).font(.subheadline).foregroundStyle(.quiet)
+            VStack(alignment: .leading, spacing: 2) {
+                // As the calories above are written.
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(Int(value))").fontWeight(.semibold)
+                    Text("of \(Format.grams(target))").foregroundStyle(.quiet)
+                }
+                .monospacedDigit().lineLimit(1).fixedSize()
+                Text(name).foregroundStyle(.quiet)
+            }
+            .font(.subheadline)
         }
         .accessibilityElement(children: .combine)
     }
@@ -114,8 +122,8 @@ struct YouView: View {
                 }
                 let unit = store.snapshot?.program?.unit ?? "lb"
                 ForEach(lifts) { lift in
-                    NavigationLink { TrendView(name: lift.name, points: lift.points) { "\(Format.number($0)) \(unit)" } } label: {
-                        TrendRow(name: lift.name, value: "\(Format.number(lift.points.last!.value)) \(unit)", points: lift.points)
+                    NavigationLink { TrendView(name: lift.name, points: lift.points) { Format.amount($0, unit) } } label: {
+                        TrendRow(name: lift.name, value: Format.amount(lift.points.last!.value, unit), points: lift.points)
                     }
                 }
             }

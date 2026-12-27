@@ -85,7 +85,7 @@ extension Cycle {
         late = next == nil ? n - length : nil
         phase = isBleeding ? "period" : next == nil ? nil : length - n <= 14 ? "second" : "first"
         effects = [.init(symbol: "figure.strengthtraining.traditional", line: String(localized: "Train as planned. Planning workouts around your cycle doesn’t make you stronger."))]
-            + (phase == "second" ? [.init(symbol: "fork.knife", line: String(localized: "100 kcal more a day until your period, as carbs. Your body burns a little more now."))] : [])
+            + (phase == "second" ? [.init(symbol: "fork.knife", line: String(localized: "100kcal more a day until your period, as carbs. Your body burns a little more now."))] : [])
             + [.init(symbol: "scalemass", line: String(localized: "Your weight is judged over a whole cycle, because water moves it by a pound or so."))]
     }
 }

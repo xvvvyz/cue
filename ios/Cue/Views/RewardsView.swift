@@ -66,7 +66,7 @@ struct RewardsView: View {
             Divider().padding(.vertical, 14)
             Figures([
                 (r.week.left > 0 ? String(localized: "\(r.week.workouts) of \(r.week.workouts + r.week.left)") : "\(r.week.workouts)", "Workouts"),
-                r.week.lifted > 0 ? ("\(Int(r.week.lifted).formatted()) \(unit)", "Lifted") : nil,
+                r.week.lifted > 0 ? (Format.amount(Int(r.week.lifted).formatted(), unit), "Lifted") : nil,
                 r.week.meters > 0 ? (Format.length(r.week.meters, imperial: imperial, places: 1), LocalizedStringResource("week.run", defaultValue: "Run")) : nil,
             ].compactMap(\.self))
         }
