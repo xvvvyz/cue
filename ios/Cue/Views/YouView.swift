@@ -5,7 +5,7 @@ import SwiftUI
 struct YouView: View {
     /// Of a task, for the days gone by.
     let start: (CueTask, Bool) -> Void
-    let act: (String, CueTask) -> Void
+    let done: (CueTask) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     @State private var isSetting = false
@@ -22,7 +22,7 @@ struct YouView: View {
                 if let targets = store.snapshot?.targets { Section { today(targets) } }
                 if let trends = store.snapshot?.trends { progress(trends) }
                 Section {
-                    NavigationLink { HistoryView(start: start, act: act) } label: { PlaceLabel("History", "clock.fill") }
+                    NavigationLink { HistoryView(start: start, done: done) } label: { PlaceLabel("History", "clock.fill") }
                     if let streak = store.snapshot?.rewards?.streak {
                         NavigationLink { RewardsView() } label: { PlaceLabel("Rewards", "trophy.fill", streak.days > 0 ? Format.count(streak.days, "1 day on plan", "\(streak.days) days on plan") : "") }
                     }

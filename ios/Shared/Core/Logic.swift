@@ -156,7 +156,6 @@ extension Array where Element == CueTask {
             guard let i = tasks.firstIndex(where: { $0.id == a.task }) else { continue }
             switch a.op {
             case "done": tasks[i].status = .done; tasks[i].doneAt = a.at
-            case "skip": tasks[i].status = .skipped; tasks[i].doneAt = a.at
             case "undo": tasks[i].status = .todo; tasks[i].doneAt = nil
             case "tweak": tasks[i].detail = tasks[i].detail.tweaked(a.key, a.tweak, rack: rack)
             case "move":

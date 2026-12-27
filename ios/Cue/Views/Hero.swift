@@ -4,8 +4,6 @@ import SwiftUI
 struct Hero: View {
     let focus: Focus?
     let isLooking: Bool
-    let skip: (CueTask) -> Void
-    let later: (CueTask, Int) -> Void
     let open: (CueTask) -> Void
     @Environment(Store.self) private var store
 
@@ -29,20 +27,14 @@ struct Hero: View {
         let task = focus.task
         let lines = task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let when = when(focus) {
-                        HStack(spacing: 7) {
-                            if task.status == .done { Image(systemName: "checkmark.circle.fill").foregroundStyle(store.accent) }
-                            Text(when).foregroundStyle(.quiet).contentTransition(.numericText())
-                        }
-                        .overTitle()
-                    }
-                    Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)"))
+            if let when = when(focus) {
+                HStack(spacing: 7) {
+                    if task.status == .done { Image(systemName: "checkmark.circle.fill").foregroundStyle(store.accent) }
+                    Text(when).foregroundStyle(.quiet).contentTransition(.numericText())
                 }
-                Spacer(minLength: 0)
-                if task.status == .todo { menu(task).padding(.top, -13).padding(.bottom, -5).padding(.trailing, -8) }
+                .overTitle()
             }
+            Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)"))
             if !task.summary.isEmpty {
                 Prose(task.summary).foregroundStyle(.quiet).underTitle()
             }
@@ -65,25 +57,6 @@ struct Hero: View {
         }
         .contentShape(.rect)
         .onTapGesture { open(task) }
-    }
-
-    private func menu(_ task: CueTask) -> some View {
-        Menu {
-            if task.day == store.now.day, !["wake", "sleep"].contains(task.kind) {
-                Section("Later") {
-                    Button("In 30 minutes") { later(task, store.now.minute + 30) }
-                    Button("In 1 hour") { later(task, store.now.minute + 60) }
-                    Button("In 2 hours") { later(task, store.now.minute + 120) }
-                }
-            }
-            Button(["shop", "prep"].contains(task.kind) ? "Tomorrow" : "Skip", systemImage: "forward") { skip(task) }
-        } label: {
-            Image(systemName: "ellipsis").font(.subheadline.weight(.bold)).foregroundStyle(.quiet)
-                // It is easy to hit beyond the circle, which sits in the corner of the card, level with the time and moving nothing.
-                .frame(width: 34, height: 34).background(.primary.opacity(0.07), in: .circle)
-                .frame(width: 44, height: 44, alignment: .trailing).contentShape(.rect)
-        }
-        .accessibilityLabel("Later or skip")
     }
 
     /// Nothing once it is time: the clock says that.

@@ -3349,26 +3349,6 @@
         }
       }
     },
-    "In 1 hour" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En 1 hora"
-          }
-        }
-      }
-    },
-    "In 2 hours" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En 2 horas"
-          }
-        }
-      }
-    },
     "In 30 minutes" : {
       "localizations" : {
         "es" : {
@@ -3625,26 +3605,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Último uso: %@"
-          }
-        }
-      }
-    },
-    "Later" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más tarde"
-          }
-        }
-      }
-    },
-    "Later or skip" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más tarde u omitir"
           }
         }
       }
@@ -5592,16 +5552,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esquí"
-          }
-        }
-      }
-    },
-    "Skip" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Omitir"
           }
         }
       }

@@ -14,9 +14,7 @@ struct DayCard: View {
     let day: Day
     let open: (CueTask) -> Void
     /// Nil where it is too late to change anything.
-    let act: ((String, CueTask) -> Void)?
-    /// Not in a list, which would take the press for all of the card.
-    var hasMenus = true
+    let done: ((CueTask) -> Void)?
     @Environment(Store.self) private var store
 
     var body: some View {
@@ -35,17 +33,7 @@ struct DayCard: View {
             VStack(spacing: 0) {
                 ForEach(day.tasks) { task in
                     if task.id != day.tasks.first?.id { Divider().padding(.leading, 52).padding(.trailing, 16) }
-                    TaskRow(task: task, open: { open(task) }, toggle: act.map { act in { if task.status == .todo { act("done", task) } else { store.undo(task) } } })
-                        .contextMenu {
-                            if let act, hasMenus {
-                                if task.status == .todo {
-                                    Button("Done", systemImage: "checkmark") { act("done", task) }
-                                    Button("Skip", systemImage: "forward") { act("skip", task) }
-                                } else {
-                                    Button(task.undoing, systemImage: "arrow.uturn.backward") { store.undo(task) }
-                                }
-                            }
-                        }
+                    TaskRow(task: task, open: { open(task) }, toggle: done.map { done in { if task.status == .todo { done(task) } else { store.undo(task) } } })
                 }
             }
             .card()

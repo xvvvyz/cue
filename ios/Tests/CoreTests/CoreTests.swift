@@ -146,7 +146,7 @@ func everythingIsAlsoInSpanish(_ name: String) throws {
 
 @Test func pendingActionsShowAtOnce() {
     let list = [task("a", 100, until: 200), task("b", 300, until: 400)]
-    let out = list.applying([Action(op: "move", task: "a", minute: 350), Action(op: "skip", task: "b"), Action(op: "undo", task: "b"), Action(op: "done", task: "gone")])
+    let out = list.applying([Action(op: "move", task: "a", minute: 350), Action(op: "done", task: "b"), Action(op: "undo", task: "b"), Action(op: "done", task: "gone")])
     #expect(out.map(\.id) == ["b", "a"])
     #expect(out[1].until == 410 && out[0].status == .todo)
 }

@@ -51,10 +51,10 @@ struct NowView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 SunArc(tasks: today, shown: shown?.task.id) { looking = $0?.id }.frame(height: 170)
-                Hero(focus: shown, isLooking: looking != nil, skip: { act("skip", $0) }, later: { store.move($0, to: $1); toNow() }) { sheet = .task($0) }
+                Hero(focus: shown, isLooking: looking != nil) { sheet = .task($0) }
                     .padding(.horizontal, .margin).padding(.top, 24)
                 VStack(alignment: .leading, spacing: 30) {
-                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: { sheet = .task($0) }, act: act) }
+                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: { sheet = .task($0) }, done: done) }
                 }
                 .padding(.horizontal, .margin)
                 .padding(.bottom, 24)
@@ -74,7 +74,7 @@ struct NowView: View {
                 switch sheet {
                 case .task(let task): TaskSheet(id: task.id, start: start)
                 case .say: SayView(topic: .now(shown?.task))
-                case .you: YouView(start: start, act: act)
+                case .you: YouView(start: start, done: done)
                 case .progress: ProgressSheet()
                 case .rewards: NavigationStack { RewardsView().toolbarTitleDisplayMode(.inlineLarge) }
                 case .medals(let medals): MedalSheet(medals: medals, isNew: true)
@@ -197,14 +197,16 @@ struct NowView: View {
         case .shop, .weigh: sheet = .task(task)
         case .prep where task.minutes > 5: sheet = .task(task)
         case .lift, .run, .stretch: start(task)
-        default: act("done", task)
+        default: done(task)
         }
     }
 
-    private func act(_ op: String, _ task: CueTask) {
+    private func done(_ task: CueTask) {
         // Something with a session, ticked off from the list, still counts as done as planned.
-        var action = Action(op: op, task: task.id)
-        if op == "done", case .lift(let detail) = task.detail {
+        var action = Action(op: "done", task: task.id)
+        switch task.detail {
+        case .shop, .weigh: sheet = .task(task); return
+        case .lift(let detail):
             if task.id == store.underWay, let saved = Files.read(LiftSession.self, Lifting.file), saved.hasAny { action.lift = saved.result() } else {
                 // One from a day gone by was done then, or it would count as today's.
                 let length = TimeInterval(task.minutes * 60)
@@ -213,9 +215,8 @@ struct NowView: View {
                 s.fill()
                 action.lift = s.result(now: start.addingTimeInterval(length))
             }
+        default: break
         }
-        if op == "done", case .shop = task.detail { sheet = .task(task); return }
-        if op == "done", case .weigh = task.detail { sheet = .task(task); return }
         if task.id == store.underWay { Lifting.end() }
         taps += 1
         withAnimation(.smooth(duration: 0.5)) { store.perform(action) }

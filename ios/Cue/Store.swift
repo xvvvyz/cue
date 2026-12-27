@@ -89,7 +89,7 @@ final class Store {
     // MARK: Doing things
 
     func perform(_ action: Action) {
-        if let done = tasks.first(where: { $0.id == action.task }), ["done", "skip"].contains(action.op) {
+        if let done = tasks.first(where: { $0.id == action.task }), action.op == "done" {
             justDid = done
             justDidTimer?.cancel()
             justDidTimer = Task { [weak self] in
@@ -117,7 +117,6 @@ final class Store {
     }
 
     func done(_ task: CueTask) { perform(Action(op: "done", task: task.id)) }
-    func skip(_ task: CueTask) { perform(Action(op: "skip", task: task.id)) }
     func undo(_ task: CueTask) { perform(Action(op: "undo", task: task.id)) }
     func move(_ task: CueTask, to minute: Int) { perform(Action(op: "move", task: task.id, minute: minute)) }
 
