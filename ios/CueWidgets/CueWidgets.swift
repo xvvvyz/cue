@@ -28,7 +28,7 @@ struct NowWidget: Widget {
 struct TellControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "tell") {
-            ControlWidgetButton(action: TellIntent()) { Label("Tell Cue", systemImage: "bubble.left") }
+            ControlWidgetButton(action: TellIntent()) { Label("Tell Cue", systemImage: .tell) }
         }
         .displayName("Tell Cue")
         .description("Say what you ate, what ran out or how you feel.")

@@ -129,6 +129,14 @@ export function warmups(p: Program, weight: number): LiftSet[] {
 /** What a set at a share of the working weight is loaded with. */
 const loadOf = (p: Program, ex: Exercise, weight: number, percent: number) => (percent === 100 ? weight : fit(p, ex.equipment, (weight * percent) / 100, plateStep(p.unit)));
 
+/** Every set of an exercise with what it is done with. */
+export const setsOf = (p: Program, ex: Exercise, weight: number): LiftSet[] =>
+  (ex.work?.map((s) => ({ weight: s.weight ?? loadOf(p, ex, weight, s.percent), reps: s.reps })) ?? Array.from({ length: ex.sets }, () => ({ weight, reps: ex.reps })));
+
+/** The warm-up of one exercise. Later ones start on muscles already warm, so they skip the empty bar. */
+export const leadUp = (p: Program, ex: Exercise, weight: number, index: number) =>
+  (ex.equipment === 'barbell' && !ex.timed ? warmups(p, setsOf(p, ex, weight)[0]?.weight ?? weight).slice(index ? 1 : 0) : []);
+
 /** Nothing heavier can be put together. */
 const isAll = (p: Program, ex: Exercise, weight: number) => weight > 0 && !ex.timed && weight === weights(p, ex.equipment)?.at(-1);
 
@@ -207,7 +215,6 @@ export function nextLift(p: Program, ease: Ease = null): LiftDetail {
     ...(ease && { deload: true }),
     exercises: w.exercises.map((ex, j) => {
       const weight = lighter(p, ex.name, p.lifts[ex.name]?.weight ?? 0, ease === 'deload' ? 0.7 : ease === 'tired' ? 0.9 : 1);
-      const bar = ex.equipment === 'barbell';
       const sets = ease === 'deload' ? Math.ceil(ex.sets * 0.6) : ex.sets;
       // With no more weight to add, there are still reps to add.
       const more = isAll(p, ex, weight) && Array.from({ length: sets }, (_, i): WorkSet => ({ percent: 100, reps: ex.repsMax ?? ex.reps, ...(i === sets - 1 && { plus: true }) }));
@@ -219,8 +226,7 @@ export function nextLift(p: Program, ease: Ease = null): LiftDetail {
         // Nothing is chased in an easy workout, so a range is done at its bottom.
         repsMax: ease || work ? null : ex.repsMax,
         weight,
-        // Later lifts start on muscles already warm, so they skip the empty bar.
-        warmups: bar && !ex.timed ? warmups(p, loadOf(p, ex, weight, work?.[0]?.percent ?? 100)).slice(j === 0 ? 0 : 1) : [],
+        warmups: leadUp(p, { ...ex, work }, weight, j),
         note: ease ? '' : describe(p, ex, weight),
       };
     }),
@@ -260,7 +266,7 @@ const aims = (e: Exercise) => e.work?.map((s) => s.reps) ?? Array<number>(e.sets
 
 /** The program after a workout that went as planned. */
 export function assume(p: Program, d: LiftDetail): Program {
-  return advance(p, { startedAt: 0, endedAt: 0, deload: d.deload, exercises: d.exercises.map((e) => ({ name: e.name, weight: e.weight, target: e.reps, reps: aims(e) })) });
+  return advance(p, { startedAt: 0, endedAt: 0, deload: d.deload, exercises: d.exercises.map((e) => ({ name: e.name, weight: e.weight, target: e.reps, reps: aims(e), justToday: e.justToday })) });
 }
 
 /**
@@ -281,7 +287,7 @@ export function advance(program: Program, result: LiftResult): Program {
   for (const done of result.exercises) {
     const ex = workout.exercises.find((e) => e.name === done.name);
     const lift = p.lifts[done.name];
-    if (!ex || !lift || ex.raises === false || !done.reps.some((r) => r > 0)) continue;
+    if (!ex || !lift || ex.raises === false || done.justToday || !done.reps.some((r) => r > 0)) continue;
     if (lift.weight !== done.weight) delete lift.wins;
     lift.weight = done.weight;
     const aim = aims(ex);

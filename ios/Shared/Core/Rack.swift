@@ -14,6 +14,9 @@ struct Rack: Equatable {
     var unit: String
     var gear: Gear?
 
+    /// The bar of any gym, with all the plates it takes.
+    static func standard(_ unit: String) -> Rack { Rack(bar: unit == "lb" ? 45 : 20, unit: unit) }
+
     private var plateStep: Double { unit == "lb" ? 5 : 2.5 }
 
     /// Every way to fill one side with the plates there are: what it weighs, and the plates, heaviest first.
@@ -73,14 +76,19 @@ struct Rack: Equatable {
     }
 
     /// The bar, then up to three climbing sets.
-    func warmups(to weight: Double) -> [LiftDetail.Warmup] {
+    func warmups(to weight: Double) -> [LiftSet] {
         guard weight > bar * 1.2 else { return [] }
-        var sets = [LiftDetail.Warmup(weight: bar, reps: 5)]
+        var sets = [LiftSet(weight: bar, reps: 5)]
         for (share, reps) in [(0.55, 5), (0.75, 3), (0.9, 2)] {
             let w = fit(weight * share, "barbell")
             if w >= sets.last!.weight + plateStep * 2, w < weight { sets.append(.init(weight: w, reps: reps)) }
         }
         return sets
+    }
+
+    /// The warm-up of one exercise. Later ones start on muscles already warm, so they skip the empty bar.
+    func leadUp(_ e: LiftDetail.Entry, to weight: Double, at index: Int) -> [LiftSet] {
+        e.equipment == "barbell" && !e.timed ? Array(warmups(to: weight).dropFirst(index == 0 ? 0 : 1)) : []
     }
 
     /// Plates for one side of the bar, heaviest first.

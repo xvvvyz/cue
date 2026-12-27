@@ -27,13 +27,16 @@ extension View {
     }
 
     /// Around what a sheet holds, clear of its grabber.
-    func sheetMargins(bottom: CGFloat = 0) -> some View { padding(EdgeInsets(top: 34, leading: 20, bottom: bottom, trailing: 20)) }
+    func sheetMargins(bottom: CGFloat = 0) -> some View { padding(EdgeInsets(top: 34, leading: .margin, bottom: bottom, trailing: .margin)) }
 
     /// How high a sheet opens. With large text it takes all there is.
     func opens(at height: CGFloat) -> some View { modifier(Opening(height: height)) }
 
     /// The buttons along the bottom, level with each other on every page.
-    func atFoot() -> some View { padding(.horizontal, 20).padding(.bottom, 8) }
+    func atFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, 8) }
+
+    /// Something to press under a card, that is not what the page is for.
+    func quietAction() -> some View { font(.headline).foregroundStyle(.tint).padding(.horizontal, 8) }
 
     /// What every sheet has: a handle to pull it down by, and the same light as the page beneath, so
     /// it is part of the app and not a grey panel over it. Only a form has buttons to close it too.
@@ -137,9 +140,19 @@ extension View {
     func display() -> some View { modifier(Display()) }
     /// The line below a title. Further from it than the title's own lines are from each other.
     func underTitle() -> some View { padding(.top, 9) }
+    /// The small line above one, as far from its letters as the line below.
+    func overTitle() -> some View { font(.subheadline.weight(.semibold)).padding(.bottom, 2) }
     func numeral(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> some View { modifier(Numeral(size, weight)) }
     /// A number among words: what a row or a column comes to.
     func figure() -> some View { font(.system(.body, design: .rounded, weight: .bold)).monospacedDigit() }
+}
+
+extension CGFloat {
+    /// From the side of the screen to the cards, titles and buttons of every page and sheet: that of a list, which is wider on a large phone.
+    @MainActor static let margin: CGFloat = {
+        let screen = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first?.screen
+        return (screen?.bounds.width ?? 0) < 414 ? 16 : 20
+    }()
 }
 
 // MARK: - Words
@@ -280,6 +293,9 @@ extension View {
 
     /// The heading of a list's section, set as `Heading` is on a page.
     func inList() -> some View { padding(.top, 12).listRowInsets(EdgeInsets()) }
+
+    /// A row of a list that is no card, or brings its own.
+    func bare() -> some View { listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden) }
 }
 
 /// A symbol in the bar at the top, which does not follow the night by itself.
@@ -374,12 +390,13 @@ struct RoundButton: View {
     let symbol: String
     let label: LocalizedStringResource
     var size: CGFloat = 56
+    var symbolSize: CGFloat?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size * 0.34, weight: .medium))
+                .font(.system(size: symbolSize ?? size * 0.34, weight: .medium))
                 .frame(width: size, height: size)
                 .contentShape(.circle)
         }
@@ -422,6 +439,8 @@ private struct Over<Item: Identifiable, Page: View>: ViewModifier {
         content
             .sheet(item: $item) { page($0).showsProblems().sheetSurface(store.sky) }
             .onChange(of: item != nil) { _, isOpen in store.isAsking = isOpen }
+            // Closed from below, with this still open on top.
+            .onDisappear { if item != nil { store.isAsking = false } }
     }
 }
 

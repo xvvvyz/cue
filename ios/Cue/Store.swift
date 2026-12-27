@@ -271,11 +271,7 @@ final class Store {
 
     private func rebuild() {
         now = Moment(Date())
-        tasks = (snapshot?.tasks ?? []).applying(outbox).map { task in
-            var task = task
-            task.note = Format.times(task.note)
-            return task
-        }
+        tasks = (snapshot?.tasks ?? []).applying(outbox, rack: snapshot?.program?.rack).map(\.inOurTime)
         showOnWidgets()
     }
 
@@ -332,7 +328,8 @@ final class Store {
     /// Gets what a page shows anew, and keeps it for the next time the page opens.
     func renew<T: Codable>(_ shown: Binding<T?>, _ page: Kept) async {
         await flush()
-        guard let new: T = await fetch(page.rawValue, quietly: shown.wrappedValue != nil) else { return }
+        // The last week is there without the history.
+        guard let new: T = await fetch(page.rawValue, quietly: shown.wrappedValue != nil || page == .history) else { return }
         withAnimation(.smooth) { shown.wrappedValue = new }
         Files.write(new, page.file)
     }
@@ -437,7 +434,7 @@ final class Store {
     /// Nothing from one server belongs on the next.
     private static func forget() {
         for file in ["snapshot.json", "outbox.json", Lifting.file, seenFile, demoFile] + Kept.allCases.map(\.file) { Files.delete(file) }
-        for key in ["setup", SetupView.agreed, AppleHealth.filled, AppleHealth.cycle] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["setup", Voice.key, SetupView.agreed, AppleHealth.filled, AppleHealth.cycle] { UserDefaults.standard.removeObject(forKey: key) }
         Notifications.schedule([])
     }
 

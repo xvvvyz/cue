@@ -280,6 +280,11 @@ struct WorkSet: Codable, Equatable {
     var plus: Bool?
     /// Seconds to rest after it, where that is not the usual.
     var rest: Int?
+    /// Exactly what it is done with, where they chose it for the day.
+    var weight: Double?
+
+    /// "5", or "5+" for as many as you can.
+    fileprivate var said: String { "\(reps)" + (plus == true ? "+" : "") }
 }
 
 /// The sets of an exercise, in the program or on the day.
@@ -292,16 +297,23 @@ protocol SetScheme {
 }
 
 extension SetScheme {
-    /// "5×5", "3×8–12", "3×60 s", "12, 10, 8, 6", or "1×5, 3×8".
+    /// "5×5", "3×8–12", "3×60s", "12, 10, 8, 6", or "1×5, 3×8".
     var scheme: String {
-        guard let work, !work.isEmpty else { return "\(sets)×\(reps)" + (repsMax.map { "–\($0)" } ?? "") + (timed ? " s" : "") }
+        guard let work, !work.isEmpty else { return "\(sets)×\(reps)" + (repsMax.map { "–\($0)" } ?? "") + (timed ? "s" : "") }
         var groups: [(count: Int, reps: String)] = []
         for set in work {
-            let reps = "\(set.reps)" + (set.plus == true ? "+" : "")
-            if groups.last?.reps == reps { groups[groups.count - 1].count += 1 } else { groups.append((1, reps)) }
+            if groups.last?.reps == set.said { groups[groups.count - 1].count += 1 } else { groups.append((1, set.said)) }
         }
         let isMixed = groups.contains { $0.count > 1 }
-        return groups.map { isMixed ? "\($0.count)×\($0.reps)" : $0.reps }.joined(separator: ", ") + (timed ? " s" : "")
+        return groups.map { isMixed ? "\($0.count)×\($0.reps)" : $0.reps }.joined(separator: ", ") + (timed ? "s" : "")
+    }
+
+    /// "5 sets of 5", "3 sets of 8–12", "3 sets of 60s", or "4 sets of 8, 5, 3, 3".
+    var inWords: String {
+        let each = work?.map(\.said) ?? []
+        let usual = each.first ?? "\(reps)" + (repsMax.map { "–\($0)" } ?? "")
+        let all = (Set(each).count > 1 ? each.joined(separator: ", ") : usual) + (timed ? "s" : "")
+        return Format.count(sets, "1 set of \(all)", "\(sets) sets of \(all)")
     }
 }
 
@@ -401,11 +413,15 @@ struct ShopDetail: Codable, Equatable {
     }
 }
 
+struct LiftSet: Codable, Hashable {
+    var weight: Double
+    var reps: Int
+
+    /// What the server takes for one.
+    var isPossible: Bool { weight <= 2000 && reps <= 7200 }
+}
+
 struct LiftDetail: Codable, Equatable {
-    struct Warmup: Codable, Hashable {
-        var weight: Double
-        var reps: Int
-    }
     struct Entry: Codable, Equatable, SetScheme {
         var name: String
         var equipment: String
@@ -415,14 +431,23 @@ struct LiftDetail: Codable, Equatable {
         var timed: Bool
         var rest: Int
         var weight: Double
-        var warmups: [Warmup]
+        var warmups: [LiftSet]
         var note: String
         var work: [WorkSet]?
+
+        /// Weight that can be changed, or none that matters.
+        var hasWeight: Bool { weight > 0 || equipment != "bodyweight" }
 
         /// What each set is done with, for a working weight. Nil when it is the same for all of them.
         func loads(at weight: Double, _ rack: Rack) -> [Double]? {
             guard let work, weight > 0, work.contains(where: { $0.percent != 100 }) else { return nil }
-            return work.map { rack.load(weight, percent: $0.percent, equipment) }
+            return work.map { ($0.weight.flatMap { weight == self.weight ? $0 : nil }) ?? rack.load(weight, percent: $0.percent, equipment) }
+        }
+
+        /// Every set with what it is done with.
+        func each(_ rack: Rack) -> [LiftSet] {
+            let loads = loads(at: weight, rack)
+            return (0..<(work?.count ?? sets)).map { LiftSet(weight: loads?[$0] ?? weight, reps: work?[$0].reps ?? reps) }
         }
     }
     var workout: String
@@ -430,11 +455,20 @@ struct LiftDetail: Codable, Equatable {
     var exercises: [Entry]
     /// Lighter on purpose.
     var deload: Bool?
+    /// As it was, where they changed it for the day.
+    var planned: [Entry]?
+
+    /// "225 lb", or "95–135 lb" where the sets differ.
+    func weight(_ e: Entry, _ rack: Rack) -> String? {
+        let all = e.each(rack).map(\.weight)
+        guard let least = all.min(), let most = all.max(), most > 0 else { return nil }
+        return (least < most ? "\(Format.number(least))–" : "") + "\(Format.number(most)) \(unit)"
+    }
 
     /// "5×5  225 lb", by the heaviest set.
-    func amount(_ e: Entry, _ rack: Rack? = nil) -> String {
-        guard e.weight > 0 else { return e.scheme }
-        return "\(e.scheme)  \(Format.number(e.loads(at: e.weight, rack ?? Rack(bar: 0, unit: unit))?.max() ?? e.weight)) \(unit)"
+    func amount(_ e: Entry) -> String {
+        guard let most = e.each(.standard(unit)).map(\.weight).max(), most > 0 else { return e.scheme }
+        return "\(e.scheme)  \(Format.number(most)) \(unit)"
     }
 }
 
@@ -459,6 +493,8 @@ struct StretchDetail: Codable, Equatable {
         var sides: Bool
     }
     var holds: [Hold]
+    /// As it was, where they changed it for the day.
+    var planned: [Hold]?
 }
 
 enum Detail: Codable, Equatable {

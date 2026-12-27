@@ -74,6 +74,7 @@ struct Demo: Codable, Equatable {
         case "lifts": return try send(Lifts(lifts: lifts))
         case "workouts": return try send(workouts)
         case "sleep": return try send(sleep)
+        case "history": return try send(History(tasks: []))
         case "cycle":
             guard body != nil else { return try send(cycle ?? CycleLog(days: [], periods: [])) }
             struct Change: Decodable { var on: Bool?; var hormonal: Bool?; var ended: Bool?; var rough: Bool?; var erase: Bool?; var days: [CycleLog.Day]?; var imported: [CycleLog.Day]? }
@@ -143,7 +144,7 @@ struct Demo: Codable, Equatable {
 
     private mutating func apply(_ a: Action) {
         let task = snapshot.tasks.first { $0.id == a.task }
-        snapshot.tasks = snapshot.tasks.applying([a])
+        snapshot.tasks = snapshot.tasks.applying([a], rack: snapshot.program?.rack)
         switch a.op {
         case "done":
             if let lift = a.lift, let task { add(lift, for: task) }
@@ -167,6 +168,7 @@ struct Demo: Codable, Equatable {
                 lifts[i].exercises[n].weight = e.weight
                 lifts[i].exercises[n].reps = e.reps
                 lifts[i].exercises[n].weights = e.weights
+                lifts[i].exercises[n].warmups = e.warmups
             }
         case "stock":
             guard let i = snapshot.kitchen.firstIndex(where: { $0.key == a.key }), let amount = a.amount else { return }

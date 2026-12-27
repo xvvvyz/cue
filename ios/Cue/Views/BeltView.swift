@@ -1,0 +1,84 @@
+import SwiftUI
+
+/// A run on a treadmill while it goes on: what to do now, and the clock, which is all the phone knows of it.
+struct BeltView: View {
+    let recorder: RunRecorder
+    let now: Date
+    let title: String
+    /// How long it was thought to take, in seconds.
+    let expected: Double?
+    let imperial: Bool
+
+    private var steps: [RunDetail.Step] { recorder.steps }
+    private var isOver: Bool { !steps.isEmpty && recorder.step == nil }
+    private var left: Double? { recorder.stepLeft(at: now).seconds }
+    /// Counts down through a run in parts, and up through one that is all the same.
+    private var part: RunDetail.Step? { steps.count > 1 ? recorder.step : nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if steps.count > 1 { header.padding(.bottom, 14) }
+            VStack(alignment: .leading, spacing: 0) {
+                Prose(isOver ? String(localized: "That’s the run") : part?.label ?? title).display()
+                Prose(isOver ? String(localized: "Finish when you’re ready.") : recorder.step?.cue ?? "").underTitle()
+            }
+            // The clock stays where it is, whether that is one line or two.
+            .frame(minHeight: 120, alignment: .top)
+            .id(recorder.stepIndex)
+            .transition(.blurReplace)
+            Spacer(minLength: 16)
+            // Over minutes it moves too little in a second for that to be seen, so it need not be drawn at every frame.
+            Dial(share: share, every: part?.seconds ?? expected ?? 0 > 300 ? 0 : 1) {
+                Text(number)
+                    .numeral(76, .bold).lineLimit(1).minimumScaleFactor(0.5)
+                    .contentTransition(.numericText(countsDown: part?.seconds != nil))
+                    .animation(.snappy, value: number)
+                if let line { Text(line).font(.headline).foregroundStyle(.quiet).multilineTextAlignment(.center) }
+            }
+            Spacer(minLength: 16)
+            Text(after ?? " ").frame(maxWidth: .infinity).contentTransition(.opacity)
+        }
+        .animation(.smooth, value: recorder.stepIndex)
+    }
+
+    /// A bar for each part, and the time until they are all done.
+    private var header: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: steps.count > 8 ? 4 : 7) {
+                ForEach(steps.indices, id: \.self) { i in PartBar(done: i < recorder.stepIndex ? 1 : i > recorder.stepIndex ? 0 : steps[i].seconds.flatMap { all in left.map { 1 - $0 / all } } ?? 0) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(min(recorder.stepIndex + 1, steps.count)) of \(steps.count)")
+            if steps.allSatisfy({ $0.seconds != nil }) {
+                Text(Format.timer(((left ?? 0) + steps.dropFirst(recorder.stepIndex + 1).reduce(0) { $0 + ($1.seconds ?? 0) }).rounded(.up))).font(.headline).monospacedDigit().fixedSize()
+            }
+        }
+        .frame(height: 44)
+    }
+
+    private var share: Double {
+        if let part { return part.seconds.flatMap { all in left.map { min(1, max(0, $0 / all)) } } ?? 1 }
+        guard let expected, expected > 0, !isOver else { return 1 }
+        return min(1, recorder.seconds(at: now) / expected)
+    }
+
+    private var number: String {
+        if let part, let meters = part.meters, part.seconds == nil { return Format.length(meters, imperial: imperial) }
+        if part != nil, let left { return Format.timer(max(0, left).rounded(.up)) }
+        return Format.timer(recorder.seconds(at: now))
+    }
+
+    private var line: String? {
+        if recorder.state == .paused { return String(localized: "Paused") }
+        if part != nil || isOver { return nil }
+        return expected.map { String(localized: "of about \(Format.duration($0 / 60))") }
+    }
+
+    private var after: String? {
+        if isOver { return nil }
+        if steps.indices.contains(recorder.stepIndex + 1) { return String(localized: "Then \(steps[recorder.stepIndex + 1].label.lowercased())") }
+        if part != nil { return String(localized: "Last one") }
+        // Only its own screen says how far they are.
+        return steps.first?.meters.map { String(localized: "Until the treadmill says \(Format.length($0, imperial: imperial, places: 1))") }
+    }
+}

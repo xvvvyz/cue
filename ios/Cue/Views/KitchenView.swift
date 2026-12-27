@@ -15,7 +15,7 @@ struct KitchenView: View {
 
     private var ways: [(Way, LocalizedStringResource, String)] {
         (UIImagePickerController.isSourceTypeAvailable(.camera) ? [(.camera, "Photograph your food", "camera")] : [])
-            + [(.library, "Choose photos of your food", "photo.on.rectangle"), (.receipt, "Scan a receipt", "doc.viewfinder"), (.words, "Say or type it", "bubble.left")]
+            + [(.library, "Choose photos of your food", "photo.on.rectangle"), (.receipt, "Scan a receipt", "doc.viewfinder"), (.words, "Say or type it", .tell)]
     }
 
     private static let places: [(key: String, name: LocalizedStringResource)] = [("fridge", "Fridge"), ("freezer", "Freezer"), ("counter", "Counter"), ("pantry", "Pantry")]

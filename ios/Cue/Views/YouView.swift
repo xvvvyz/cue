@@ -4,6 +4,9 @@ import SwiftUI
 /// Everything that is not the current task: how it is going, what is in the kitchen,
 /// and the few things worth setting.
 struct YouView: View {
+    /// Of a task, for the days gone by.
+    let start: (CueTask, Bool) -> Void
+    let act: (String, CueTask) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
@@ -11,6 +14,8 @@ struct YouView: View {
     @State private var leaving = false
     @State private var topic: Topic?
     @State private var startingFood = false
+    @AppStorage(Voice.key) private var isTalking = true
+    @AppStorage(MapApp.key) private var maps = ""
 
     var body: some View {
         NavigationStack {
@@ -24,27 +29,32 @@ struct YouView: View {
                 if let targets = store.snapshot?.targets { Section { today(targets) } }
                 if let trends = store.snapshot?.trends { progress(trends) }
                 Section {
-                    NavigationLink { GoalsView() } label: { connection("Goals", "flag.checkered", nextRace) }
+                    NavigationLink { HistoryView(start: start, act: act) } label: { Label("History", systemImage: "clock.arrow.circlepath") }
                     if let streak = store.snapshot?.rewards?.streak {
                         NavigationLink { RewardsView() } label: { connection("Rewards", "medal", streak.days > 0 ? Format.count(streak.days, "1 day on plan", "\(streak.days) days on plan") : "") }
                     }
-                    // What was done before it was turned off is still there to look at.
-                    if store.plans(.lift) || store.snapshot?.trends?.lifts.contains(where: { !$0.points.isEmpty }) == true { NavigationLink { LiftingView() } label: { Label("Lifting", systemImage: "dumbbell") } }
-                    if store.plans(.run) || store.snapshot?.trends?.run.contains(where: { $0.value > 0 }) == true { NavigationLink { RunningView() } label: { Label("Running", systemImage: "figure.run") } }
-                    NavigationLink { WorkoutsView() } label: { Label("All activity", systemImage: "figure.mixed.cardio") }
+                }
+                Section {
+                    NavigationLink { GoalsView() } label: { connection("Goals", "flag.checkered", nextRace) }
+                    if store.plans(.lift), let program = store.snapshot?.program { NavigationLink { ProgramView() } label: { connection("Lifting program", "dumbbell", program.name) } }
                     if store.plans(.food) { NavigationLink { KitchenView() } label: { Label("Kitchen", systemImage: "refrigerator") } }
                     NavigationLink { TripsView() } label: { connection("Trips", "suitcase", nextTrip) }
                     if store.snapshot?.cycle != nil || store.snapshot?.profile?.sex == "female" { NavigationLink { CycleView() } label: { connection("Cycle", "drop", store.snapshot?.cycle.map { $0.day.map { String(localized: "Day \($0)") } ?? "" } ?? String(localized: "Off")) } }
+                }
+                if let profile = store.snapshot?.profile {
+                    if !store.isDemo { Parts(profile: profile, startFood: { startingFood = true }, planAgain: planAgain) }
+                    Routine(profile: profile)
+                    Notes { topic = .note }
                 }
                 Section {
                     if AppleHealth.isAvailable {
                         NavigationLink { AppleHealthView() } label: { connection("Apple Health", "heart", AppleHealth.shared.isOn ? String(localized: "On") : String(localized: "Off")) }
                     }
                     LocationRow()
+                    if store.plans(.run) { Toggle(isOn: $isTalking) { Label("Voice on runs", systemImage: "speaker.wave.2") } }
+                    if store.plans(.food), MapApp.installed.count > 1 { directions }
                     if !store.isDemo { NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "iphone") } }
-                }
-                if let profile = store.snapshot?.profile, !store.isDemo { Parts(profile: profile, startFood: { startingFood = true }, planAgain: planAgain) }
-                if let profile = store.snapshot?.profile { Settings(profile: profile) { topic = .note } }
+                } header: { Heading("App").inList() }
                 Section {
                     NavigationLink("Where the numbers come from") { SourcesView() }
                     Link("Privacy", destination: URL(string: "https://cuefor.me/privacy")!).foregroundStyle(.tint)
@@ -83,6 +93,14 @@ struct YouView: View {
     private var nextTrip: String {
         guard let trip = store.snapshot?.trips?.first(where: { $0.back >= store.now.day }) else { return String(localized: "None") }
         return trip.leave <= store.now.day ? String(localized: "Until \(Format.day(trip.back, today: store.now.day, inSentence: true))") : Format.day(trip.leave, today: store.now.day)
+    }
+
+    private var directions: some View {
+        let app = MapApp.chosen(maps)
+        return Picker(selection: Binding(get: { app }, set: { maps = $0?.rawValue ?? "" })) {
+            Text("Ask").tag(MapApp?.none)
+            ForEach(MapApp.installed) { Text($0.name).tag(MapApp?.some($0)) }
+        } label: { Label("Directions", systemImage: "map") }
     }
 
     private func connection(_ name: LocalizedStringResource, _ symbol: String, _ state: String) -> some View {
@@ -124,7 +142,9 @@ struct YouView: View {
     private func progress(_ t: Trends) -> some View {
         let imperial = store.isImperial
         let lifts = t.lifts.filter { $0.points.count > 1 }
-        if t.weight.count > 1 || t.sleep.count > 1 || t.run.contains(where: { $0.value > 0 }) || !lifts.isEmpty {
+        // The way to every run too, so it stays through a break.
+        let hasRuns = store.plans(.run) || t.run.contains { $0.value > 0 }
+        if t.weight.count > 1 || t.sleep.count > 1 || hasRuns || !lifts.isEmpty {
             Section {
                 if t.weight.count > 1 {
                     let points = t.weight.map { Point(day: $0.day, value: $0.value * Format.perKilo(imperial)) }
@@ -136,7 +156,7 @@ struct YouView: View {
                     let week = t.sleep.suffix(7).map(\.value)
                     NavigationLink { SleepView() } label: { TrendRow(name: String(localized: "Average sleep"), value: Format.duration(week.reduce(0, +) / Double(week.count)), points: t.sleep) }
                 }
-                if t.run.contains(where: { $0.value > 0 }) {
+                if hasRuns {
                     NavigationLink { RunningView() } label: { TrendRow(name: String(localized: "Running this week"), value: Format.length(t.run.last?.value ?? 0, imperial: imperial, places: 1), points: t.run, isBars: true) }
                 }
                 let unit = store.snapshot?.program?.unit ?? "lb"
@@ -237,11 +257,9 @@ private struct Parts: View {
     }
 }
 
-private struct Settings: View {
+private struct Routine: View {
     let profile: Profile
-    let remember: () -> Void
     @Environment(Store.self) private var store
-    @AppStorage(MapApp.key) private var maps = ""
 
     private func bind<T: Encodable>(_ key: String, _ value: T) -> Binding<T> {
         Binding(get: { value }, set: { new in Task { await store.ask("profile", [key: new]) } })
@@ -260,16 +278,6 @@ private struct Settings: View {
                 }
             }
         } header: { Heading("Routine").inList() }
-        let apps = MapApp.installed, app = MapApp.chosen(maps)
-        if apps.count > 1, profile.plans(.food) {
-            Section {
-                Picker("Directions", selection: Binding(get: { app }, set: { maps = $0?.rawValue ?? "" })) {
-                    Text("Ask").tag(MapApp?.none)
-                    ForEach(apps) { Text($0.name).tag(MapApp?.some($0)) }
-                }
-            } header: { Apart() }
-        }
-        Notes(remember: remember)
     }
 }
 

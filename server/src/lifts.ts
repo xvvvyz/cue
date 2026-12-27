@@ -25,17 +25,21 @@ export function lifting() {
 /** Workouts of the program that came after one. */
 export const liftsAfter = (w: Workout) => workoutsSince(w.day, 'lift').filter((x) => !x.data.away && x.startedAt > w.startedAt);
 
-const isWeight = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 2000;
+export const isWeight = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 2000;
 const areReps = (all: unknown): all is number[] => Array.isArray(all) && all.length > 0 && all.length <= 50 && all.every((n) => Number.isInteger(n) && n >= 0 && n <= 7200);
 
 const areWarmups = (all: unknown): all is LiftSet[] => Array.isArray(all) && all.length <= 20 && all.every((s) => isWeight(s?.weight)) && (!all.length || areReps(all.map((s) => s.reps)));
 
+type Times = Entry['at'];
+
 function corrected(was: Entry, now: Entry | undefined): Entry {
   if (now?.name !== was.name) return was;
   if (!isWeight(now.weight) || !areReps(now.reps) || (now.weights && !(now.weights.length === now.reps.length && now.weights.every(isWeight))) || (now.warmups && !areWarmups(now.warmups))) throw new Bad(words().lift.check);
-  // Set by set, or not at all.
+  // Set by set, or not at all. The phone knows which are left.
   const { at, warmAt, ...rest } = was;
-  const times = { ...(at?.length === now.reps.length && { at }), ...(warmAt && warmAt.length === (now.warmups ?? was.warmups)?.length && { warmAt }) };
+  const timesOf = (all: unknown, known: Times, n = 0) => [all, known].find((x): x is NonNullable<Times> => Array.isArray(x) && x.length === n && x.every((t) => t === null || Number.isFinite(t)));
+  const ats = timesOf(now.at, at, now.reps.length), warmAts = timesOf(now.warmAt, warmAt, (now.warmups ?? was.warmups)?.length);
+  const times = { ...(at && ats && { at: ats }), ...(warmAt && warmAts && { warmAt: warmAts }) };
   return { ...rest, ...times, weight: now.weight, reps: now.reps, ...(now.weights && { weights: now.weights }), ...(now.warmups && { warmups: now.warmups.map(({ weight, reps }) => ({ weight, reps })) }) };
 }
 

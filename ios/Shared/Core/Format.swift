@@ -64,6 +64,15 @@ enum Format {
     }
 }
 
+extension CueTask {
+    /// With the times in its note as the phone is set.
+    var inOurTime: CueTask {
+        var new = self
+        new.note = Format.times(note)
+        return new
+    }
+}
+
 extension Format {
     /// Text from the server says "10:15 PM". This puts it the way the phone is set.
     static func times(_ text: String) -> String {
@@ -110,6 +119,9 @@ extension Format {
 extension Format {
     /// A number typed with a point or a comma. Nothing yet is zero.
     static func typed(_ text: String) -> Double { Double(text.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+
+    /// Likewise, for what is counted.
+    static func count(typed text: String) -> Int { Int(max(0, min(typed(text), 100_000))) }
 
     /// Digits as they are typed, read as a clock: 2847 is 28:47.
     static func seconds(digits: String) -> Double? {

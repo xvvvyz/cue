@@ -15,6 +15,8 @@ struct LiftView: View {
     @State private var before = Store.shared.snapshot?.rewards
     /// The one being looked at.
     @State private var opened: LiftRecord?
+    /// The exercise whose form is being checked.
+    @State private var form: Shown?
     /// The set being looked at, when it is not the one that is next.
     @State private var look: LiftSession.Look?
     /// The exercise that was just finished on its circles, about to make way for the next one.
@@ -58,6 +60,7 @@ struct LiftView: View {
             if session.hold != nil { withAnimation(.smooth) { session.settle() } } else { Lifting.refresh(session) }
         }
         .over($opened) { RecordSheet(record: $0) }
+        .over($form) { FormSheet(shown: $0) }
         .asking("Throw this workout away?", isPresented: $isStopping, Choice("Throw it away", .destructive) { Lifting.end(); dismiss() }, Choice("Keep going", .plain))
     }
 
@@ -95,6 +98,8 @@ struct LiftView: View {
                         look = .init(entry: i, isWarmup: isWarmup, set: set)
                     } showRecord: {
                         opened = record(i)
+                    } showForm: {
+                        form = $0
                     }
                     .tag(i)
                 }
@@ -110,14 +115,7 @@ struct LiftView: View {
             RoundButton(symbol: session.isStarted ? "chevron.down" : "xmark", label: "Close", size: 44) { if !session.isStarted { Lifting.end() }; dismiss() }
             HStack(spacing: 7) {
                 ForEach(session.entries.indices, id: \.self) { i in
-                    Capsule()
-                        .fill(.primary.opacity(0.14))
-                        .overlay(alignment: .leading) {
-                            GeometryReader { g in
-                                Capsule().fill(.tint).frame(width: g.size.width * session.entries[i].share)
-                            }
-                        }
-                        .frame(height: 6)
+                    PartBar(done: session.entries[i].share)
                         .frame(height: 44).contentShape(.rect)
                         .onTapGesture { withAnimation(.smooth) { session.current = i } }
                 }
@@ -127,7 +125,7 @@ struct LiftView: View {
                 .fixedSize()
             menu
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, .margin)
         .padding(.top, 6)
     }
 
@@ -175,7 +173,7 @@ struct LiftView: View {
                             Text("Hold")
                         } else {
                             // The next set can be logged at any time, which ends the rest by itself.
-                            Button("+30 s") { session.restEnds = ends.addingTimeInterval(30) }.foregroundStyle(.tint)
+                            Button("+30s") { session.restEnds = ends.addingTimeInterval(30) }.foregroundStyle(.tint)
                         }
                     }
                     .font(.headline)
@@ -263,6 +261,7 @@ private struct ExercisePage: View {
     let skipWarmup: () -> Void
     let lookAt: (Bool, Int) -> Void
     let showRecord: () -> Void
+    let showForm: (Shown) -> Void
 
     private var isBarbell: Bool { entry.plan.equipment == "barbell" }
     private var unit: String { rack.unit }
@@ -286,10 +285,10 @@ private struct ExercisePage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Prose(entry.plan.name).display().padding(.top, 22)
+            MoveTitle(name: entry.plan.name, symbol: "figure.strengthtraining.traditional", shown: Shown(entry.plan.name, equipment: entry.plan.equipment), show: showForm).padding(.top, 22)
             Prose(line).underTitle().contentTransition(.opacity)
             Spacer(minLength: 12)
-            if entry.weight > 0 || entry.plan.equipment != "bodyweight" {
+            if entry.weight > 0 || entry.plan.hasWeight {
                 HStack(spacing: 8) {
                     if canAdjust { RoundButton(symbol: "minus", label: "Less weight", size: 50) { withAnimation(.snappy) { adjust(false) } } }
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -307,7 +306,7 @@ private struct ExercisePage: View {
                 .card()
                 .padding(.bottom, 16)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, .margin)
     }
 
     /// The warm-up, then the work: one of them at a time, with the other a tap away. A circle is a set, with its reps inside.

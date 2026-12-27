@@ -75,7 +75,7 @@ enum Lifting {
             title: s.isDone ? String(localized: "All sets done") : e.plan.name, line: s.isDone ? String(localized: "Open Cue to finish") : line(s), distance: nil,
             holdEnds: s.hold?.ends, restEnds: after.restEnds, runningSince: nil, frozen: s.isDone ? "" : String(localized: "Go"),
             progress: s.entries.map(\.share).reduce(0, +) / Double(max(1, s.entries.count)),
-            button: s.isDone || (e.isDone && s.hold == nil) ? nil : isTimed ? String(localized: "Start \(e.goal) s") : e.isWarming ? String(localized: "Warm-up done") : String(localized: "Set done, \(e.goal) reps")
+            button: s.isDone || (e.isDone && s.hold == nil) ? nil : isTimed ? String(localized: "Start \(e.goal)s") : e.isWarming ? String(localized: "Warm-up done") : String(localized: "Set done, \(e.goal) reps")
         )
     }
 }

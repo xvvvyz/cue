@@ -102,7 +102,26 @@ func everythingIsAlsoInSpanish(_ name: String) throws {
     #expect(byMonth(lifts.lifts, today: "2027-01-24", day: \.day).map(\.name) == ["January", "December 2026", "November 2026"])
     let entry = LiftItem.Entry(name: "Row", weight: 50, target: 8, reps: [8, 8, 0], weights: [40, 50, 60], equipment: "dumbbell")
     #expect(entry.top == 50 && entry.moved == 2 * (320 + 400) && entry.line == "8, 8")
-    #expect(LiftItem.line([60, 60], timed: true) == "2×60 s" && LiftItem.line([0, 0], timed: false) == "Not done")
+    #expect(LiftItem.line([60, 60], timed: true) == "2×60s" && LiftItem.line([0, 0], timed: false) == "Not done")
+}
+
+@Test func everySetCanBePutRight() {
+    func sets(_ all: (Double, Int)..., at: [Double?] = [1, 2, nil]) -> [LiftItem.Entry.Done] { zip(all, at).map { .init(set: .init(weight: $0.0, reps: $0.1), at: $1) } }
+    let entry = LiftItem.Entry(name: "Squat", weight: 135, target: 5, reps: [5, 5], at: [1, 2])
+    #expect(entry.corrected(warmups: [], sets: sets((135, 5), (135, 5))) == entry)
+    // All at another weight is another working weight. One lighter set is not.
+    let heavier = entry.corrected(warmups: [], sets: sets((145, 5), (145, 4)))
+    #expect(heavier.weight == 145 && heavier.weights == nil && heavier.reps == [5, 4] && heavier.at == [1, 2])
+    let lighter = entry.corrected(warmups: [], sets: sets((135, 5), (115, 5), (115, 5)))
+    #expect(lighter.weight == 135 && lighter.weights == [135, 115, 115] && lighter.at == [1, 2, nil])
+    // Without the first, the other keeps its time.
+    #expect(entry.corrected(warmups: [], sets: sets((135, 5), at: [2])).at == [2])
+    // Back to one weight, it still says so for every set, or the server would keep the old ones.
+    #expect(lighter.corrected(warmups: [], sets: sets((135, 5))).weights == [135])
+    // With all of them lighter than the working weight, that stays.
+    let light = LiftItem.Entry(name: "Squat", weight: 200, target: 5, reps: [5], weights: [170], warmups: [.init(weight: 45, reps: 5)])
+    let fixed = light.corrected(warmups: sets((45, 0)), sets: sets((175, 5)))
+    #expect(fixed.weight == 200 && fixed.weights == [175] && fixed.warmups == [])
 }
 
 @Test func dayRollsOverAtFour() {
@@ -251,6 +270,113 @@ struct Track {
     let events = track.go(&r, seconds: 130, speed: 3)
     #expect(events == [.step(1), .step(2), .stepsDone])
     #expect(r.step == nil)
+}
+
+@Test func saysOfARunWhatItsPageDoesNot() {
+    func task(_ day: String, _ run: String, _ note: String, _ status: CueTask.Status = .todo) -> CueTask {
+        CueTask(id: "\(day):run", day: day, minute: 990, until: 1300, minutes: 20, kind: "run", title: run, note: note, detail: .run(.init(run: run, meters: 3000, steps: [])), status: status, doneAt: nil)
+    }
+    let race = Race(id: "a", name: "Half", day: "2027-07-04", start: 480, meters: 21_097, target: nil, sure: true)
+    let long = task("2026-12-27", "long", "2 mi · about 20 min · check your sugar first · 27 weeks to go")
+    #expect(long.remarks(races: [race]) == "Check your sugar first")
+    #expect(task("2026-12-27", "long", "2 mi · about 20 min · 27 weeks to go").remarks(races: [race]).isEmpty)
+    #expect(task("2026-12-24", "easy", "2 mi · about 20 min").remarks(races: [race]).isEmpty)
+    #expect(task("2026-12-24", "easy", "Moved from a hard run. You slept 4 h, so keep it easy.").remarks(races: nil).hasPrefix("Moved"))
+    // Monday to Sunday, without the one skipped.
+    let all = [long, task("2026-12-28", "easy", ""), task("2026-12-21", "easy", "", .done), task("2026-12-23", "easy", "", .skipped), task("2026-12-20", "easy", "")]
+    #expect(all.runs(inWeekOf: long).map(\.day) == ["2026-12-21", "2026-12-27"])
+}
+
+@Test func keepsTimeWithoutAPosition() {
+    func step(_ s: Double?, _ m: Double? = nil) -> RunDetail.Step { .init(kind: "hard", label: "", seconds: s, meters: m, cue: "") }
+    let start = Date(timeIntervalSince1970: 1_000_000)
+    var r = RunRecorder(steps: [step(60), step(30), step(nil, 400), step(60)], splitMeters: 1000, now: start)
+    // Asleep in between, so it is further on than the next one.
+    #expect(r.advance(at: start + 100) == [.step(2)])
+    #expect(r.advance(at: start + 300).isEmpty && r.stepLeft(at: start + 300).meters == 400)
+    #expect(r.skip(now: start + 300) == [.step(3)] && r.stepLeft(at: start + 310).seconds == 50)
+    #expect(r.advance(at: start + 361) == [.stepsDone] && r.skip(now: start + 362).isEmpty)
+    #expect(r.seconds(at: start + 400) == 400)
+}
+
+@Test func saysWhenHalfIsDone() {
+    func detail(_ meters: Double, _ steps: (Double?, Double?)...) -> RunDetail { .init(run: "easy", meters: meters, steps: steps.map { .init(kind: "steady", label: "", seconds: $0.0, meters: $0.1, cue: "") }) }
+    typealias Half = RunRecorder.Half
+    let far = detail(3000, (nil, 3000)), parts = detail(3000, (60, nil), (180, nil))
+    #expect(Half(of: far, minutes: 20, onTreadmill: false) == .meters(1500) && Half(of: far, minutes: 20, onTreadmill: true) == .seconds(600))
+    #expect(Half(of: parts, minutes: 5, onTreadmill: false) == .seconds(120) && Half(of: far, minutes: nil, onTreadmill: true) == nil)
+
+    var track = Track()
+    var r = RunRecorder(steps: far.steps, splitMeters: 1000, half: .meters(150), now: track.t)
+    #expect(track.go(&r, seconds: 100, speed: 3) == [.halfway] && r.half == nil)
+
+    let start = Date(timeIntervalSince1970: 1_000_000)
+    r = RunRecorder(steps: parts.steps, splitMeters: 1000, half: .seconds(120), now: start)
+    let ahead = r.ahead(from: start + 10)
+    #expect(ahead.map(\.event) == [.step(1), .halfway, .stepsDone] && ahead.map(\.at) == [start + 60, start + 120, start + 240])
+    // On to the next part early, the end comes earlier.
+    _ = r.skip(now: start + 20)
+    #expect(r.ahead(from: start + 20).map(\.at) == [start + 120, start + 200])
+    r.pause(now: start + 30)
+    #expect(r.ahead(from: start + 30).isEmpty)
+    r.resume(now: start + 90)
+    #expect(r.ahead(from: start + 90).map(\.at) == [start + 180, start + 260])
+    var late = r
+    #expect(r.advance(at: start + 181) == [.halfway] && r.advance(at: start + 182).isEmpty)
+    // Slept through it.
+    #expect(late.advance(at: start + 230).isEmpty && late.half == nil)
+}
+
+@Test func historyHasEveryDayOnce() {
+    func on(_ day: String, _ id: String) -> CueTask { var t = task(id, 600, until: 700); t.day = day; return t }
+    let history = History(tasks: [on("2026-11-02", "a"), on("2026-12-20", "old")])
+    let live = [on("2026-12-20", "new"), on("2026-12-26", "today"), on("2026-12-27", "next")]
+    #expect(history.past(with: live, today: "2026-12-26").map(\.id) == ["a", "new"])
+}
+
+@Test func aWorkoutChangesForTheDay() {
+    let rack = Rack(bar: 45, unit: "lb")
+    func entry(_ name: String, _ weight: Double, work: [WorkSet]? = nil) -> LiftDetail.Entry { .init(name: name, equipment: "barbell", sets: work?.count ?? 5, reps: 5, repsMax: 8, timed: false, rest: 180, weight: weight, warmups: [], note: "Again", work: work) }
+    let d = LiftDetail(workout: "A", unit: "lb", exercises: [entry("Squat", 225), entry("Bench", 185), entry("Row", 135, work: [.init(percent: 80, reps: 5), .init(percent: 100, reps: 3)])])
+    var t = task("lift", 1060, until: 1275)
+    t.detail = .lift(d)
+    func after(_ all: (String?, Tweak?)...) -> LiftDetail? {
+        guard case .lift(let d) = [t].applying(all.map { Action(op: "tweak", task: "lift", key: $0.0, tweak: $0.1) }, rack: rack)[0].detail else { return nil }
+        return d
+    }
+    func same(_ weight: Double, _ reps: Int, _ count: Int) -> [LiftSet] { Array(repeating: LiftSet(weight: weight, reps: reps), count: count) }
+    let squat = d.exercises[0], row = d.exercises[2]
+    let light = after(("Squat", Tweak(gone: true)), ("Bench", Tweak(sets: same(115, 6, 4))), ("Bench", Tweak(sets: same(135, 6, 3))))
+    #expect(light?.exercises.map(\.name) == ["Bench", "Row"] && light?.planned == d.exercises)
+    #expect(light?.exercises[0].inWords == "3 sets of 6" && d.weight(squat, rack) == "225 lb" && light?.exercises[0].warmups == rack.warmups(to: 135))
+    // An empty field is no weight, and the same numbers are no change. What is typed is what can be loaded.
+    #expect(squat.change(to: same(0, 5, 5), rack: rack) == nil && squat.change(to: same(225, 0, 5), rack: rack) == nil && squat.change(to: [], rack: rack) == nil)
+    #expect(squat.change(to: same(225, 5, 5), rack: rack) == nil && squat.change(to: same(226, 5, 5), rack: rack) == nil)
+    #expect(squat.change(to: same(201, 5, 5), rack: rack) == Tweak(sets: same(200, 5, 5)))
+    // Other reps leave a weight alone that no rack has.
+    var curl = entry("Curl", 30)
+    curl.repsMax = nil
+    #expect(curl.change(to: same(30, 8, 5), rack: rack) == Tweak(sets: same(30, 8, 5)))
+    var plank = entry("Plank", 0)
+    plank.equipment = "bodyweight"
+    #expect(plank.change(to: same(0, 60, 2), rack: rack) == Tweak(sets: same(0, 60, 2)))
+    // Each set as it was chosen, also where it is no share of the heaviest that can be loaded.
+    #expect(row.each(rack) == [LiftSet(weight: 110, reps: 5), LiftSet(weight: 135, reps: 3)])
+    let own = [LiftSet(weight: 95, reps: 8), LiftSet(weight: 115, reps: 5), LiftSet(weight: 140, reps: 3)]
+    let mixed = after(("Squat", Tweak(sets: own)))!.exercises[0]
+    #expect(mixed.each(rack) == own && mixed.weight == 140 && mixed.inWords == "3 sets of 8, 5, 3" && d.weight(mixed, rack) == "95–140 lb" && mixed.warmups == rack.warmups(to: 95))
+    #expect(mixed.loads(at: 70, rack)?.last == 70 && mixed.loads(at: 70, rack)?.first == 50)
+    #expect(after(("Row", Tweak(sets: own)), ("Row", Tweak(sets: row.each(rack))))?.exercises[2].work == row.work)
+    #expect(after(("Squat", Tweak(sets: same(95, 5, 5))), (nil, nil)) == d)
+    #expect(light?.isTweaked == true)
+    #expect(after(("Squat", Tweak(gone: true)), ("Bench", Tweak(gone: true)), ("Row", Tweak(gone: true)))?.exercises.map(\.name) == ["Row"])
+
+    let s = StretchDetail(holds: [.init(name: "Frog", cue: "", seconds: 60, sides: false), .init(name: "Pigeon", cue: "", seconds: 45, sides: true)])
+    #expect(s.tweaked("Frog", Tweak(gone: true)).tweaked("Pigeon", Tweak(seconds: 20)).holds.map(\.seconds) == [20])
+    #expect(s.tweaked("Frog", Tweak(seconds: 20)).untweaked == s)
+    // Put back by hand, there is nothing to undo.
+    let once = s.tweaked("Frog", Tweak(seconds: 20))
+    #expect(once.isTweaked && !once.tweaked("Frog", Tweak(seconds: 60)).isTweaked && !s.isTweaked)
 }
 
 @Test func survivesARestart() throws {
@@ -696,4 +822,28 @@ private struct Almanac { let day: String, latitude: Double, longitude: Double, z
     #expect([1.0, 4, 9].nearest(6) { $0 } == 4 && [Double]().nearest(6) { $0 } == nil)
     let sleep = Sleep(nights: ["2026-12-15", "2026-12-16", "2026-12-22", "2026-12-23"].map { Night(day: $0, minutes: 480) })
     #expect(sleep.last(7, today: "2026-12-22").map(\.day) == ["2026-12-16", "2026-12-22"])
+}
+
+@Test func aLiftFindsItsAnimationByWhateverItIsCalled() {
+    // No two go by the same words, which would leave it to chance.
+    #expect(Moves.names.allSatisfy { id, names in names.allSatisfy { Moves.id(for: $0) == id } })
+    #expect(["Squat", "sentadilla"].map { Moves.id(for: $0, equipment: "barbell") } == ["back-squat", "back-squat"])
+    #expect(["Pullups", "Pull-up", "Weighted Pull-ups", "Dominadas"].allSatisfy { Moves.id(for: $0, equipment: "bodyweight") == "pull-up" })
+    #expect(["DB RDL", "Dumbbell Romanian Deadlifts", "Peso muerto rumano con mancuernas"].allSatisfy { Moves.id(for: $0) == "dumbbell-romanian-deadlift" })
+    #expect(Moves.id(for: "Single Arm DB Row (each side)", equipment: "dumbbell") == "dumbbell-row")
+    // What it is done with decides, and none is better than the wrong one.
+    #expect(["dumbbell", "barbell", "machine", "bodyweight"].map { Moves.id(for: "Bench Press", equipment: $0) } == ["dumbbell-bench-press", "bench-press", nil, nil])
+    #expect(["Front Squat", "Incline Push-Up", "Kneeling Side Plank", "Sumo Deadlift", ""].allSatisfy { Moves.id(for: $0) == nil })
+    #expect(Moves.id(for: "Deep squat") == "squat" && Moves.id(for: "Piernas en la pared") == "legs")
+}
+
+@Test func windingDownEndsTheDay() {
+    func task(_ id: String, _ kind: String, _ day: String, _ minute: Int, _ status: CueTask.Status = .todo) -> CueTask {
+        CueTask(id: id, day: day, minute: minute, until: 1680, minutes: 10, kind: kind, title: id, note: "", detail: .simple(steps: []), status: status, doneAt: nil)
+    }
+    let late = Moment(day: "2026-12-22", minute: 1420)
+    let list = [task("stretch", "stretch", "2026-12-22", 1390), task("sleep", "sleep", "2026-12-22", 1415), task("up", "wake", "2026-12-23", 540)]
+    #expect(list.focus(at: late)?.task.id == "sleep")
+    let slept = [list[0], task("sleep", "sleep", "2026-12-22", 1415, .done), list[2]]
+    #expect(slept.focus(at: late)?.task.id == "up" && slept.open.map(\.id) == ["up"])
 }

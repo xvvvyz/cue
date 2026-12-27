@@ -11,7 +11,6 @@ struct NowView: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var isAway = false
     @State private var isScrolled = false
-    @State private var showsEarlier = false
     /// What to open once the sheet in front has closed.
     @State private var afterSheet: Session?
     @State private var taps = 0
@@ -31,7 +30,7 @@ struct NowView: View {
     }
 
     enum Session: Identifiable {
-        case lift(CueTask, LiftDetail), run(CueTask?, RunDetail?), stretch(CueTask, StretchDetail)
+        case lift(CueTask, LiftDetail), run(CueTask?, RunDetail?, onTreadmill: Bool = false), stretch(CueTask, StretchDetail)
         var id: String {
             switch self {
             case .lift(let t, _), .stretch(let t, _): t.id
@@ -53,17 +52,11 @@ struct NowView: View {
             VStack(alignment: .leading, spacing: 0) {
                 SunArc(tasks: today, shown: shown?.task.id) { looking = $0?.id }.frame(height: 170)
                 Hero(focus: shown, isLooking: looking != nil, skip: { act("skip", $0) }, later: { store.move($0, to: $1); toNow() }) { sheet = .task($0) }
-                    .padding(.horizontal, 16).padding(.top, 24)
+                    .padding(.horizontal, .margin).padding(.top, 24)
                 VStack(alignment: .leading, spacing: 30) {
-                    ForEach(days(from: 0)) { DayCard(day: $0, open: { sheet = .task($0) }, act: act) }
-                    if !days(before: 0).isEmpty {
-                        if showsEarlier { ForEach(days(before: 0)) { DayCard(day: $0, open: { sheet = .task($0) }, act: act) } }
-                        Button(showsEarlier ? "Hide earlier days" : "Show earlier days") { withAnimation(.smooth) { showsEarlier.toggle() } }
-                            .buttonStyle(.plain).font(.subheadline.weight(.semibold)).foregroundStyle(store.accent)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
+                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: { sheet = .task($0) }, act: act) }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, .margin)
                 .padding(.bottom, 24)
             }
         }
@@ -73,15 +66,15 @@ struct NowView: View {
         .runsOut(top: true, bar: 48, isScrolled: $isScrolled)
         .safeAreaBar(edge: .bottom) { bar(shown) }
         // Over the page rather than in it, so a long answer does not push it down. Outside the bar, touches would go through it.
-        .overlay(alignment: .top) { NewsCards().padding(.horizontal, 16).padding(.top, 12) }
+        .overlay(alignment: .top) { NewsCards().padding(.horizontal, .margin).padding(.top, 12) }
         .safeAreaBar(edge: .top) { top }
         .sensoryFeedback(.success, trigger: taps)
         .sheet(item: $sheet, onDismiss: { session = afterSheet; afterSheet = nil }) { sheet in
             Group {
                 switch sheet {
-                case .task(let task): TaskSheet(id: task.id) { start($0) }
+                case .task(let task): TaskSheet(id: task.id, start: start)
                 case .say: SayView(topic: .now(shown?.task))
-                case .you: YouView()
+                case .you: YouView(start: start, act: act)
                 case .progress: ProgressSheet()
                 case .rewards: NavigationStack { RewardsView().toolbarTitleDisplayMode(.inlineLarge) }
                 case .medals(let medals): MedalSheet(medals: medals, isNew: true)
@@ -94,7 +87,7 @@ struct NowView: View {
             Group {
                 switch session {
                 case .lift(let task, let detail): LiftView(task: task, detail: detail).staysOn()
-                case .run(let task, let detail): RunView(task: task, detail: detail)
+                case .run(let task, let detail, let onTreadmill): RunView(task: task, detail: detail, onTreadmill: onTreadmill)
                 case .stretch(let task, let detail): StretchView(task: task, detail: detail).staysOn()
                 }
             }
@@ -144,7 +137,7 @@ struct NowView: View {
             .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("You")
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, .margin)
         .padding(.top, 4)
     }
 
@@ -170,7 +163,7 @@ struct NowView: View {
                 } else {
                     Spacer()
                 }
-                RoundButton(symbol: "bubble.left.fill", label: "Tell Cue something") { sheet = .say }
+                RoundButton(symbol: .tell, label: "Tell Cue something") { sheet = .say }
             }
         }
         .atFoot()
@@ -213,9 +206,12 @@ struct NowView: View {
         var action = Action(op: op, task: task.id)
         if op == "done", case .lift(let detail) = task.detail {
             if task.id == store.underWay, let saved = Files.read(LiftSession.self, Lifting.file), saved.hasAny { action.lift = saved.result() } else {
-                var s = LiftSession(task: task.id, detail: detail, now: .now.addingTimeInterval(TimeInterval(-task.minutes * 60)))
+                // One from a day gone by was done then, or it would count as today's.
+                let length = TimeInterval(task.minutes * 60)
+                let start = (task.day < store.now.day ? Moment.date(day: task.day, minute: task.minute) : nil) ?? .now.addingTimeInterval(-length)
+                var s = LiftSession(task: task.id, detail: detail, rack: store.snapshot?.program?.rack, now: start)
                 s.fill()
-                action.lift = s.result()
+                action.lift = s.result(now: start.addingTimeInterval(length))
             }
         }
         if op == "done", case .shop = task.detail { sheet = .task(task); return }
@@ -226,10 +222,10 @@ struct NowView: View {
         if looking != nil { toNow() }
     }
 
-    private func start(_ task: CueTask) {
+    private func start(_ task: CueTask, onTreadmill: Bool = false) {
         let next: Session? = switch task.detail {
         case .lift(let d) where !d.exercises.isEmpty: .lift(task, d)
-        case .run(let d): .run(task, d)
+        case .run(let d): .run(task, d, onTreadmill: onTreadmill)
         case .stretch(let d) where !d.holds.isEmpty: .stretch(task, d)
         default: nil
         }
@@ -253,23 +249,11 @@ struct NowView: View {
             Lifting.end()
         }
     }
-
-    // MARK: Days
-
-    private func days(from first: Int) -> [Day] { days { $0 >= first } }
-    private func days(before first: Int) -> [Day] { days { $0 < first }.reversed() }
-
-    private func days(_ isWanted: (Int) -> Bool) -> [Day] {
-        Dictionary(grouping: store.tasks, by: \.day)
-            .filter { isWanted(Moment.days(from: store.now.day, to: $0.key)) }
-            .sorted { $0.key < $1.key }
-            .map { Day(id: $0.key, tasks: $0.value) }
-    }
 }
 
-private extension View {
+extension View {
     /// Keeps the screen lit, for what is followed from a distance.
-    func staysOn() -> some View {
-        onAppear { UIApplication.shared.isIdleTimerDisabled = true }.onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    func staysOn(_ isOn: Bool = true) -> some View {
+        onChange(of: isOn, initial: true) { UIApplication.shared.isIdleTimerDisabled = isOn }.onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }

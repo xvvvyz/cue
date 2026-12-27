@@ -11,7 +11,7 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
         /// What each set was done with, where they differ.
         var weights: [Double]?
         /// The sets before those, which are none of the weight moved. Not known for older workouts.
-        var warmups: [LiftDetail.Warmup]?
+        var warmups: [LiftSet]?
         /// When each of them was done, in epoch milliseconds, where that was kept.
         var at: [Double?]?
         var warmAt: [Double?]?
@@ -19,7 +19,14 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
         var equipment: String?
         var timed: Bool?
 
+        /// One set, and when it was done where that was kept.
+        struct Done { var set: LiftSet; var at: Double? }
+        var workSets: [Done] { reps.indices.map { Done(set: LiftSet(weight: load($0), reps: reps[$0]), at: Self.time($0, in: at)) } }
+        var warmSets: [Done] { (warmups ?? []).enumerated().map { Done(set: $1, at: Self.time($0, in: warmAt)) } }
+        private static func time(_ i: Int, in times: [Double?]?) -> Double? { times.flatMap { $0.indices.contains(i) ? $0[i] : nil } }
+
         var isTimed: Bool { timed == true }
+        var hasWeight: Bool { top > 0 || equipment != "bodyweight" }
         func load(_ set: Int) -> Double { weights.flatMap { $0.indices.contains(set) ? $0[set] : nil } ?? weight }
         /// The heaviest set that was done.
         var top: Double { reps.indices.filter { reps[$0] > 0 }.map(load).max() ?? weight }
@@ -28,6 +35,19 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
             let sets = LiftItem.line(reps, timed: isTimed)
             guard let n = warmups?.count, n > 0 else { return sets }
             return sets + " · " + Format.count(n, "1 warm-up", "\(n) warm-ups")
+        }
+
+        /// With other sets than were kept. The working weight is that of the heaviest one, unless it was not before.
+        func corrected(warmups: [Done], sets: [Done]) -> Entry {
+            var new = self
+            let warm = warmups.filter { $0.set.reps > 0 }, loads = sets.map(\.set.weight)
+            if !warm.isEmpty || self.warmups != nil { new.warmups = warm.map(\.set) }
+            new.reps = sets.map(\.set.reps)
+            if weights != nil || Set(loads).count > 1 { new.weights = loads }
+            if weights == nil || weights?.max() == weight { new.weight = loads.max() ?? weight }
+            if at != nil { new.at = sets.map(\.at) }
+            if warmAt != nil { new.warmAt = warm.map(\.at) }
+            return new
         }
     }
     var id: String
@@ -71,7 +91,7 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
     static func line(_ reps: [Int], timed: Bool) -> String {
         let did = reps.filter { $0 > 0 }
         guard let first = did.first else { return String(localized: "Not done") }
-        return (did.count == reps.count && Set(did).count == 1 ? "\(did.count)×\(first)" : did.map(String.init).joined(separator: ", ")) + (timed ? " s" : "")
+        return (did.count == reps.count && Set(did).count == 1 ? "\(did.count)×\(first)" : did.map(String.init).joined(separator: ", ")) + (timed ? "s" : "")
     }
 }
 

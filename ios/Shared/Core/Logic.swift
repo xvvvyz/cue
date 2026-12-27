@@ -44,6 +44,12 @@ struct Moment: Equatable {
         return calendar.date(from: start)
     }
 
+    /// The Monday its week starts with, as a plan counts them.
+    static func week(of day: String) -> String {
+        guard let date = date(day: day, minute: 720) else { return day }
+        return Self.day(day, plus: -((Calendar.days.component(.weekday, from: date) + 5) % 7)) ?? day
+    }
+
     static func days(from a: String, to b: String) -> Int {
         guard let x = date(day: a, minute: 720), let y = date(day: b, minute: 720) else { return 0 }
         return Int((y.timeIntervalSince(x) / 86_400).rounded())
@@ -61,10 +67,16 @@ struct Focus: Equatable {
 }
 
 extension Array where Element == CueTask {
+    /// What is still to do. Winding down ends the day, so what was left undone before it doesn't come back.
+    var open: [CueTask] {
+        let over = filter { $0.kind == "sleep" && $0.status == .done }
+        return filter { t in t.status == .todo && !over.contains { $0.day == t.day && $0.minute >= t.minute } }
+    }
+
     /// The one thing to do. What came due last wins, so lunch is not hidden behind a
     /// workout that was put off; once it is done, the workout is back.
     func focus(at now: Moment) -> Focus? {
-        let open = filter { $0.status == .todo }
+        let open = open
         let due = open.filter { $0.day == now.day && $0.minute - 10 <= now.minute && now.minute < $0.until }
         if let task = due.max(by: { ($0.minute, $0.id) < ($1.minute, $1.id) }) { return Focus(task: task, isDue: true) }
         let next = open.filter { $0.day > now.day || ($0.day == now.day && $0.minute > now.minute) }
@@ -91,7 +103,7 @@ struct LiftResult: Codable, Equatable {
         /// What each set was done with, where they differ.
         var weights: [Double]?
         /// The sets before those, that were done.
-        var warmups: [LiftDetail.Warmup]?
+        var warmups: [LiftSet]?
         /// When each of them was done, in epoch milliseconds.
         var at: [Double?]?
         var warmAt: [Double?]?
@@ -133,11 +145,12 @@ struct Action: Codable, Equatable, Identifiable {
     var run: RunResult?
     var key: String?
     var amount: Double?
+    var tweak: Tweak?
 }
 
 extension Array where Element == CueTask {
-    /// What the list will look like once the server has these actions.
-    func applying(_ actions: [Action]) -> [CueTask] {
+    /// What the list will look like once the server has these actions. The rack is for the warm-up of a changed weight.
+    func applying(_ actions: [Action], rack: Rack? = nil) -> [CueTask] {
         var tasks = self
         for a in actions {
             guard let i = tasks.firstIndex(where: { $0.id == a.task }) else { continue }
@@ -145,6 +158,7 @@ extension Array where Element == CueTask {
             case "done": tasks[i].status = .done; tasks[i].doneAt = a.at
             case "skip": tasks[i].status = .skipped; tasks[i].doneAt = a.at
             case "undo": tasks[i].status = .todo; tasks[i].doneAt = nil
+            case "tweak": tasks[i].detail = tasks[i].detail.tweaked(a.key, a.tweak, rack: rack)
             case "move":
                 guard let minute = a.minute else { continue }
                 tasks[i].minute = minute

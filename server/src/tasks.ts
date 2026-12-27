@@ -9,8 +9,9 @@ import { ahead as racesAhead, around, buildRun, raceDetail, raceOn, weekFor } fr
 import { stretchFor, stretchMinutes } from './stretch.ts';
 import { addDays, clock, closesEarly, daysBetween, duration, isHoliday, range, weekday } from './time.ts';
 import {
-  afterBreak, assume, distance, easeBack, easyPace, firstRun, firstRuns, liftMinutes, nextLift, runDetail, runMinutes, walk, walksFirst, weeklyKm, type Ease,
+  afterBreak, assume, defaultProgram, distance, easeBack, easyPace, firstRun, firstRuns, liftMinutes, nextLift, runDetail, runMinutes, walk, walksFirst, weeklyKm, type Ease,
 } from './training.ts';
+import { tweakedLift, tweakedStretch } from './tweaks.ts';
 import { awayLift, easing, homeAt, isAway, isHomeLate, personOn, shiftEnd, tripOn, trips } from './trips.ts';
 import { plans, type DayHealth, type LiftDetail, type Macros, type Plan, type PlannedMeal, type Prep, type Profile, type Race, type Recipe, type RunDetail, type RunType, type ShopItem, type Task } from './types.ts';
 import { words } from './words.ts';
@@ -132,7 +133,8 @@ function addTraining({ p, today, last, drafts, shapes, settled, took, missed }: 
     if (trip && trip.gym !== 'full') {
       const sofar = range(today, day).filter((d) => d < day && d >= trip.leave && week.get(d)?.lift && !settled(`${d}:lift`)).length;
       const index = lifted.filter((w) => w.data.away && w.day >= trip.leave).length + sofar;
-      return { lift: awayLift(trip.gym, index, program?.unit ?? (p.units === 'imperial' ? 'lb' : 'kg')), why: '' };
+      const bars = program ?? defaultProgram(p.units === 'imperial' ? 'lb' : 'kg');
+      return { lift: tweakedLift(`${day}:lift`, awayLift(trip.gym, index, bars.unit), bars), why: '' };
     }
     if (!ahead?.workouts.length) return null;
     const share = afterBreak(lately, day);
@@ -140,7 +142,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, took, missed }: 
     const tapers = left !== null && left <= 7;
     const ease: Ease = tapers || (easy && day >= easy.from && day <= easy.to) ? 'deload' : tired ? 'tired' : null;
     ahead = easeBack(ahead, share);
-    const lift = nextLift(ahead, ease);
+    const lift = tweakedLift(`${day}:lift`, nextLift(ahead, ease), ahead);
     ahead = assume(ahead, lift);
     lately = day;
     const why = tapers ? say.raceWeek : ease === 'deload' ? say.deload : ease ? say.tired(tired!) : share < 1 ? say.back(Math.round((1 - share) * 100)) : '';
@@ -194,7 +196,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, took, missed }: 
     }
     if (detail) {
       // The long run is the one that says how far off the race is.
-      const goal = run === 'long' ? racesAhead(day)[0] : undefined;
+      const goal = detail.run === 'long' ? racesAhead(day)[0] : undefined;
       const weeks = goal ? Math.round(daysBetween(day, goal.day) / 7) : 0;
       drafts.get(day)!.push({
         id: `${day}:run`, minute: shape.train + (runsFirst ? 0 : liftTime), until: bed - 60, minutes: runTime, kind: 'run', title: race?.name ?? runName(detail),
@@ -213,7 +215,7 @@ function addRest({ p, today, last, drafts, shapes }: Days, health: DayHealth[], 
   const slept = health.find((h) => h.day === today)?.sleepMinutes;
   for (const day of range(today, last)) {
     const { bed, wake, home } = shapes.get(day)!;
-    const stretch = stretchFor(week.get(day));
+    const stretch = tweakedStretch(`${day}:stretch`, stretchFor(week.get(day)));
     const shift = easing(day);
     if (plans(p, 'sleep')) drafts.get(day)!.push({
       id: `${day}:stretch`, minute: home > bed - 65 ? wake + 20 : bed - 65, until: bed, minutes: stretchMinutes(stretch), kind: 'stretch', title: say.stretch,

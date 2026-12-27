@@ -61,7 +61,7 @@ struct SunArc: View {
 
     /// The time, under the sun and along with it, between waking and bed. Whichever of those it gets to makes way.
     private func times(_ size: CGSize) -> some View {
-        let minute = store.glance ?? store.now.minute, margin: CGFloat = 20
+        let minute = store.glance ?? store.now.minute, margin = CGFloat.margin
         let x = min(size.width - margin - width / 2, max(margin + width / 2, Orbit.point(f(minute), in: size).x))
         // The ends are smaller than the time, so one as wide as that is surely clear.
         let isFirst = x - width / 2 < margin + width + 4, isLast = x + width / 2 > size.width - margin - width - 4

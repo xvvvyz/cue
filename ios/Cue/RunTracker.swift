@@ -3,7 +3,7 @@ import CoreLocation
 import Observation
 
 /// Records a run: the phone's position, kept coming while it is locked in a pocket,
-/// fed to a `RunRecorder` and saved as it goes.
+/// fed to a `RunRecorder` and saved as it goes. On a treadmill there is only the clock.
 @MainActor @Observable
 final class RunTracker: NSObject, CLLocationManagerDelegate {
     private static let file = "run.json"
@@ -15,6 +15,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         var task: String?
         var name: String
         var recorder: RunRecorder
+        var treadmill: Bool?
     }
 
     enum Signal { case waiting, denied, vague, good }
@@ -22,6 +23,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     private(set) var recorder: RunRecorder?
     private(set) var signal: Signal = .waiting
     private(set) var task: String?
+    private(set) var isOnTreadmill = false
     private(set) var name = String(localized: "Run")
     private(set) var now = Date()
     private(set) var haptic = 0
@@ -42,16 +44,20 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.activityType = .fitness
         manager.pausesLocationUpdatesAutomatically = false
-        if let saved = Files.read(Saved.self, Self.file) {
+        // Not while it is on, when the page that has it is only drawn again.
+        if Self.active == nil, let saved = Files.read(Saved.self, Self.file) {
             recorder = saved.recorder
             task = saved.task
             name = saved.name
+            isOnTreadmill = saved.treadmill == true
         }
     }
 
     /// Looks for satellites while the start screen is up, so the run begins with a good fix.
     func warmUp(imperial: Bool) {
         self.imperial = imperial
+        // The belt went on without the app, and so did the clock.
+        if isOnTreadmill { return keepGoing() }
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .denied, .restricted: signal = .denied
@@ -70,20 +76,25 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         manager.startUpdatingLocation()
     }
 
-    func begin(task: CueTask?, steps: [RunDetail.Step]) {
+    func begin(task: CueTask?, detail: RunDetail?, onTreadmill: Bool = false, imperial: Bool) {
+        self.imperial = imperial
+        isOnTreadmill = onTreadmill
         self.task = task?.id
         name = task?.title ?? String(localized: "Run")
-        recorder = RunRecorder(steps: steps, splitMeters: Format.unitMeters(imperial))
-        haptic += 1
-        if steps.count > 1, let first = steps.first { voice.say("\(first.label). \(first.cue)") }
+        let steps = detail?.steps ?? []
+        recorder = RunRecorder(steps: steps, splitMeters: Format.unitMeters(imperial), half: detail.flatMap { .init(of: $0, minutes: task?.minutes, onTreadmill: onTreadmill) })
+        if steps.count > 1 { handle([.step(0)]) } else { haptic += 1 }
         keepGoing()
+        alert()
     }
 
     private func keepGoing() {
         Self.active = self
-        manager.allowsBackgroundLocationUpdates = true
-        manager.showsBackgroundLocationIndicator = true
-        manager.startUpdatingLocation()
+        if isOnTreadmill { manager.stopUpdatingLocation() } else {
+            manager.allowsBackgroundLocationUpdates = true
+            manager.showsBackgroundLocationIndicator = true
+            manager.startUpdatingLocation()
+        }
         save()
         ticker?.cancel()
         ticker = Task { [weak self] in
@@ -97,17 +108,28 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    func pause() { recorder?.pause(); haptic += 1; save(); show(force: true) }
-    func resume() { recorder?.resume(); haptic += 1; save(); show(force: true) }
+    func pause() { recorder?.pause(); haptic += 1; changed() }
+    func resume() { recorder?.resume(); haptic += 1; changed() }
 
-    /// The app was closed mid-run, which the lock screen does not know until something is pressed on it.
-    static func freeze() async {
+    /// On to the next part of a run whose distance the phone cannot know.
+    func skip() { handle(recorder?.skip() ?? []); changed() }
+
+    /// They did something to it, so what was planned to be told may no longer be true.
+    @discardableResult
+    private func changed() -> Task<Void, Never>? {
+        save()
+        alert()
+        return show(force: true)
+    }
+
+    /// Pause or resume from the lock screen, which does not know that the app was closed mid-run.
+    static func wake(resuming: Bool) async {
         let old = RunTracker()
         guard let recorder = old.recorder else { return LiveSession.endAll() }
         old.imperial = Store.shared.isImperial
-        old.recorder?.pause(now: recorder.lastSeen)
-        old.save()
-        await old.show(force: true)?.value
+        // Without a position it only takes a clock to go on. Outdoors it stands since the last one.
+        if !old.isOnTreadmill { old.recorder?.pause(now: recorder.lastSeen) } else if resuming { old.recorder?.resume() } else { old.recorder?.pause() }
+        await old.changed()?.value
     }
 
     /// Ends the run and hands over what was recorded.
@@ -124,9 +146,11 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         recorder = nil
+        isOnTreadmill = false
         Files.delete(Self.file)
         live.end()
         voice.stop()
+        Notifications.sessionAlerts([])
     }
 
     // MARK: Position
@@ -136,6 +160,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
             Fix(at: $0.timestamp, latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude, altitude: $0.altitude, accuracy: $0.horizontalAccuracy)
         }
         MainActor.assumeIsolated {
+            guard !isOnTreadmill else { return }
             for fix in fixes {
                 signal = isVague ? .vague : fix.accuracy >= 0 && fix.accuracy <= 30 ? .good : .waiting
                 handle(recorder?.add(fix) ?? [])
@@ -146,6 +171,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         MainActor.assumeIsolated {
+            guard !isOnTreadmill else { return }
             switch self.manager.authorizationStatus {
             case .authorizedAlways, .authorizedWhenInUse: look()
             case .denied, .restricted: signal = .denied
@@ -159,20 +185,31 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     // MARK: Telling
 
     private func handle(_ events: [RunRecorder.Event]) {
-        guard let recorder else { return }
         for event in events {
-            switch event {
-            case .split(let n, let seconds):
-                haptic += 1
-                voice.say("\(imperial ? Format.count(n, "1 mile", "\(n) miles") : Format.count(n, "1 kilometer", "\(n) kilometers")). \(spoken(seconds)).")
-            case .step(let i):
-                haptic += 1
-                voice.say("\(recorder.steps[i].label). \(recorder.steps[i].cue)")
-            case .stepsDone:
-                haptic += 1
-                voice.say(String(localized: "That’s the run. Finish when you’re ready."))
-            case .still, .moving: show(force: true)
-            }
+            guard let (title, body) = words(for: event, at: .now) else { show(force: true); continue }
+            haptic += 1
+            if Voice.isOn { voice.say("\(title). \(body)") }
+        }
+    }
+
+    /// The same for a locked phone. Outdoors the position keeps the app awake to say it, on a treadmill nothing does.
+    private func alert() {
+        guard isOnTreadmill, Voice.isOn, let recorder else { return }
+        Notifications.sessionAlerts(recorder.ahead(from: .now).enumerated().compactMap { i, next in
+            guard let (title, body) = words(for: next.event, at: next.at) else { return nil }
+            return .init(id: Notifications.runAlert(i), at: next.at, title: title, body: body, canLog: false)
+        })
+    }
+
+    /// What there is to tell of an event.
+    private func words(for event: RunRecorder.Event, at time: Date) -> (title: String, body: String)? {
+        guard let recorder else { return nil }
+        switch event {
+        case .split(let n, let seconds): return (imperial ? Format.count(n, "1 mile", "\(n) miles") : Format.count(n, "1 kilometer", "\(n) kilometers"), spoken(seconds))
+        case .halfway: return (String(localized: "Halfway"), spoken(recorder.seconds(at: time)))
+        case .step(let i): return (recorder.steps[i].label, recorder.steps[i].cue)
+        case .stepsDone: return (String(localized: "That’s the run"), String(localized: "Finish when you’re ready."))
+        case .still, .moving: return nil
         }
     }
 
@@ -184,7 +221,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     private func save() {
         guard let recorder else { return }
         savedAt = .now
-        Files.write(Saved(task: task, name: name, recorder: recorder), Self.file)
+        Files.write(Saved(task: task, name: name, recorder: recorder, treadmill: isOnTreadmill), Self.file)
     }
 
     @discardableResult
@@ -193,11 +230,12 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         shownAt = .now
         let moving = r.state == .running
         let seconds = r.seconds(at: .now)
+        let step = r.steps.count > 1 ? r.step?.label : nil, still = moving ? nil : String(localized: "Paused")
         return live.update(.init(
-            title: r.step.flatMap { r.steps.count > 1 ? $0.label : nil } ?? (moving ? name : String(localized: "Paused")),
-            line: Format.rate(r.averagePace(at: .now), imperial: imperial),
-            distance: Format.length(r.meters, imperial: imperial),
-            restEnds: nil, runningSince: moving ? Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - seconds).rounded()) : nil, frozen: Format.timer(seconds), button: r.state == .paused ? String(localized: "Resume") : String(localized: "Pause"), isPaused: r.state == .paused
+            title: step ?? still ?? name,
+            line: isOnTreadmill ? (step == nil ? nil : still) ?? String(localized: "On a treadmill") : Format.rate(r.averagePace(at: .now), imperial: imperial),
+            distance: isOnTreadmill ? nil : Format.length(r.meters, imperial: imperial),
+            restEnds: nil, runningSince: moving ? Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - seconds).rounded()) : nil, frozen: moving ? nil : Format.timer(seconds), button: r.state == .paused ? String(localized: "Resume") : String(localized: "Pause"), isPaused: r.state == .paused
         ))
     }
 }
@@ -205,6 +243,10 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
 /// Speaks over music, which dips and comes back.
 @MainActor
 final class Voice: NSObject, AVSpeechSynthesizerDelegate {
+    /// Whether they want to be talked to on a run.
+    static let key = "runVoice"
+    static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+
     private let synthesizer = AVSpeechSynthesizer()
 
     override init() {

@@ -91,7 +91,7 @@ struct RunPage: View {
 
     var body: some View {
         ScrollView {
-            RunReport(run: run).padding(.horizontal, 16).padding(.top, 8)
+            RunReport(run: run).padding(.horizontal, .margin).padding(.top, 8)
             // Last, once there is no more to come above it.
             if isLoaded {
                 Button("Delete run", role: .destructive) { isDeleting = true }
@@ -107,7 +107,8 @@ struct RunPage: View {
         }
         .asking("Delete this run?", "If it was in your plan, it’s on your list again.", isPresented: $isDeleting, Choice("Delete run", .destructive) {
             store.perform(Action(op: "drop", task: run.task, key: run.id))
-            Task { await changed(); dismiss() }
+            dismiss()
+            Task { await changed() }
         }, .cancel)
     }
 }

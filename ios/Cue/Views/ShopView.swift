@@ -5,6 +5,8 @@ import SwiftUI
 struct ShopView: View {
     let task: CueTask
     let detail: ShopDetail
+    /// Too long ago to change.
+    let isPast: Bool
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -21,13 +23,12 @@ struct ShopView: View {
     @State private var receipt: [Photo] = []
     @State private var isSending = false
 
-    init(task: CueTask, detail: ShopDetail) {
-        self.task = task
-        self.detail = detail
+    init(task: CueTask, detail: ShopDetail, isPast: Bool = false) {
+        (self.task, self.detail, self.isPast) = (task, detail, isPast)
         _got = State(initialValue: Set(UserDefaults.standard.stringArray(forKey: "got:\(task.id)") ?? []))
     }
 
-    private var isOpen: Bool { task.status == .todo }
+    private var isOpen: Bool { task.status == .todo && !isPast }
     private var missing: [ShopDetail.Entry] { detail.items.filter { !got.contains($0.food) } }
 
     var body: some View {
@@ -52,31 +53,33 @@ struct ShopView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .runsOut()
-        .safeAreaBar(edge: .bottom) {
-            GlassEffectContainer(spacing: 12) {
-                HStack(spacing: 12) {
-                    if isOpen {
-                        RoundButton(symbol: "checkmark", label: missing.isEmpty || got.isEmpty ? "Got everything" : "Done, \(missing.count) left") { finish() }
-                        Button { scan() } label: {
-                            if isSending { ProgressView() } else { Label(scanLabel, systemImage: "doc.viewfinder") }
-                        }
-                        .buttonStyle(.primary)
-                    } else {
-                        if task.status == .done, !isReading {
-                            RoundButton(symbol: "doc.viewfinder", label: scanLabel) { scan() }
-                        }
-                        Button(task.undoing) { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
-                    }
-                }
-            }
-            .disabled(isSending)
-            .atFoot()
-        }
+        .safeAreaBar(edge: .bottom) { if !isPast { footer } }
         .asking("What about the \(missing.count) you didn’t tick?", isPresented: $asking, Choice("I got them", .plain) { complete(missing: []) }, Choice("They didn’t have them", .plain) { complete(missing: missing.map(\.food)) })
         .fullScreenCover(isPresented: $scanning) { Scanner { read($0) }.ignoresSafeArea() }
         .picksPhotos($choosing, done: read)
         .sensoryFeedback(.selection, trigger: got)
         .sensoryFeedback(.success, trigger: isOver)
+    }
+
+    private var footer: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                if isOpen {
+                    RoundButton(symbol: "checkmark", label: missing.isEmpty || got.isEmpty ? "Got everything" : "Done, \(missing.count) left") { finish() }
+                    Button { scan() } label: {
+                        if isSending { ProgressView() } else { Label(scanLabel, systemImage: "doc.viewfinder") }
+                    }
+                    .buttonStyle(.primary)
+                } else {
+                    if task.status == .done, !isReading {
+                        RoundButton(symbol: "doc.viewfinder", label: scanLabel) { scan() }
+                    }
+                    Button(task.undoing) { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
+                }
+            }
+        }
+        .disabled(isSending)
+        .atFoot()
     }
 
     /// The store, and a market for who likes to go to one.
@@ -107,7 +110,7 @@ struct ShopView: View {
                 // In the same column as the checkboxes below.
                 Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.tint).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Prose(name).font(.headline).isFirstLine()
+                    Prose(name).isFirstLine()
                     Prose(line).font(.subheadline).foregroundStyle(.quiet)
                 }
                 .multilineTextAlignment(.leading)
@@ -146,7 +149,7 @@ struct ShopView: View {
         return HStack(alignment: .firstLine, spacing: 14) {
             if isOpen { Tick(isOn: isGot).frame(width: 28) }
             VStack(alignment: .leading, spacing: 2) {
-                Prose(item.name).font(.body.weight(.semibold)).strikethrough(isGot).isFirstLine()
+                Prose(item.name).strikethrough(isGot).isFirstLine()
                 Prose("\(item.product), \(item.packLabel)" + (item.season == true ? " · " + String(localized: "In season") : "")).font(.subheadline).foregroundStyle(.quiet)
             }
             .multilineTextAlignment(.leading)

@@ -3,7 +3,10 @@ import SwiftUI
 /// Everything about one task: how to make it, what to buy, what is on the bar.
 struct TaskSheet: View {
     let id: String
-    let start: (CueTask) -> Void
+    /// As it was, for one from too long ago to be with the others. That one is only to look at.
+    var past: CueTask?
+    /// Starts it, on a treadmill or not.
+    let start: (CueTask, Bool) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var isOnTreadmill = false
@@ -18,51 +21,29 @@ struct TaskSheet: View {
                 }
             }
             .over($isOnTreadmill) { TreadmillView(task: task) { dismiss() } }
+        } else if let past {
+            if case .shop(let d) = past.detail { ShopView(task: past, detail: d, isPast: true) } else { general(past, isOver: true) }
         }
     }
 
-    private func general(_ task: CueTask) -> some View {
+    private func general(_ task: CueTask, isOver: Bool = false) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 SheetTitle(task: task)
                 switch task.detail {
                 case .meal(let d):
-                    MacroLine(macros: d.macros)
+                    let grams = [(d.macros.protein, "Protein"), (d.macros.carbs, "Carbs"), (d.macros.fat, "Fat")] as [(Double, LocalizedStringResource)]
+                    Figures([("\(Int(d.macros.kcal.rounded()))", "Calories")] + grams.map { ("\(Int($0.rounded()))\u{A0}g", $1) }).padding(16).card()
                     parts(d.out == true ? "What to order" : "Ingredients", items: d.items, steps: d.steps)
                 case .prep(let d):
                     parts(items: d.items, steps: d.steps)
                     if !d.storage.isEmpty { SheetSection("Storing it") { Prose(d.storage).padding(.vertical, 14) } }
-                case .lift(let d):
-                    let rack = store.snapshot?.program?.rack ?? Rack(bar: 0, unit: d.unit)
-                    SheetSection("Exercises") {
-                        ForEach(Array(d.exercises.enumerated()), id: \.offset) { i, e in
-                            if i > 0 { Divider() }
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text(e.name).font(.headline)
-                                    Spacer()
-                                    Text(d.amount(e, rack)).foregroundStyle(.quiet).monospacedDigit()
-                                }
-                                if !e.warmups.isEmpty {
-                                    Prose("Warm up with \(e.warmups.map { "\(Format.number($0.weight))×\($0.reps)" }.joined(separator: ", "))").font(.subheadline).foregroundStyle(.quiet)
-                                }
-                                if let loads = e.loads(at: e.weight, rack), let work = e.work {
-                                    Prose("Sets of \(zip(loads, work).map { "\(Format.number($0))×\($1.reps)\($1.plus == true ? "+" : "")" }.joined(separator: ", "))").font(.subheadline).foregroundStyle(.quiet)
-                                }
-                                if !e.note.isEmpty { Prose(e.note).font(.subheadline).foregroundStyle(.quiet) }
-                            }
-                            .padding(.vertical, 13)
-                        }
-                    }
+                case .lift(let d): LiftPlan(task: task, detail: d)
                 case .run(let d) where task.status == .done: TaskRun(task: task, detail: d)
                 case .run(let d):
-                    // One that is all the same is told by the line under its name.
-                    if d.steps.count > 1 { SheetSection("The run") { ItemList(items: d.lines(imperial: store.isImperial), isRuled: true).padding(.vertical, 2) } }
-                    if let cue = d.steps.first?.cue, d.steps.count == 1 { Prose(cue).padding(.horizontal, 8) }
-                case .stretch(let d):
-                    SheetSection("Holds") {
-                        ItemList(items: d.holds.map { Item(name: $0.name, amount: $0.sides ? String(localized: "\($0.seconds) s each side") : "\($0.seconds) s") }, isRuled: true).padding(.vertical, 2)
-                    }
+                    RunPlan(task: task, detail: d)
+                    if task.status == .todo, task.day <= store.now.day, !isOver { Button("Already ran on a treadmill?") { isOnTreadmill = true }.quietAction() }
+                case .stretch(let d): StretchPlan(task: task, detail: d)
                 case .simple(let steps):
                     parts(items: [], steps: steps)
                 default: EmptyView()
@@ -72,7 +53,7 @@ struct TaskSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .runsOut()
-        .safeAreaBar(edge: .bottom) { footer(task) }
+        .safeAreaBar(edge: .bottom) { if !isOver { footer(task) } }
         .presentationDetents([.large])
     }
 
@@ -106,8 +87,8 @@ struct TaskSheet: View {
                 switch task.detail {
                 case .lift, .run, .stretch:
                     VStack(spacing: 12) {
-                        Button(store.action(task)) { start(task) }.buttonStyle(.primary)
-                        if case .run = task.detail { Button("I ran on a treadmill") { isOnTreadmill = true }.buttonStyle(.primary(isSolid: false)) }
+                        Button(store.action(task)) { start(task, false) }.buttonStyle(.primary)
+                        if case .run = task.detail { Button("Start on a treadmill") { start(task, true) }.buttonStyle(.primary(isSolid: false)) }
                     }
                 default:
                     Button(task.kind == "prep" ? "Done" : task.action) {
@@ -132,6 +113,7 @@ struct SheetTitle: View {
         switch task.detail {
         case .meal: ""
         case .shop: task.note.components(separatedBy: " · ").dropFirst().joined(separator: " · ")
+        case .run where task.status != .done: task.remarks(races: store.snapshot?.races)
         default: task.note
         }
     }
@@ -142,38 +124,10 @@ struct SheetTitle: View {
         VStack(alignment: .leading, spacing: 0) {
             if !isNow {
                 Text((task.day == store.now.day ? "" : Format.day(task.day, today: store.now.day) + ", ") + Format.clock(task.minute))
-                    .font(.subheadline.weight(.semibold)).padding(.bottom, 6)
+                    .overTitle()
             }
             Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)"))
             if !line.isEmpty { Prose(line).underTitle() }
         }
-        .padding(.horizontal, 8)
-    }
-}
-
-struct MacroLine: View {
-    let macros: Macros
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            part(macros.kcal, "Calories")
-            part(macros.protein, "Protein", "g")
-            part(macros.carbs, "Carbs", "g")
-            part(macros.fat, "Fat", "g")
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 16)
-        .card()
-    }
-
-    private func part(_ value: Double, _ name: LocalizedStringResource, _ unit: String = "") -> some View {
-        VStack(spacing: 2) {
-            Text(verbatim: "\(Int(value.rounded()))\(unit.isEmpty ? "" : "\u{A0}\(unit)")").figure()
-            Text(name).font(.subheadline).foregroundStyle(.quiet)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
     }
 }

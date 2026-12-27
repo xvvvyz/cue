@@ -9,7 +9,7 @@ import { page, icon } from './page.ts';
 import { changeProfile, checkBody } from './profile.ts';
 import { setDeload, setGear } from './program.ts';
 import type { SetupForm } from './setup.ts';
-import { revision, state, wipe } from './state.ts';
+import { history, revision, state, wipe } from './state.ts';
 import { layOut } from './tasks.ts';
 import { cleanGoals, lookAhead, readGoals, saveGoals, type Goals, type Said } from './goals.ts';
 import { lifting } from './lifts.ts';
@@ -135,6 +135,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     case 'GET /api/lifts': return json(lifting());
     case 'GET /api/runs': return json(running());
     case 'GET /api/workouts': return json(workouts());
+    case 'GET /api/history': return json(history());
     case 'GET /api/sleep': return json({ nights: nights() });
     case 'GET /api/cycle': return json(cyclePage());
     case 'POST /api/cycle': {

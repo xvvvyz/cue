@@ -32,7 +32,9 @@ const { apply } = await import('../src/say.ts');
 const { addDays, isHoliday, moment, range } = await import('../src/time.ts');
 const { langOf, words } = await import('../src/words.ts');
 const { advance, afterBreak, assume, deloadWeek, defaultProgram, easeBack, nextLift, planTraining, warmups, runDetail } = await import('../src/training.ts');
-import type { Food, Plan, Profile } from '../src/types.ts';
+import { history } from '../src/state.ts';
+import { tweakedLift } from '../src/tweaks.ts';
+import type { Food, LiftDetail, Plan, Profile } from '../src/types.ts';
 
 const person: Profile = {
   sex: 'male', birthYear: 1992, heightCm: 180, weightKg: 80, units: 'imperial', goal: 'recomp', wake: 390, sleepNeed: 480,
@@ -1257,6 +1259,96 @@ describe('a planned week', () => {
     expect(get('program')!.lifts.Squat!.weight).toBe(45);
     expect(workoutsSince(addDays(today, -1)).length).toBe(0);
   });
+  test('history goes back to the first day, and stops before today', () => {
+    const [task] = todo('lift');
+    const { until, minutes, kind, title, note, detail } = task!;
+    const put = (day: string) => db.query('INSERT INTO tasks (id, day, minute, until, minutes, kind, title, note, detail) VALUES (?, ?, 600, ?, ?, ?, ?, ?, ?)').run(`${day}:old`, day, until, minutes, kind, title, note, JSON.stringify(detail));
+    for (const back of [-400, -1]) put(addDays(today, back));
+    expect(history().tasks.map((t) => t.id)).toEqual([-400, -1].map((back) => `${addDays(today, back)}:old`));
+    expect(history().tasks[0]!.detail).toEqual(detail);
+    db.query("DELETE FROM tasks WHERE id LIKE '%:old'").run();
+  });
+  test('a workout can be changed for the day, and the program does not learn of it', () => {
+    const task = todo('lift')[0]!, id = task.id, at = Date.now();
+    set('program', { ...get('program')!, lifts: { ...get('program')!.lifts, Squat: { weight: 135, increment: 5, fails: 0 } } });
+    layOut();
+    const lift = () => { const d = taskById(id)!.task.detail; if (d.type !== 'lift') throw new Error(); return d; };
+    const planned = lift().exercises;
+    expect(planned.map((e) => e.name)).toEqual(['Squat', 'Bench Press', 'Barbell Row']);
+    go({ op: 'tweak', task: id, key: 'Squat', tweak: { sets: Array(4).fill({ weight: 115, reps: 5 }) } });
+    go({ op: 'tweak', task: id, key: 'Squat', tweak: { sets: Array(3).fill({ weight: 95, reps: 5 }) } });
+    go({ op: 'tweak', task: id, key: 'Bench Press', tweak: { gone: true } });
+    // Planning again keeps it.
+    layOut();
+    expect(lift().exercises.map((e) => [e.name, e.weight, e.sets, e.reps])).toEqual([['Squat', 95, 3, 5], ['Barbell Row', 65, 5, 5]]);
+    expect(lift().exercises[0]!.warmups.at(-1)!.weight).toBeLessThan(95);
+    expect(lift().planned).toEqual(planned);
+    expect(taskById(id)!.task.minutes).toBeLessThan(task.minutes);
+    // No other day has it, and none counts on more weight after it.
+    const after = todo('lift')[1]!.detail;
+    expect(after.type === 'lift' && [after.planned, after.exercises.find((e) => e.name === 'Squat')!.weight]).toEqual([undefined, 135]);
+    expect(() => go({ op: 'tweak', task: id, key: 'Squat', tweak: { sets: [] } })).toThrow('Check the weight');
+
+    go({ op: 'done', task: id, lift: { startedAt: at - 3_600_000, endedAt: at, exercises: lift().exercises.map((e) => ({ name: e.name, weight: e.weight, target: e.reps, reps: Array(e.sets).fill(e.reps) })) } });
+    const { lifts } = get('program')!;
+    expect([lifts.Squat!.weight, lifts.Squat!.fails, lifts['Bench Press']!.weight, lifts['Barbell Row']!.weight]).toEqual([135, 0, 45, 70]);
+    expect(todo('lift')[0]!.title).toBe('Workout B');
+    // Nor when it is put right afterwards.
+    const { id: done, startedAt, endedAt, exercises } = lifting().lifts[0]!;
+    go({ op: 'fix', key: done, lift: { startedAt, endedAt, exercises: exercises.map((e) => ({ ...e, reps: e.reps.map(() => 4) })) } });
+    expect(get('program')!.lifts.Squat).toMatchObject({ weight: 135, fails: 0 });
+
+    go({ op: 'undo', task: id });
+    expect(lift().exercises.length).toBe(2);
+    // Another day has it as it was changed.
+    const later = addDays(task.day, 1);
+    go({ op: 'move', task: id, day: later, minute: 600 });
+    const moved = taskById(`${later}:lift`)!.task.detail;
+    expect(moved.type === 'lift' && moved.exercises.map((e) => [e.name, e.weight])).toEqual([['Squat', 95], ['Barbell Row', 65]]);
+    go({ op: 'move', task: `${later}:lift`, day: task.day, minute: 1000 });
+    expect(() => go({ op: 'tweak', task: id, key: 'Squat', tweak: { sets: [{ weight: 95, reps: 5 }, { weight: 0, reps: 5 }] } })).toThrow('Check the weight');
+    go({ op: 'tweak', task: id });
+    expect(lift()).toMatchObject({ exercises: planned });
+    expect(lift().planned).toBeUndefined();
+  });
+  test('sets can be changed one by one', () => {
+    const work = [{ percent: 65, reps: 5 }, { percent: 75, reps: 5 }, { percent: 85, reps: 5, plus: true }], p = defaultProgram('lb');
+    const like = (name: string, more: object) => ({ name, equipment: 'barbell' as const, sets: 3, reps: 5, repsMax: null, timed: false, rest: 180, weight: 200, warmups: [], note: 'Again', ...more });
+    const d: LiftDetail = { type: 'lift', workout: 'A', unit: 'lb', exercises: [like('Squat', { work }), like('Row', { repsMax: 8 })] };
+    const after = (name: string, sets: [number, number][]) => {
+      set('tweaks', { x: { [name]: { sets: sets.map(([weight, reps]) => ({ weight, reps })) } } });
+      return tweakedLift('x', d, p).exercises.find((e) => e.name === name)!;
+    };
+    // The heaviest is the working weight, and each is done with exactly what they chose.
+    const row = after('Row', [[135, 8], [185, 5], [200, 3]]);
+    expect(row).toMatchObject({ weight: 200, sets: 3, reps: 3, repsMax: null, note: '', justToday: true, work: [{ percent: 67.5, reps: 8, weight: 135 }, { reps: 5, weight: 185 }, { percent: 100, reps: 3 }] });
+    expect(row.warmups.at(-1)!.weight).toBeLessThan(135);
+    // All alike, it is a plain exercise.
+    expect(after('Row', [[185, 5], [185, 5]])).toMatchObject({ weight: 185, sets: 2, reps: 5, repsMax: 8 });
+    expect(after('Row', [[185, 6], [185, 6]]).repsMax).toBeNull();
+    expect(after('Squat', [[150, 5], [150, 5]]).work).toBeUndefined();
+    // As many as they can stays so while its reps do.
+    expect(after('Squat', [[130, 5], [150, 5], [180, 5]]).work!.map((w) => w.plus)).toEqual([undefined, undefined, true]);
+    expect(after('Squat', [[130, 5], [150, 5], [180, 3]]).work!.at(-1)!.plus).toBeUndefined();
+    // Back to the same numbers is no change, so it counts for the program again.
+    expect(after('Squat', [[130, 5], [150, 5], [170, 5]])).toMatchObject({ work, note: 'Again' });
+    expect(after('Row', [[200, 5], [200, 5], [200, 5]]).justToday).toBeUndefined();
+
+    set('tweaks', { x: { Squat: { gone: true } } });
+    expect(tweakedLift('x', d, p).exercises.length).toBe(1);
+    expect(tweakedLift('y', d, p)).toBe(d);
+  });
+  test('a stretch can be changed for the day', () => {
+    const task = todo('stretch')[0]!;
+    const holds = () => { const d = taskById(task.id)!.task.detail; if (d.type !== 'stretch') throw new Error(); return d.holds; };
+    const [first, second] = holds();
+    go({ op: 'tweak', task: task.id, key: first!.name, tweak: { gone: true } });
+    go({ op: 'tweak', task: task.id, key: second!.name, tweak: { seconds: 20 } });
+    expect(holds()[0]).toMatchObject({ name: second!.name, seconds: 20 });
+    expect(taskById(task.id)!.task.minutes).toBeLessThan(task.minutes);
+    go({ op: 'tweak', task: task.id });
+    expect(holds().slice(0, 2)).toEqual([first!, second!]);
+  });
   test('set up in the evening, it starts with the first workout all the same', () => {
     for (const hour of ['08', '18', '23']) {
       setSystemTime(new Date(`2026-12-22T${hour}:08:00-08:00`));
@@ -1301,6 +1393,19 @@ describe('a planned week', () => {
     set('program', { ...get('program')!, lifts: { ...get('program')!.lifts, Squat: { ...squat(), weight: 200 } } });
     go({ op: 'fix', key: id, lift: lift(135, [5, 5, 5, 5, 5]) });
     expect(squat().weight).toBe(200);
+  });
+  test('a set that is taken out takes only its own time along', () => {
+    const at = Date.now(), times = [at - 3000, at - 2000, at - 1000];
+    const lift = (reps: number[], ats?: (number | null)[]) => ({ startedAt: at - 3_600_000, endedAt: at, exercises: [{ name: 'Squat', weight: 135, target: 5, reps, at: ats }] });
+    go({ op: 'done', task: todo('lift')[0]!.id, lift: lift([5, 5, 5], times) });
+    const { id } = lifting().lifts[0]!, kept = () => lifting().lifts[0]!.exercises[0]!.at;
+    go({ op: 'fix', key: id, lift: lift([5, 5], [times[0]!, times[2]!]) });
+    expect(kept()).toEqual([times[0]!, times[2]!]);
+    go({ op: 'fix', key: id, lift: lift([5, 5, 5], [times[0]!, times[2]!, null]) });
+    expect(kept()).toEqual([times[0]!, times[2]!, null]);
+    // An older app sends the times as they were, which no longer fit.
+    go({ op: 'fix', key: id, lift: lift([5, 5], [times[0]!, times[2]!, null]) });
+    expect(kept()).toBeUndefined();
   });
   test('what was lifted since is not undone with an older workout', () => {
     const lift = (daysAgo: number, weight: number) => { const at = Date.now() - daysAgo * 86_400_000; return { startedAt: at - 3_600_000, endedAt: at, exercises: [{ name: 'Squat', weight, target: 5, reps: [5, 5, 5, 5, 5] }] }; };

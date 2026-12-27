@@ -110,7 +110,7 @@ struct CycleView: View {
                 }
                 .padding(.vertical, 6)
             }
-            Section { Button("Turn on") { change(Change(on: true)) }.buttonStyle(.primary).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            Section { Button("Turn on") { change(Change(on: true)) }.buttonStyle(.primary).bare() }
         }
     }
 

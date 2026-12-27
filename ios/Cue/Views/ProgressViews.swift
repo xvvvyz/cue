@@ -65,7 +65,7 @@ struct WaitingView: View {
                     let f = busy?.progress(at: context.date.timeIntervalSince1970 * 1000) ?? 0
                     Heavens(f: 0.04 + f * 0.92, isDark: false, radius: 18).animation(.linear(duration: 1), value: f)
                 }
-                .frame(maxHeight: 230).padding(.horizontal, -20).padding(.top, 30)
+                .frame(maxHeight: 230).padding(.horizontal, -.margin).padding(.top, 30)
             }
             Spacer(minLength: 16)
             if let failed {
@@ -90,7 +90,7 @@ struct ProgressSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(store.snapshot?.busy?.title ?? "Done").display().padding(.horizontal, 8)
+            Text(store.snapshot?.busy?.title ?? "Done").display()
             PlanSteps(busy: store.snapshot?.busy)
             Spacer(minLength: 0)
         }

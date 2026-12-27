@@ -22,7 +22,7 @@ struct GoalsView: View {
                 GoalCards(goals: goals, parts: store.plans(.food) ? Set(Part.allCases) : [.lift, .run], imperial: store.isImperial, today: store.now.day, change: change, editing: $editing)
             }
             Section {
-                Button("Put it in your own words", systemImage: "bubble.left") { topic = .goals }.foregroundStyle(.tint)
+                Button("Put it in your own words", systemImage: .tell) { topic = .goals }.foregroundStyle(.tint)
             }
             .listRowBackground(CardFill())
         }
@@ -101,37 +101,57 @@ extension View {
     }
 }
 
-/// How far off it is, and the long run growing up to it.
+/// A race on a card, with what it comes to.
 private struct RaceCard: View {
     let race: Race
     let imperial: Bool
     let today: String
 
-    private var unit: String { Format.unit(imperial) }
-
-    /// "Long runs, 4 to 9.5 mi"
-    private func longRuns(_ weeks: [Race.Week]) -> String {
-        let long = weeks.dropLast().map { ($0.long / Format.unitMeters(imperial) * 10).rounded() / 10 }.filter { $0 > 0 }
-        guard let first = long.first, let most = long.max() else { return "" }
-        let end = "\(Format.number(most)) \(unit)"
-        return first < most ? String(localized: "Long runs, \(Format.number(first)) to \(end)") : String(localized: "Long runs, \(end)")
-    }
-
     var body: some View {
-        let days = max(0, Moment.days(from: today, to: race.day)), weeks = Int((Double(days) / 7).rounded())
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Prose(race.name).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                 Chevron()
             }
-            Amount("\(days < 14 ? days : weeks)", days >= 14 ? "weeks to go" : days == 1 ? "day to go" : "days to go").padding(.top, 4)
+            RaceWeeks(race: race, imperial: imperial, today: today).padding(.top, 4)
+            if let line = race.line { Prose(line).padding(.top, 14) }
+            if !race.sure {
+                Text("Set the exact day").font(.headline).foregroundStyle(.tint).padding(.top, 14)
+            }
+        }
+        .padding(.vertical, 8)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// How far off a race is, and the long run growing up to it.
+struct RaceWeeks: View {
+    let race: Race
+    let imperial: Bool
+    let today: String
+    /// The day of the long run it is about. The race itself when there is none.
+    var run: String?
+
+    /// "Long runs, 4 to 9.5 mi"
+    private func longRuns(_ weeks: [Race.Week]) -> String {
+        let long = weeks.dropLast().map { ($0.long / Format.unitMeters(imperial) * 10).rounded() / 10 }.filter { $0 > 0 }
+        guard let first = long.first, let most = long.max() else { return "" }
+        let end = "\(Format.number(most)) \(Format.unit(imperial))"
+        return first < most ? String(localized: "Long runs, \(Format.number(first)) to \(end)") : String(localized: "Long runs, \(end)")
+    }
+
+    var body: some View {
+        let days = max(0, Moment.days(from: today, to: race.day)), left = Int((Double(days) / 7).rounded())
+        VStack(alignment: .leading, spacing: 0) {
+            Amount("\(days < 14 ? days : left)", days >= 14 ? "weeks to go" : days == 1 ? "day to go" : "days to go")
             if let weeks = race.weeks, weeks.count > 2 {
+                let full = run.flatMap { run in weeks.firstIndex { $0.to >= run } } ?? weeks.count - 1
                 Chart {
                     ForEach(Array(weeks.enumerated()), id: \.offset) { i, w in
-                        let isRace = i == weeks.count - 1
-                        BarMark(x: .value("Week", w.to), y: .value("Longest run", (isRace ? race.meters : w.long) / Format.unitMeters(imperial)), width: .ratio(0.62))
+                        BarMark(x: .value("Week", w.to), y: .value("Longest run", (i == weeks.count - 1 ? race.meters : w.long) / Format.unitMeters(imperial)), width: .ratio(0.62))
                             .cornerRadius(3)
-                            .foregroundStyle(.tint.opacity(isRace ? 1 : 0.32))
+                            .foregroundStyle(.tint.opacity(i == full ? 1 : 0.32))
                     }
                 }
                 .chartXAxis(.hidden).chartYAxis(.hidden)
@@ -147,13 +167,7 @@ private struct RaceCard: View {
             } else {
                 Text(verbatim: "\(Format.date(race.day)), \(Format.length(race.meters, imperial: imperial))").font(.subheadline).foregroundStyle(.quiet).padding(.top, 2)
             }
-            if let line = race.line { Prose(line).padding(.top, 14) }
-            if !race.sure {
-                Text("Set the exact day").font(.headline).foregroundStyle(.tint).padding(.top, 14)
-            }
         }
-        .padding(.vertical, 8)
-        .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 }

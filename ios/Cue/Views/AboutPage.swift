@@ -20,8 +20,6 @@ struct AboutPage: View {
                 } header: { if !form.has(.food) { title } }
             }
             .listRowBackground(CardFill())
-            // Level with the bars above, the button below and the pages that follow.
-            .listSectionMargins(.horizontal, 20)
         }
         .cardList(isHeaded: true)
         .scrollDismissesKeyboard(.interactively)

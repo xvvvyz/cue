@@ -1,9 +1,9 @@
 import { Database } from 'bun:sqlite';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Cycle } from './cycle.ts';
-import type { DayHealth, Detail, Food, Location, Plan, Profile, Program, Race, RunType, Task, Trip } from './types.ts';
+import type { DayHealth, Detail, Food, Location, Plan, Profile, Program, Race, RunType, Task, Trip, Tweak } from './types.ts';
 import type { Lang } from './words.ts';
 
 export const DATA_DIR = process.env.DATA_DIR ?? './data';
@@ -46,15 +46,6 @@ db.exec(`
 // Made before devices were seen.
 if (!db.query<{ name: string }, []>('PRAGMA table_info(devices)').all().some((c) => c.name === 'seen')) db.exec('ALTER TABLE devices ADD COLUMN seen INTEGER');
 
-/** A copy to back up. The file itself is not whole while the server runs: the latest is still beside it. */
-export function copyDb() {
-  if (db.filename === ':memory:') return;
-  const copy = join(DATA_DIR, 'backup.db'), next = `${copy}.new`;
-  rmSync(next, { force: true });
-  db.query('VACUUM INTO ?').run(next);
-  renameSync(next, copy);
-}
-
 /** False or null: moved away from that day. */
 export type Asked = { lift?: boolean; run?: RunType | null };
 
@@ -85,6 +76,8 @@ type KV = {
   lots: Record<string, Lot[]>;
   /** The last training to come in for a task that was gone, for if it is undone. */
   late: { task: string; undo: Undo };
+  /** What they changed about a workout or a stretch before it, by task and by name. */
+  tweaks: Record<string, Record<string, Tweak>>;
   /** Days off sick or hurt. */
   rests: { from: string; to: string }[];
   /** The time zone they live in. */

@@ -13,8 +13,8 @@ struct CueApp: App {
         TellIntent.open = { Store.shared.opening = "say" }
         SessionIntent.act = { move in
             switch move {
-            case .pause: if let run = RunTracker.active { run.pause() } else { await RunTracker.freeze() }
-            case .resume: if let run = RunTracker.active { run.resume() } else { await RunTracker.freeze() }
+            case .pause: if let run = RunTracker.active { run.pause() } else { await RunTracker.wake(resuming: false) }
+            case .resume: if let run = RunTracker.active { run.resume() } else { await RunTracker.wake(resuming: true) }
             default: await Lifting.act(move)
             }
         }
@@ -103,7 +103,7 @@ struct RootView: View {
                     Prose(Store.unreachable)
                     Button("Use another server") { store.unpair() }.buttonStyle(.primary)
                 }
-                .padding(20)
+                .padding(.margin)
                 .transition(.blurReplace)
             } else {
                 ProgressView().controlSize(.large)

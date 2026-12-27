@@ -10,7 +10,7 @@ struct WeighView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(task.title).display().padding(.horizontal, 28).padding(.top, 34)
+            Text(task.title).display().frame(maxWidth: .infinity, alignment: .leading).sheetMargins()
             // Whole pounds or kilos, then tenths: two flicks from last time.
             HStack(spacing: 0) {
                 wheel(store.isImperial ? 60..<600 : 30..<300, Binding(get: { tenths / 10 }, set: { tenths = $0 * 10 + tenths % 10 })) { "\($0)" }
@@ -26,8 +26,9 @@ struct WeighView: View {
             .buttonStyle(.primary)
             .atFoot()
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .onAppear { tenths = Int((last * Format.perKilo(store.isImperial) * 10).rounded()) }
-        .opens(at: 400)
+        .opens(at: 372)
     }
 
     private func wheel(_ range: Range<Int>, _ value: Binding<Int>, _ text: @escaping (Int) -> String) -> some View {

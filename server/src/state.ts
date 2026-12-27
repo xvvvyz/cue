@@ -60,3 +60,6 @@ export function wipe() {
   dropJobs();
   db.exec('DELETE FROM kv WHERE key NOT IN (\'tz\', \'lang\', \'home\', \'pairing\', \'cycle\'); DELETE FROM tasks; DELETE FROM pantry; DELETE FROM applied;');
 }
+
+/** Every day gone by, with all that was on it. */
+export const history = () => ({ tasks: tasksBetween('', addDays(now().day, -1)) });

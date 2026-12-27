@@ -34,7 +34,7 @@ struct SetupView: View {
             HStack(spacing: 7) {
                 ForEach(pages, id: \.self) { p in Capsule().fill(.white.opacity((pages.firstIndex(of: p) ?? 0) <= index ? 1 : 0.32)).frame(height: 5) }
             }
-            .padding(.horizontal, 20).padding(.top, 12)
+            .padding(.horizontal, .margin).padding(.top, 12)
             Group {
                 switch page {
                 case .parts: PartsPage(parts: $form.parts)
@@ -145,13 +145,12 @@ struct SetupView: View {
                     if couldNotRead { Prose("Cue couldn’t read your goals just now. Set them here.").font(.body).foregroundStyle(.primary).textCase(nil).listRowInsets(EdgeInsets()) }
                 }
             }
-            .listSectionMargins(.horizontal, 20)
         }
         .cardList(isHeaded: true)
         .edits($editing, in: form.goals, imperial: form.isImperial, change: change)
         .safeAreaInset(edge: .top, spacing: 0) {
             Prose("Here’s the plan").display()
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 20)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, .margin).padding(.top, 24).padding(.bottom, 20)
         }
         .onAppear { read() }
     }
@@ -238,7 +237,7 @@ private struct QuestionPage<Content: View>: View {
                 content.card().padding(.top, 20)
             }
             .padding(.top, 24)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, .margin)
             .padding(.bottom, 20)
         }
         .scrollIndicators(.hidden)

@@ -2,10 +2,20 @@ import ImageIO
 import PhotosUI
 import SwiftUI
 
+/// When a run on a treadmill was, by the phone's clock.
+struct Timed: Identifiable {
+    let from, to: Date
+    /// Without the pauses.
+    let seconds: Double
+    var id: Date { to }
+}
+
 /// A run on a treadmill: photograph its screen, look over the numbers, save. Or type them.
 struct TreadmillView: View {
     /// The planned run it takes the place of, when there is one.
     let task: CueTask?
+    /// None for one that was not started here.
+    var timed: Timed?
     let saved: () -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -38,11 +48,12 @@ struct TreadmillView: View {
                     optional("Incline", $screen.incline, "%")
                     optional("Average heart rate", $screen.hr, String(localized: "bpm"))
                     optional("Calories", $screen.kcal, "kcal")
-                    DateRow(name: "Day", date: $ended, range: Date.distantPast...Date.now)
+                    if timed == nil { DateRow(name: "Day", date: $ended, range: Date.distantPast...Date.now) }
                 }
             }
             .disabled(isReading)
         }
+        .onAppear { if let timed, screen.seconds == nil { screen.seconds = timed.seconds } }
         .fullScreenCover(isPresented: $isShooting) { Camera { read($0, taken: .now) }.ignoresSafeArea() }
         .photosPicker(isPresented: $isPicking, selection: $picked, maxSelectionCount: 1, matching: .images)
         .onChange(of: picked) {
@@ -83,13 +94,14 @@ struct TreadmillView: View {
     private func read(_ image: UIImage, taken: Date) {
         guard let photo = Photo(image) else { return }
         withAnimation(.smooth) { shot = photo.thumbnail; isReading = true }
-        ended = min(taken, .now)
+        if timed == nil { ended = min(taken, .now) }
         Task {
             let new: Screen? = await store.fetch("run/read", ["images": [photo]], wait: 90)
             withAnimation(.smooth) {
                 isReading = false
                 guard let new else { shot = nil; return }
                 screen = new
+                screen.seconds = new.seconds ?? timed?.seconds
                 distance = new.meters.map { Format.distance($0, imperial: imperial) } ?? ""
             }
         }
@@ -97,8 +109,8 @@ struct TreadmillView: View {
 
     private func save() {
         guard let seconds = screen.seconds else { return }
-        let end = ended.epoch, day = Moment(ended).day
-        let run = RunResult(startedAt: end - seconds * 1000, endedAt: end, meters: meters.rounded(), seconds: seconds, points: [], treadmill: true, incline: screen.incline, hr: screen.hr, kcal: screen.kcal)
+        let end = (timed?.to ?? ended).epoch, day = Moment(timed?.from ?? ended).day
+        let run = RunResult(startedAt: timed?.from.epoch ?? end - seconds * 1000, endedAt: end, meters: meters.rounded(), seconds: seconds, points: [], treadmill: true, incline: screen.incline, hr: screen.hr, kcal: screen.kcal)
         // The day's planned run, whether or not it was opened from there.
         let planned = task?.day == day ? task : store.tasks.first { $0.day == day && $0.kind == "run" && $0.status == .todo }
         store.perform(planned.map { Action(op: "done", task: $0.id, run: run) } ?? Action(op: "run", run: run))

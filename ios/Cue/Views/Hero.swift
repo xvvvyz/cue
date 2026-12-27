@@ -30,20 +30,18 @@ struct Hero: View {
         let lines = task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 0) {
                     if let when = when(focus) {
                         HStack(spacing: 7) {
                             if task.status == .done { Image(systemName: "checkmark.circle.fill").foregroundStyle(store.accent) }
                             Text(when).foregroundStyle(.quiet).contentTransition(.numericText())
                         }
-                        .font(.subheadline.weight(.semibold))
-                        // Level with the menu, if there is one.
-                        .frame(minHeight: task.status == .todo ? 34 : nil)
+                        .overTitle()
                     }
                     Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)"))
                 }
                 Spacer(minLength: 0)
-                if task.status == .todo { menu(task).padding(.vertical, -5) }
+                if task.status == .todo { menu(task).padding(.top, -13).padding(.bottom, -5).padding(.trailing, -8) }
             }
             if !task.summary.isEmpty {
                 Prose(task.summary).foregroundStyle(.quiet).underTitle()
@@ -81,7 +79,7 @@ struct Hero: View {
             Button(["shop", "prep"].contains(task.kind) ? "Tomorrow" : "Skip", systemImage: "forward") { skip(task) }
         } label: {
             Image(systemName: "ellipsis").font(.subheadline.weight(.bold)).foregroundStyle(.quiet)
-                // It is easy to hit beyond the circle, which is as far from the top of the card as from its side.
+                // It is easy to hit beyond the circle, which sits in the corner of the card, level with the time and moving nothing.
                 .frame(width: 34, height: 34).background(.primary.opacity(0.07), in: .circle)
                 .frame(width: 44, height: 44, alignment: .trailing).contentShape(.rect)
         }

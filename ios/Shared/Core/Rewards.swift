@@ -42,9 +42,9 @@ struct Rewards: Codable, Equatable {
 }
 
 extension Rewards.Best {
-    /// "225 lb × 5", "12 reps", or "45 s".
+    /// "225 lb × 5", "12 reps", or "45s".
     func line(_ unit: String) -> String {
-        timed ? "\(reps) s" : weight > 0 ? "\(Format.number(weight)) \(unit) × \(reps)" : Format.reps(reps)
+        timed ? "\(reps)s" : weight > 0 ? "\(Format.number(weight)) \(unit) × \(reps)" : Format.reps(reps)
     }
 }
 
@@ -87,7 +87,7 @@ extension LiftSession.Entry {
         if more > 0.01 { return String(localized: "up \(Format.number(more)) \(unit)") }
         guard abs(more) <= 0.01, top > old.reps else { return nil }
         let reps = top - old.reps
-        return plan.timed ? String(localized: "\(reps) s longer") : Format.count(reps, "1 more rep", "\(reps) more reps")
+        return plan.timed ? String(localized: "\(reps)s longer") : Format.count(reps, "1 more rep", "\(reps) more reps")
     }
 }
 

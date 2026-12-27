@@ -10,7 +10,8 @@ import { overlaps, saveRun, taskOf } from './runs.ts';
 import { layOut } from './tasks.ts';
 import { addDays, isDay } from './time.ts';
 import { advance } from './training.ts';
-import { Bad, STRENGTH, type Food, type LiftDetail, type LiftResult, type Plan, type Program, type RunResult, type Task } from './types.ts';
+import { moveTweaks, tweak } from './tweaks.ts';
+import { Bad, STRENGTH, type Food, type LiftDetail, type LiftResult, type Plan, type Program, type RunResult, type Task, type Tweak } from './types.ts';
 import { words } from './words.ts';
 
 export type Action = {
@@ -23,6 +24,8 @@ export type Action = {
   | { op: 'skip' | 'undo'; task: string }
   /** To another time, and for training also to another day. */
   | { op: 'move'; task: string; minute: number; day?: string | null }
+  /** Changes one exercise or hold for the day, or without a `key` takes all of that back. */
+  | { op: 'tweak'; task: string; key?: string; tweak?: Tweak }
   | { op: 'run'; run: RunResult }
   /** Deletes a run. */
   | { op: 'drop'; key: string }
@@ -60,6 +63,7 @@ export const act = db.transaction((a: Action): Lacking => {
     if (a.op === 'done' && task.status !== 'done') missing = complete(task, a);
     else if (a.op === 'skip' && task.status === 'todo') { skip(task); if (task.kind === 'shop') { missing = lackingTomorrow(); isLate = true; } }
     else if (a.op === 'undo' && task.status !== 'todo') takeBack(task, undo);
+    else if (a.op === 'tweak' && task.status === 'todo') tweak(task.id, a.key, a.tweak);
     else if (a.op === 'move' && task.status === 'todo' && a.day && a.day !== task.day) moveTo(task, a.day, a.minute);
     else if (a.op === 'move' && task.status === 'todo') putTask({ ...task, minute: a.minute, until: Math.max(task.until, a.minute + 60), pinned: true });
   }
@@ -85,7 +89,8 @@ function lackingTomorrow() {
 /** Puts a workout on record, and the weights on that it led to. Without what was planned, the exercises say which one it was. */
 function saveLift(id: string, raw: LiftResult, d: LiftDetail | null): Undo {
   const program = get('program'), day = dayOf(raw.startedAt), away = d?.away ?? false;
-  const lift = { ...raw, deload: raw.deload ?? d?.deload ?? false };
+  const tweaked = new Set(d?.exercises.filter((e) => e.justToday).map((e) => e.name));
+  const lift: LiftResult = { ...raw, deload: raw.deload ?? d?.deload ?? false, exercises: raw.exercises.map((e) => (tweaked.has(e.name) ? { ...e, justToday: true } : e)) };
   const name = d?.workout ?? program?.workouts.find((w) => w.exercises.some((e) => lift.exercises.some((x) => x.name === e.name)))?.name ?? words().lift.any;
   if (program && !away) set('program', advance(programOn(program, day), lift));
   // The watch was on for it, and knows less.
@@ -255,6 +260,7 @@ function moveTo(task: Task, day: string, minute: number) {
   const asked = Object.fromEntries(Object.entries(get('asked') ?? {}).filter(([d]) => d >= now));
   const [off, on] = detail.type === 'run' ? [{ run: null }, { run: detail.run }] : [{ lift: false }, { lift: true }];
   set('asked', { ...asked, [task.day]: { ...asked[task.day], ...off }, [day]: { ...asked[day], ...on } });
+  moveTweaks(task.id, id);
   dropTask(task.id);
   putTask({ ...task, id, day, minute, until: Math.max(task.until, minute + 60), pinned: true });
   setUndo(id, null);

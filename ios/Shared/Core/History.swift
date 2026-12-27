@@ -61,6 +61,17 @@ struct Workouts: Codable, Equatable {
     var workouts: [Entry]
 }
 
+/// Everything that was on the days gone by.
+struct History: Codable, Equatable {
+    var tasks: [CueTask]
+
+    /// What the phone has of the last days is newer.
+    func past(with live: [CueTask], today: String) -> [CueTask] {
+        let known = Set(live.map(\.day))
+        return (tasks.filter { !known.contains($0.day) }.map(\.inOurTime) + live).filter { $0.day < today }
+    }
+}
+
 /// By month, for a list that gets long. Those of another year say which.
 func byMonth<T>(_ all: [T], today: String, day: (T) -> String) -> [(name: String, items: [T])] {
     var out: [(key: Substring, name: String, items: [T])] = []

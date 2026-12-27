@@ -23,7 +23,7 @@ struct AppleHealthView: View {
                     Button("Turn off", role: .destructive) { health.turnOff() }.foregroundStyle(.red)
                 } else {
                     Button("Turn on") { run { do { try await health.turnOn() } catch { store.problem = error.localizedDescription } } }
-                        .buttonStyle(.primary).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                        .buttonStyle(.primary).bare()
                 }
             } footer: {
                 if health.isOn { Footnote("To choose what Cue reads, tap your picture in Health, then Apps, then Cue.") }

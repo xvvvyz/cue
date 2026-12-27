@@ -16,7 +16,7 @@ struct PairView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SunLoop().frame(maxHeight: 230).padding(.horizontal, -20).padding(.top, 30)
+            SunLoop().frame(maxHeight: 230).padding(.horizontal, -.margin).padding(.top, 30)
             Spacer(minLength: 12)
             Prose(code == nil ? "One thing at a time" : "Enter the code").display()
             Prose(code == nil ? "Where is your Cue server?" : "On a paired phone, it’s in You → Devices → Add a phone. No phone? Run “bun src/pair.ts” on the server.").underTitle()

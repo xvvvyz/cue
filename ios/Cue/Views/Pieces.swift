@@ -45,10 +45,10 @@ struct Summary<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Prose(title).display().padding(.horizontal, 8)
+                Prose(title).display()
                 content
             }
-            .padding(EdgeInsets(top: 20, leading: 20, bottom: 24, trailing: 20))
+            .padding(EdgeInsets(top: 20, leading: .margin, bottom: 24, trailing: .margin))
         }
         .scrollIndicators(.hidden)
         .runsOut(top: true)
@@ -104,7 +104,19 @@ struct Waiting: View {
     var body: some View { HStack(alignment: .firstLine, spacing: 12) { ProgressView(); Text(what).isFirstLine() } }
 }
 
-/// Names on the left, amounts on the right.
+/// A name on the left, its amount on the right.
+struct ItemRow: View {
+    let item: Item
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Prose(item.name).frame(maxWidth: .infinity, alignment: .leading)
+            if !item.amount.isEmpty { Text(item.amount).foregroundStyle(.quiet).monospacedDigit().layoutPriority(1) }
+        }
+    }
+}
+
+/// Several of them.
 struct ItemList: View {
     let items: [Item]
     /// Ruled, as in a card.
@@ -114,14 +126,7 @@ struct ItemList: View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                 if isRuled, i > 0 { Divider() }
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Prose(item.name).frame(maxWidth: .infinity, alignment: .leading)
-                    if !item.amount.isEmpty {
-                        Text(item.amount).foregroundStyle(.quiet).monospacedDigit().layoutPriority(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, isRuled ? 12 : 5)
+                ItemRow(item: item).padding(.vertical, isRuled ? 12 : 5)
             }
         }
         .font(.body)
@@ -148,7 +153,7 @@ struct Figures: View {
     private var row: some View {
         HStack(spacing: 12) {
             // Empty ones keep the columns in line with a row above.
-            ForEach(0..<3, id: \.self) { i in
+            ForEach(0..<max(3, all.count), id: \.self) { i in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(i < all.count ? all[i].0 : "").figure()
                     Text(i < all.count ? String(localized: all[i].1) : "").font(.subheadline).foregroundStyle(.quiet)
@@ -193,6 +198,48 @@ struct WeekBars: View {
             }
         }
         .padding(.top, 16)
+    }
+}
+
+/// A clock to follow from a distance: a ring that fills or runs out, around what it counts.
+struct Dial<Content: View>: View {
+    let share: Double
+    var isFaint = false
+    /// Seconds between one share and the next.
+    var every = 1.0
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ZStack {
+            CardFill().clipShape(.circle)
+            Group {
+                Circle().stroke(.primary.opacity(0.08), lineWidth: 12)
+                Circle()
+                    .trim(from: 0, to: share)
+                    .stroke(.tint.opacity(isFaint ? 0.4 : 1), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: every), value: share)
+            }
+            // All of it on the card, clear of its edge.
+            .padding(18)
+            VStack(spacing: 0) { content }.padding(.horizontal, 40)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: 290, maxHeight: 290)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// One of the parts of something, side by side, filled as far as it is done.
+struct PartBar: View {
+    let done: Double
+
+    var body: some View {
+        Capsule()
+            .fill(.primary.opacity(0.14))
+            .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(.tint).frame(width: g.size.width * done) } }
+            .clipShape(.capsule)
+            .frame(height: 6)
     }
 }
 
@@ -282,7 +329,7 @@ struct NumberField: View {
     @Binding var text: String
     let unit: String
 
-    init(_ name: LocalizedStringResource, _ text: Binding<String>, _ unit: String) {
+    init(_ name: LocalizedStringResource, _ text: Binding<String>, _ unit: String = "") {
         self.name = name
         _text = text
         self.unit = unit
@@ -290,11 +337,28 @@ struct NumberField: View {
 
     var body: some View {
         LabeledContent {
-            HStack(spacing: 4) {
-                TextField("0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
-                Text(unit).foregroundStyle(.quiet)
-            }
+            UnitField(text: $text, unit: unit)
         } label: { Text(name) }
+    }
+}
+
+/// The number of such a row by itself.
+struct UnitField: View {
+    @Binding var text: String
+    let unit: String
+    /// The same for all, where there are columns of them.
+    var width: CGFloat?
+    @FocusState private var isTyping: Bool
+
+    var body: some View {
+        // An s is part of the number, as in 40s.
+        HStack(spacing: unit == "s" ? 0 : 4) {
+            TextField("0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().frame(width: width)
+                .focused($isTyping)
+                // So that what is typed takes the place of what was there, once the tap has put the cursor somewhere.
+                .onChange(of: isTyping) { if isTyping { Task { UIApplication.shared.sendAction(#selector(UIResponder.selectAll), to: nil, from: nil, for: nil) } } }
+            if !unit.isEmpty { Text(unit).foregroundStyle(.quiet) }
+        }
     }
 }
 
@@ -401,12 +465,18 @@ private struct Keeping<T: Codable>: ViewModifier {
     @Binding var shown: T?
     let page: Kept
     @Environment(Store.self) private var store
+    /// Not again on the way back from a page it leads to.
+    @State private var isRenewed = false
 
     func body(content: Content) -> some View {
         content
             // Here and not with the state, which is made anew for every link to the page.
             .onAppear { if shown == nil { shown = page.read() } }
-            .task { await store.renew($shown, page) }
+            .task {
+                guard !isRenewed else { return }
+                await store.renew($shown, page)
+                isRenewed = !Task.isCancelled
+            }
             .refreshable { await store.renew($shown, page) }
     }
 }

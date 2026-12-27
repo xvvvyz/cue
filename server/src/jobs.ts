@@ -1,5 +1,5 @@
 import type { Lacking } from './actions.ts';
-import { copyDb, db, get, reply, set } from './db.ts';
+import { db, get, reply, set } from './db.ts';
 import { forgetBefore, stopAsking, type Image } from './ai.ts';
 import { now, shoppingDay, today } from './now.ts';
 import { planAhead } from './planner.ts';
@@ -157,8 +157,7 @@ export async function tick() {
   if (!get('profile')) return;
   const { day, minute } = now();
   if (day !== lastDay) {
-    // The day goes on without a backup.
-    try { copyDb(); forgetBefore(Date.now() - 24 * 3_600_000); } catch (e) { console.error('backup:', e); }
+    forgetBefore(Date.now() - 24 * 3_600_000);
     dropSpoiled(day);
     const moved = carryOver();
     if (moved) set('plan', moved);

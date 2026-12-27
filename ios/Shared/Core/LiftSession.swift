@@ -5,7 +5,7 @@ struct LiftSession: Codable, Equatable {
     struct Entry: Codable, Equatable {
         var plan: LiftDetail.Entry
         var weight: Double
-        var warmups: [LiftDetail.Warmup]
+        var warmups: [LiftSet]
         /// Warm-up sets done.
         var warmed = 0
         /// Where the rest of the warm-up was left out.
@@ -66,7 +66,7 @@ struct LiftSession: Codable, Equatable {
         workout = detail.workout
         unit = detail.unit
         startedAt = now
-        let rack = rack ?? Rack(bar: detail.unit == "lb" ? 45 : 20, unit: detail.unit)
+        let rack = rack ?? .standard(detail.unit)
         bar = rack.bar
         gear = rack.gear
         isDeload = detail.deload ?? false
@@ -174,7 +174,7 @@ struct LiftSession: Codable, Equatable {
         // Sets that are done were done with what they were done with.
         entries[entry].loads = e.plan.loads(at: entries[entry].weight, rack)?.enumerated().map { i, new in e.sets[i] != nil ? e.load(i) : new }
         guard e.plan.equipment == "barbell", !e.plan.timed, !e.isStarted else { return }
-        entries[entry].warmups = Array(e.warmups.prefix(e.warm) + rack.warmups(to: entries[entry].load(0)).dropFirst((entry == 0 ? 0 : 1) + e.warm))
+        entries[entry].warmups = Array(e.warmups.prefix(e.warm) + rack.leadUp(e.plan, to: entries[entry].load(0), at: entry).dropFirst(e.warm))
         entries[entry].warmed = e.skipped == nil ? e.warmed : entries[entry].warmups.count
     }
 

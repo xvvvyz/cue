@@ -62,13 +62,17 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     /// What to be told during a workout, and when.
     struct Alert { var id: String; var at: Date; var title: String; var body: String; var canLog: Bool }
 
+    /// A run has one for each part of it, by number. The phone keeps no more than 64 of all kinds.
+    nonisolated static func runAlert(_ n: Int) -> String { "run:\(n)" }
+    private static let mostRunAlerts = 64
+
     /// In place of the ones before. They come through a Focus, and a set can be ticked off on them.
     /// One that is going off right now is left to.
     static func sessionAlerts(_ alerts: [Alert], leaving due: String? = nil) {
-        let old: [String] = ["rest", "hold"].filter { $0 != due }
+        let old: [String] = (["rest", "hold"] + (0..<mostRunAlerts).map(runAlert)).filter { $0 != due }
         center.removePendingNotificationRequests(withIdentifiers: old)
         center.removeDeliveredNotifications(withIdentifiers: old)
-        for alert in alerts where alert.at > .now {
+        for alert in alerts.prefix(mostRunAlerts) where alert.at > .now {
             let content = UNMutableNotificationContent()
             content.title = alert.title
             content.body = alert.body

@@ -189,6 +189,8 @@ export type WorkSet = {
   plus?: boolean;
   /** Seconds to rest after it, where that is not the usual. */
   rest?: number | null;
+  /** Exactly what it is done with, where they chose it for the day. */
+  weight?: number;
 };
 
 export type Exercise = {
@@ -237,6 +239,9 @@ export type Program = {
 
 export type LiftSet = { weight: number; reps: number };
 
+/** `justToday`: changed for the day, so how it goes says nothing about the working weight. */
+export type LiftEntry = Exercise & { weight: number; warmups: LiftSet[]; note: string; justToday?: boolean };
+
 export type LiftDetail = {
   type: 'lift';
   workout: string;
@@ -245,7 +250,9 @@ export type LiftDetail = {
   away?: boolean;
   /** Lighter on purpose, so it does not change the working weights. */
   deload?: boolean;
-  exercises: (Exercise & { weight: number; warmups: LiftSet[]; note: string })[];
+  exercises: LiftEntry[];
+  /** As it was, where they changed it for the day. */
+  planned?: LiftEntry[];
 };
 
 export type RunStep = {
@@ -296,7 +303,12 @@ export type ShopItem = {
 
 export type ShopDetail = { type: 'shop'; store: string; address: string; why: string; total: number; items: ShopItem[]; market?: Market };
 
-export type StretchDetail = { type: 'stretch'; holds: { name: string; cue: string; seconds: number; sides: boolean }[] };
+type Hold = { name: string; cue: string; seconds: number; sides: boolean };
+
+export type StretchDetail = { type: 'stretch'; holds: Hold[]; /** As it was, where they changed it for the day. */ planned?: Hold[] };
+
+/** A change to one exercise or hold, for one day. `reps` are seconds for what is held. */
+export type Tweak = { gone?: boolean; sets?: LiftSet[]; seconds?: number };
 
 type SimpleDetail = { type: 'simple'; steps: string[]; /** Grams of each food that this takes out of the freezer. */ thaw?: Record<string, number>; /** Cooked portions that this puts in it. */ ice?: Record<string, number>; /** Cooked portions that this takes out of it. */ melt?: Record<string, number> };
 
@@ -329,8 +341,8 @@ export type LiftResult = {
   startedAt: number;
   endedAt: number;
   deload?: boolean;
-  /** `weights` is what each set was done with, where they differ. `warmups` were done before them, and count for nothing. `at` and `warmAt` are when each was done. */
-  exercises: { name: string; weight: number; target: number; reps: number[]; weights?: number[]; warmups?: LiftSet[]; at?: (number | null)[]; warmAt?: (number | null)[] }[];
+  /** `weights` is what each set was done with, where they differ. `warmups` were done before them, and count for nothing. `at` and `warmAt` are when each was done. `justToday` is not from the phone: the plan had it changed for the day. */
+  exercises: { name: string; weight: number; target: number; reps: number[]; weights?: number[]; warmups?: LiftSet[]; at?: (number | null)[]; warmAt?: (number | null)[]; justToday?: boolean }[];
 };
 
 /**

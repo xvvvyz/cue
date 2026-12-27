@@ -13,3 +13,8 @@ struct TellIntent: AppIntent {
         return .result()
     }
 }
+
+extension String {
+    /// The symbol for telling Cue something, wherever that is. A bubble is Cue saying something.
+    static let tell = "square.and.pencil"
+}

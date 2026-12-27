@@ -17,7 +17,7 @@ struct DayEntry: TimelineEntry {
     /// What follows the one thing.
     func next(_ count: Int) -> [CueTask] {
         let shown = focus?.task.id
-        return Array((board?.tasks ?? []).filter { $0.status == .todo && $0.id != shown && ($0.day > now.day || $0.until > now.minute) }.prefix(count))
+        return Array((board?.tasks ?? []).open.filter { $0.id != shown && ($0.day > now.day || $0.until > now.minute) }.prefix(count))
     }
 
     /// How much of the day has gone, from waking to bed.
@@ -53,7 +53,47 @@ struct DayEntry: TimelineEntry {
 
 // MARK: - Pieces
 
-// White on the colour of the hour. Each widget keeps to three sizes: 22 for the one thing, 15 and 13.
+// White on the colour of the hour, set as Apple sets its Weather widget: what it is in 15, the number that matters
+// in 44 and thin, close under it, and what else there is to know in 13 at the foot.
+
+/// What a widget is about, on its first line.
+private struct Head: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.system(size: 15, weight: .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true).widgetAccentable().contentTransition(.opacity) }
+}
+
+/// "18:30", "6:30 PM" or "12 days": the number large, and any words after it small.
+private struct Big: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        let words = text.firstIndex(where: \.isLetter) ?? text.endIndex
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(text[..<words].trimmingCharacters(in: .whitespaces)).font(.system(size: 44, weight: .light)).contentTransition(.numericText())
+            if words < text.endIndex { Text(text[words...]).font(.system(size: 15, weight: .semibold)) }
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        // Up to the line above it, past the room a font leaves over its digits.
+        .padding(.vertical, -4.5)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A symbol, and a line or two about it.
+private struct Foot: View {
+    let symbol: String
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) { ForEach(lines, id: \.self) { Text($0).monospacedDigit().lineLimit(lines.count > 1 ? 1 : 2) } }
+        }
+        .font(.system(size: 13, weight: .medium))
+    }
+}
 
 /// The sky at this hour, deep enough for white to be read on it. With the home screen tinted or clear the system takes it away.
 private struct Backdrop: View {
@@ -77,6 +117,8 @@ private struct OnSky: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The room in the first and last line counts as margin, so that the words themselves are as far from the edge as at the side.
+            .padding(.top, -4.5).padding(.bottom, -2)
             .foregroundStyle(mode == .fullColor ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .containerBackground(for: .widget) { Backdrop(sky: sky) }
     }
@@ -144,55 +186,33 @@ struct NowViews: View {
         }
     }
 
-    /// The time, what to do and what it amounts to. At the foot, the button, or what comes after.
+    /// What to do and when. At the foot, the button, or what comes after, or with that beside it what it amounts to.
     private func small(_ focus: Focus?, showsNext: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            words(focus)
+            Spacer(minLength: 0)
             if let task = focus?.task, task.isQuick, focus?.isDue == true {
-                words(focus)
-                Spacer(minLength: 6)
-                DoneButton(task: task, sky: entry.sky)
-            } else if !showsNext {
-                words(focus, fills: true)
-            } else {
-                words(focus)
-                Spacer(minLength: 6)
-                if let next = entry.next(1).first {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Then, \(entry.when(next, inSentence: true))").monospacedDigit()
-                        Text(next.title).fontWeight(.semibold)
-                    }
-                    .font(.system(size: 13)).lineLimit(1)
-                }
+                DoneButton(task: task, sky: entry.sky).padding(.bottom, 2)
+            } else if let task = focus?.task, task.day != entry.now.day || !showsNext {
+                let lines = [task.day == entry.now.day ? "" : Format.day(task.day, today: entry.now.day), task.brief].filter { !$0.isEmpty }
+                if !lines.isEmpty { Foot(symbol: task.symbol, lines: lines) }
+            } else if showsNext, let next = entry.next(1).first {
+                Foot(symbol: next.symbol, lines: [String(localized: "Then, \(entry.when(next, inSentence: true))"), next.title])
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// With nothing below it, `fills` stands the title at the foot, under the time at the top.
-    private func words(_ focus: Focus?, fills: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+    private func words(_ focus: Focus?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             if let task = focus?.task {
-                HStack(spacing: 5) {
-                    Image(systemName: task.symbol)
-                    Text(entry.when(task)).monospacedDigit()
-                }
-                .font(.system(size: 13, weight: .semibold)).lineLimit(1).widgetAccentable()
-                // The numbers go when the title needs the room.
-                ViewThatFits(in: .vertical) {
-                    VStack(alignment: .leading, spacing: 3) { title(task.title); if !task.brief.isEmpty { Text(task.brief).font(.system(size: 13)).lineLimit(1) } }
-                    title(task.title)
-                    title(task.title).lineLimit(2)
-                }
-                .frame(maxHeight: fills ? .infinity : nil, alignment: .bottomLeading)
+                Head(task.title)
+                Big(Format.clock(task.minute))
             } else {
-                title(entry.board == nil ? String(localized: "Open Cue to start") : String(localized: "All done"))
+                Head(entry.board == nil ? String(localized: "Open Cue to start") : String(localized: "All done"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func title(_ text: String) -> some View {
-        Text(text).font(.system(size: 22, weight: .bold)).tracking(-0.3).fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
     }
 
     private func medium(_ focus: Focus?) -> some View {
@@ -204,7 +224,7 @@ struct NowViews: View {
                 ForEach(next) { task in
                     if task.id != next.first?.id { Spacer(minLength: 4).frame(maxHeight: next.count == 3 ? .infinity : 10) }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(entry.when(task)).font(.system(size: 13)).monospacedDigit()
+                        Text(entry.when(task)).font(.system(size: 13, weight: .medium)).monospacedDigit()
                         Text(task.title).font(.system(size: 15, weight: .semibold))
                     }
                     .lineLimit(1)
@@ -233,7 +253,7 @@ struct NowViews: View {
                     HStack(spacing: 12) {
                         Text(task.title).font(.system(size: 15, weight: .semibold))
                         Spacer(minLength: 0)
-                        Text(entry.when(task)).font(.system(size: 15)).monospacedDigit().layoutPriority(1)
+                        Text(entry.when(task)).font(.system(size: 15, weight: .medium)).monospacedDigit().layoutPriority(1)
                     }
                     .lineLimit(1)
                 }
@@ -264,14 +284,14 @@ struct StreakViews: View {
             .accessibilityElement().accessibilityLabel(Format.count(days, "1 day on plan", "\(days) days on plan"))
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 5) { Image(systemName: "flame.fill"); Text("On plan") }.font(.system(size: 13, weight: .semibold)).widgetAccentable()
-                Text(Format.days(days)).font(.system(size: 22, weight: .bold)).tracking(-0.3).contentTransition(.numericText()).padding(.top, 2)
-                Spacer(minLength: 6)
+                Head(String(localized: "On plan"))
+                Big(Format.days(days))
+                Spacer(minLength: 0)
                 HStack(spacing: 0) {
                     ForEach(entry.board?.streak?.week ?? []) { day in
                         VStack(spacing: 5) {
                             dot(day.state).frame(width: 13, height: 13)
-                            Text(Moment.date(day: day.day, minute: 720) ?? .now, format: .dateTime.weekday(.narrow)).font(.system(size: 13, weight: day.day == entry.now.day ? .bold : .regular))
+                            Text(Moment.date(day: day.day, minute: 720) ?? .now, format: .dateTime.weekday(.narrow)).font(.system(size: 13, weight: day.day == entry.now.day ? .bold : .medium))
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -330,31 +350,19 @@ struct FoodViews: View {
     @ViewBuilder
     private var small: some View {
         if isOff {
-            Text("Cue isn’t planning your food").font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            Head(String(localized: "Cue isn’t planning your food")).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else { amounts }
     }
 
     private var amounts: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Left today").font(.system(size: 13, weight: .semibold)).widgetAccentable()
-            Spacer(minLength: 4)
-            amount(left, "kcal", share)
-            Spacer(minLength: 4)
-            amount(protein.formatted(), "g protein", target.protein > 0 ? min(1, entry.eaten.protein / target.protein) : 0)
+            Head(String(localized: "Left today"))
+            Big("\(left) kcal")
+            SessionBar(progress: share, color: .white, track: 0.28).padding(.top, 4)
+            Spacer(minLength: 0)
+            Text("\(protein) g protein").font(.system(size: 13, weight: .medium)).monospacedDigit().lineLimit(1)
+            SessionBar(progress: target.protein > 0 ? min(1, entry.eaten.protein / target.protein) : 0, color: .white, track: 0.28).padding(.top, 4).padding(.bottom, 5)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func amount(_ value: String, _ unit: LocalizedStringResource, _ share: Double) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
-                Text(unit).font(.system(size: 13, weight: .semibold))
-            }
-            .lineLimit(1).minimumScaleFactor(0.7)
-            Capsule().fill(.white.opacity(0.28)).frame(height: 6)
-                .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(.white).frame(width: max(6, g.size.width * share)).widgetAccentable() } }
-        }
-        .accessibilityElement(children: .combine)
     }
 }

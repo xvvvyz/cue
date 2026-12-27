@@ -120,7 +120,7 @@ private struct Changing: ViewModifier {
             .runsOut()
             .safeAreaBar(edge: .bottom) {
                 if !isTyping {
-                    Button("Change something", systemImage: "bubble.left") { topic = about }.buttonStyle(.primary(isSolid: false)).atFoot()
+                    Button("Change something", systemImage: .tell) { topic = about }.buttonStyle(.primary(isSolid: false)).atFoot()
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = topic == nil }

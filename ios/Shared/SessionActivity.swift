@@ -9,7 +9,7 @@ struct SessionActivity: ActivityAttributes {
         var title: String
         /// "Set 3 of 5, 165 lb", or the pace.
         var line: String
-        /// A run's distance, with its unit.
+        /// A run's distance, with its unit. Nobody knows it on a treadmill.
         var distance: String?
         /// Counts down to the end of a set that is held for time.
         var holdEnds: Date?
@@ -31,7 +31,8 @@ struct SessionActivity: ActivityAttributes {
         var isResting: Bool { !isHolding && restEnds.map { $0 > .now } ?? false }
     }
     var kind: String
-    var symbol: String { kind == "run" ? "figure.run" : "dumbbell.fill" }
+    var isRun: Bool { kind == "run" }
+    var symbol: String { isRun ? "figure.run" : "dumbbell.fill" }
 }
 
 /// A button on the lock screen during a workout. It runs in the app, without opening it.

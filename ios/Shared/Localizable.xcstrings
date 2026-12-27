@@ -86,16 +86,6 @@
         }
       }
     },
-    "%@ is next" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sigue: %@"
-          }
-        }
-      }
-    },
     "%@ is too large. Cue reads files up to 8 MB." : {
       "localizations" : {
         "es" : {
@@ -384,6 +374,16 @@
         }
       }
     },
+    "%lld g protein" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld g de proteína"
+          }
+        }
+      }
+    },
     "%lld g protein left" : {
       "localizations" : {
         "es" : {
@@ -568,22 +568,32 @@
         }
       }
     },
-    "%lld s each side" : {
+    "%lld sets of %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld s por lado"
+            "value" : "%1$lld series de %2$@"
           }
         }
       }
     },
-    "%lld s longer" : {
+    "%llds each side" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld s más"
+            "value" : "%llds por lado"
+          }
+        }
+      }
+    },
+    "%llds longer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%llds más"
           }
         }
       }
@@ -701,12 +711,12 @@
         }
       }
     },
-    "+30 s" : {
+    "+30s" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "+30 s"
+            "value" : "+30s"
           }
         }
       }
@@ -833,6 +843,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 carrera"
+          }
+        }
+      }
+    },
+    "1 set of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 serie de %@"
           }
         }
       }
@@ -1017,12 +1037,12 @@
         }
       }
     },
-    "Add a warm-up set" : {
+    "Add a set" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agregar serie de calentamiento"
+            "value" : "Agregar una serie"
           }
         }
       }
@@ -1067,16 +1087,6 @@
         }
       }
     },
-    "Add the usual warm-up" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar el calentamiento de siempre"
-          }
-        }
-      }
-    },
     "After ovulation" : {
       "localizations" : {
         "es" : {
@@ -1103,16 +1113,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos"
-          }
-        }
-      }
-    },
-    "All activity" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toda la actividad"
           }
         }
       }
@@ -1157,6 +1157,16 @@
         }
       }
     },
+    "Already ran on a treadmill?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Ya corriste en caminadora?"
+          }
+        }
+      }
+    },
     "American Academy of Sleep Medicine, 2015" : {
       "localizations" : {
         "es" : {
@@ -1183,6 +1193,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Algo que agregar?"
+          }
+        }
+      }
+    },
+    "App" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
           }
         }
       }
@@ -1553,6 +1573,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar este entrenamiento"
+          }
+        }
+      }
+    },
+    "Changes it for this time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo cambia solo por esta vez"
+          }
+        }
+      }
+    },
+    "Check form" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver la técnica"
           }
         }
       }
@@ -1947,6 +1987,16 @@
         }
       }
     },
+    "Days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "es" : {
@@ -2217,6 +2267,16 @@
         }
       }
     },
+    "Easy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suave"
+          }
+        }
+      }
+    },
     "Easy between" : {
       "localizations" : {
         "es" : {
@@ -2243,6 +2303,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Vas a comer otra cosa?"
+          }
+        }
+      }
+    },
+    "Effort" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esfuerzo"
           }
         }
       }
@@ -2567,6 +2637,16 @@
         }
       }
     },
+    "Finish when you’re ready." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina cuando quieras."
+          }
+        }
+      }
+    },
     "Finish workout" : {
       "localizations" : {
         "es" : {
@@ -2723,6 +2803,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gimnasio completo"
+          }
+        }
+      }
+    },
+    "Goal" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meta"
           }
         }
       }
@@ -2967,6 +3057,36 @@
         }
       }
     },
+    "Halfway" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A la mitad"
+          }
+        }
+      }
+    },
+    "Hard" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuerte"
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historial"
+          }
+        }
+      }
+    },
     "HRV" : {
       "localizations" : {
         "es" : {
@@ -3033,16 +3153,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este es el plan"
-          }
-        }
-      }
-    },
-    "Hide earlier days" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ocultar días anteriores"
           }
         }
       }
@@ -3173,16 +3283,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya los tengo"
-          }
-        }
-      }
-    },
-    "I ran on a treadmill" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrí en caminadora"
           }
         }
       }
@@ -3557,6 +3657,16 @@
         }
       }
     },
+    "Leave it out this time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejarlo fuera esta vez"
+          }
+        }
+      }
+    },
     "Left today" : {
       "localizations" : {
         "es" : {
@@ -3614,6 +3724,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las pesas durante el ciclo"
+          }
+        }
+      }
+    },
+    "Lifting program" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programa de pesas"
           }
         }
       }
@@ -4300,6 +4420,16 @@
         }
       }
     },
+    "Nothing here yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay nada"
+          }
+        }
+      }
+    },
     "Nothing is due. %@" : {
       "localizations" : {
         "es" : {
@@ -4356,6 +4486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ahora: %@."
+          }
+        }
+      }
+    },
+    "of about %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de unos %@"
           }
         }
       }
@@ -4477,6 +4617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una cosa a la vez"
+          }
+        }
+      }
+    },
+    "Only for this time. Your plan stays as it is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo por esta vez. Tu plan queda igual."
           }
         }
       }
@@ -5324,16 +5474,6 @@
         }
       }
     },
-    "Sets of %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Series de %@"
-          }
-        }
-      }
-    },
     "Sex" : {
       "localizations" : {
         "es" : {
@@ -5360,16 +5500,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Día de compras"
-          }
-        }
-      }
-    },
-    "Show earlier days" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar días anteriores"
           }
         }
       }
@@ -5614,12 +5744,12 @@
         }
       }
     },
-    "Start %lld s" : {
+    "Start %llds" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empezar %lld s"
+            "value" : "Empezar %llds"
           }
         }
       }
@@ -5640,6 +5770,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezar a cocinar"
+          }
+        }
+      }
+    },
+    "Start on a treadmill" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar en caminadora"
           }
         }
       }
@@ -6024,22 +6164,22 @@
         }
       }
     },
+    "That week" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa semana"
+          }
+        }
+      }
+    },
     "That’s the run" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminaste la carrera"
-          }
-        }
-      }
-    },
-    "That’s the run. Finish when you’re ready." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminaste la carrera. Para cuando quieras."
           }
         }
       }
@@ -6214,6 +6354,16 @@
         }
       }
     },
+    "This week" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta semana"
+          }
+        }
+      }
+    },
     "This year" : {
       "localizations" : {
         "es" : {
@@ -6310,6 +6460,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiempo"
+          }
+        }
+      }
+    },
+    "Time on each side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo por lado"
           }
         }
       }
@@ -6544,6 +6704,16 @@
         }
       }
     },
+    "Undo changes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer cambios"
+          }
+        }
+      }
+    },
     "Undo skip" : {
       "localizations" : {
         "es" : {
@@ -6570,6 +6740,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hasta %@"
+          }
+        }
+      }
+    },
+    "Until the treadmill says %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que la caminadora marque %@"
           }
         }
       }
@@ -6664,6 +6844,16 @@
         }
       }
     },
+    "Voice on runs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voz al correr"
+          }
+        }
+      }
+    },
     "Waiting for you" : {
       "localizations" : {
         "es" : {
@@ -6710,16 +6900,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calentar de todos modos"
-          }
-        }
-      }
-    },
-    "Warm up with %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calienta con %@"
           }
         }
       }
@@ -7491,16 +7671,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "desde las %@"
-          }
-        }
-      }
-    },
-    "g protein" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "g de proteína"
           }
         }
       }

@@ -13,6 +13,8 @@ struct StretchView: View {
     /// The few seconds between holds, to get into position.
     @State private var isMoving = true
     @State private var isPaused = false
+    /// The stretch whose form is being checked, which stops the clock meanwhile.
+    @State private var form: Shown?
     @State private var ticks = 0
     @State private var isOver = false
 
@@ -33,6 +35,7 @@ struct StretchView: View {
     }
 
     private var part: Part { parts[index] }
+    private var isWaiting: Bool { isPaused || form != nil }
     /// How much of what is being counted is left.
     private var share: Double { min(1, max(0, left / (isMoving ? part.ready : part.seconds))) }
 
@@ -40,7 +43,7 @@ struct StretchView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             VStack(alignment: .leading, spacing: 0) {
-                Prose(holds[part.hold].name).display()
+                MoveTitle(name: holds[part.hold].name, symbol: "figure.flexibility", shown: Shown(holds[part.hold].name, isMirrored: part.side == 1)) { form = $0 }
                 Prose(holds[part.hold].cue).underTitle()
             }
             .padding(.top, 22)
@@ -61,13 +64,14 @@ struct StretchView: View {
             }
             .padding(.top, 20)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, .margin)
         .padding(.top, 6)
         .padding(.bottom, 8)
         .sensoryFeedback(.impact(weight: .heavy), trigger: ticks)
         .onChange(of: ticks) { Chime.play() }
-        .task(id: isPaused) {
-            guard !isPaused else { return }
+        .over($form) { FormSheet(shown: $0) }
+        .task(id: isWaiting) {
+            guard !isWaiting else { return }
             var last = Date.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -89,13 +93,7 @@ struct StretchView: View {
             RoundButton(symbol: "xmark", label: "Close", size: 44) { dismiss() }
             HStack(spacing: 7) {
                 ForEach(holds.indices, id: \.self) { i in
-                    Capsule()
-                        .fill(.primary.opacity(0.14))
-                        .overlay(alignment: .leading) {
-                            GeometryReader { g in Capsule().fill(.tint).frame(width: g.size.width * done(i)) }
-                        }
-                        .clipShape(.capsule)
-                        .frame(height: 6)
+                    PartBar(done: done(i))
                         .frame(height: 44).contentShape(.rect)
                         .onTapGesture { if let first = parts.firstIndex(where: { $0.hold == i }) { go(to: first) } }
                 }
@@ -108,32 +106,15 @@ struct StretchView: View {
 
     /// Fills while they get into position, then runs out.
     private var clock: some View {
-        ZStack {
-            CardFill().clipShape(.circle)
-            Group {
-                Circle().stroke(.primary.opacity(0.08), lineWidth: 12)
-                Circle()
-                    .trim(from: 0, to: isMoving ? 1 - share : share)
-                    .stroke(.tint.opacity(isMoving ? 0.4 : 1), style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.1), value: left)
+        Dial(share: isMoving ? 1 - share : share, isFaint: isMoving, every: 0.1) {
+            Text(isMoving ? String(localized: "Get set") : "\(Int(left.rounded(.up)))")
+                .numeral(isMoving ? 34 : 92, .bold)
+                .contentTransition(.numericText(countsDown: true))
+                .animation(.snappy, value: Int(left.rounded(.up)))
+            if let side = part.side {
+                Text(side == 0 ? "First side" : "Other side").font(.headline).foregroundStyle(.quiet).contentTransition(.opacity)
             }
-            // All of it on the card, clear of its edge.
-            .padding(18)
-            VStack(spacing: 0) {
-                Text(isMoving ? String(localized: "Get set") : "\(Int(left.rounded(.up)))")
-                    .numeral(isMoving ? 34 : 92, .bold)
-                    .contentTransition(.numericText(countsDown: true))
-                    .animation(.snappy, value: Int(left.rounded(.up)))
-                if let side = part.side {
-                    Text(side == 0 ? "First side" : "Other side").font(.headline).foregroundStyle(.quiet).contentTransition(.opacity)
-                }
-            }
-            .padding(.horizontal, 40)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: 290, maxHeight: 290)
-        .frame(maxWidth: .infinity)
     }
 
     private var upNext: LocalizedStringResource {

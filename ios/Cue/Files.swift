@@ -25,7 +25,7 @@ enum Files {
 
 /// Pages that open with what they last showed, until the server has answered or when it can't.
 enum Kept: String, CaseIterable {
-    case runs, lifts, workouts, sleep, cycle
+    case runs, lifts, workouts, sleep, cycle, history
     var file: String { self == .runs ? "running.json" : "\(rawValue).json" }
     func read<T: Decodable>() -> T? { Files.read(T.self, file) }
 }
