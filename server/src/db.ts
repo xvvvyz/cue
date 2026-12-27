@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Cycle } from './cycle.ts';
-import type { DayHealth, Detail, Food, Location, Plan, Profile, Program, Race, RunType, Task, Trip, Tweak } from './types.ts';
+import type { DayHealth, Detail, Food, LiftGoal, Location, Plan, Profile, Program, Race, RunType, Task, Trip, Tweak } from './types.ts';
 import type { Lang } from './words.ts';
 
 export const DATA_DIR = process.env.DATA_DIR ?? './data';
@@ -66,6 +66,7 @@ type KV = {
   adaptedAt: string;
   trips: Trip[];
   races: Race[];
+  liftGoals: LiftGoal[];
   /** Training they moved, by day: what a day has, or no longer has, whatever the week would give it. */
   asked: Record<string, Asked>;
   /** Out of the freezer, by food: how much of the stock, and until when it is good. */

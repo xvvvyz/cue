@@ -323,6 +323,22 @@ struct Chevron: View {
 
 // MARK: - Fields
 
+/// What a row leads to. Its symbol is solid and quiet, as those of the day are; an outline in colour is something to do.
+struct PlaceLabel: View {
+    let name: LocalizedStringResource
+    let symbol: String
+    /// How it stands there, at the other end.
+    var state: String?
+
+    init(_ name: LocalizedStringResource, _ symbol: String, _ state: String? = nil) { (self.name, self.symbol, self.state) = (name, symbol, state) }
+
+    var body: some View {
+        if let state { LabeledContent { Text(state) } label: { label } } else { label }
+    }
+
+    private var label: some View { Label { Text(name) } icon: { Image(systemName: symbol).foregroundStyle(.quiet) } }
+}
+
 /// A number to type, with its unit after it.
 struct NumberField: View {
     let name: LocalizedStringResource
@@ -354,11 +370,17 @@ struct UnitField: View {
         // An s is part of the number, as in 40s.
         HStack(spacing: unit == "s" ? 0 : 4) {
             TextField("0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().frame(width: width)
+                // As everything there is to tap.
+                .foregroundStyle(.tint)
                 .focused($isTyping)
                 // So that what is typed takes the place of what was there, once the tap has put the cursor somewhere.
                 .onChange(of: isTyping) { if isTyping { Task { UIApplication.shared.sendAction(#selector(UIResponder.selectAll), to: nil, from: nil, for: nil) } } }
             if !unit.isEmpty { Text(unit).foregroundStyle(.quiet) }
         }
+        // All of the row's height and the unit too: the digits alone are a small thing to hit.
+        .padding(.vertical, 14).padding(.horizontal, 8).contentShape(.rect)
+        .onTapGesture { isTyping = true }
+        .padding(.vertical, -14).padding(.horizontal, -8)
     }
 }
 
@@ -427,7 +449,7 @@ struct ClockField: View {
 
     var body: some View {
         TextField(text: $text) { Text(prompt) }
-            .keyboardType(.numberPad).multilineTextAlignment(.trailing).monospacedDigit()
+            .keyboardType(.numberPad).multilineTextAlignment(.trailing).monospacedDigit().foregroundStyle(.tint)
             .onAppear { text = seconds.map(Format.timer) ?? "" }
             .onChange(of: text) {
                 // The digits as typed, so that 90 can still become 9000 on the way to an hour and a half.

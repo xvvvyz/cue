@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Whether Cue may know where the phone is, for the sun: asked for in setup, and to be changed at any time in You.
+/// Whether Cue may know where the phone is, for the sun: asked for in setup, and to be changed at any time in Settings.
 struct LocationRow: View {
     /// With what it is for, and nothing to press once it is on.
     var isSetup = false
@@ -18,7 +18,7 @@ struct LocationRow: View {
                 .foregroundStyle(.tint)
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         } else {
-            LocationButton { LabeledContent { HStack(spacing: 10) { Text(state); Chevron() } } label: { Label("Location", systemImage: "location") }.contentShape(.rect) }
+            LocationButton { LabeledContent { HStack(spacing: 10) { Text(state); Chevron() } } label: { PlaceLabel("Location", "location.fill") }.contentShape(.rect) }
                 .buttonStyle(.plain)
         }
     }

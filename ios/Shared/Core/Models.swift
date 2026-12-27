@@ -24,6 +24,8 @@ struct Snapshot: Codable, Equatable {
     var trips: [Trip]?
     /// Those still to be run, soonest first, with the training up to each.
     var races: [Race]?
+    /// The weights they want to lift one day.
+    var liftGoals: [LiftGoal]?
     /// Waking time today, in minutes: later or earlier than usual after a flight.
     var wake: Int?
     /// The easy week that is on or coming.
@@ -62,10 +64,44 @@ struct Race: Codable, Equatable, Identifiable {
     var line: String?
 }
 
+/// A weight they want to lift one day, for so many reps.
+struct LiftGoal: Codable, Equatable, Identifiable {
+    /// The exercise. There is one goal for each.
+    var name: String
+    var weight: Double
+    var reps: Int
+    var unit: String
+    /// From the server: what they could lift now for as many reps, what that was each time, and the days it still takes.
+    var now: Double?
+    var points: [Point]?
+    var days: Int?
+    var isDone: Bool?
+    /// Whether the program has the exercise at all.
+    var isPlanned: Bool?
+    var id: String { name }
+
+    /// What the server takes for one.
+    var isPossible: Bool { weight > 0 && weight <= 2000 && (1...30).contains(reps) }
+
+    /// Where they are.
+    var standing: String {
+        guard isDone != true else { return String(localized: "You did it") }
+        return now.map { String(localized: "Now about \(Format.number($0.rounded())) \(unit)") } ?? String(localized: "Do it once to see how near you are")
+    }
+
+    /// How long it still takes, once that can be told.
+    var time: String? {
+        guard isDone != true, let days else { return nil }
+        let weeks = max(1, Int((Double(days) / 7).rounded()))
+        return days == 0 ? String(localized: "Ready to try") : Format.count(weeks, "About 1 week at this pace", "About \(weeks) weeks at this pace")
+    }
+}
+
 /// What they are working toward, and the days a week they have for it.
 struct Goals: Codable, Equatable {
     var goal: String
     var races: [Race]
+    var lifts: [LiftGoal]?
     var liftsPerWeek: Int
     var runsPerWeek: Int
     var weeklyRunKm: Double?
@@ -224,9 +260,9 @@ enum Part: String, Codable, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .food: "fork.knife"
-        case .lift: "dumbbell"
+        case .lift: "dumbbell.fill"
         case .run: "figure.run"
-        case .sleep: "moon"
+        case .sleep: "moon.fill"
         }
     }
 }

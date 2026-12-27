@@ -1,21 +1,14 @@
 import Charts
 import SwiftUI
 
-/// Everything that is not the current task: how it is going, what is in the kitchen,
-/// and the few things worth setting.
+/// Everything that is not the current task: how it is going, and where to look and plan further.
 struct YouView: View {
     /// Of a task, for the days gone by.
     let start: (CueTask, Bool) -> Void
     let act: (String, CueTask) -> Void
     @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
-    @State private var startingOver = false
-    @State private var leaving = false
-    @State private var topic: Topic?
-    @State private var startingFood = false
-    @AppStorage(Voice.key) private var isTalking = true
-    @AppStorage(MapApp.key) private var maps = ""
+    @State private var isSetting = false
 
     var body: some View {
         NavigationStack {
@@ -29,82 +22,42 @@ struct YouView: View {
                 if let targets = store.snapshot?.targets { Section { today(targets) } }
                 if let trends = store.snapshot?.trends { progress(trends) }
                 Section {
-                    NavigationLink { HistoryView(start: start, act: act) } label: { Label("History", systemImage: "clock.arrow.circlepath") }
+                    NavigationLink { HistoryView(start: start, act: act) } label: { PlaceLabel("History", "clock.fill") }
                     if let streak = store.snapshot?.rewards?.streak {
-                        NavigationLink { RewardsView() } label: { connection("Rewards", "medal", streak.days > 0 ? Format.count(streak.days, "1 day on plan", "\(streak.days) days on plan") : "") }
+                        NavigationLink { RewardsView() } label: { PlaceLabel("Rewards", "trophy.fill", streak.days > 0 ? Format.count(streak.days, "1 day on plan", "\(streak.days) days on plan") : "") }
                     }
                 }
                 Section {
-                    NavigationLink { GoalsView() } label: { connection("Goals", "flag.checkered", nextRace) }
-                    if store.plans(.lift), let program = store.snapshot?.program { NavigationLink { ProgramView() } label: { connection("Lifting program", "dumbbell", program.name) } }
-                    if store.plans(.food) { NavigationLink { KitchenView() } label: { Label("Kitchen", systemImage: "refrigerator") } }
-                    NavigationLink { TripsView() } label: { connection("Trips", "suitcase", nextTrip) }
-                    if store.snapshot?.cycle != nil || store.snapshot?.profile?.sex == "female" { NavigationLink { CycleView() } label: { connection("Cycle", "drop", store.snapshot?.cycle.map { $0.day.map { String(localized: "Day \($0)") } ?? "" } ?? String(localized: "Off")) } }
-                }
-                if let profile = store.snapshot?.profile {
-                    if !store.isDemo { Parts(profile: profile, startFood: { startingFood = true }, planAgain: planAgain) }
-                    Routine(profile: profile)
-                    Notes { topic = .note }
-                }
-                Section {
-                    if AppleHealth.isAvailable {
-                        NavigationLink { AppleHealthView() } label: { connection("Apple Health", "heart", AppleHealth.shared.isOn ? String(localized: "On") : String(localized: "Off")) }
-                    }
-                    LocationRow()
-                    if store.plans(.run) { Toggle(isOn: $isTalking) { Label("Voice on runs", systemImage: "speaker.wave.2") } }
-                    if store.plans(.food), MapApp.installed.count > 1 { directions }
-                    if !store.isDemo { NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "iphone") } }
-                } header: { Heading("App").inList() }
-                Section {
-                    NavigationLink("Where the numbers come from") { SourcesView() }
-                    Link("Privacy", destination: URL(string: "https://cuefor.me/privacy")!).foregroundStyle(.tint)
-                } header: { Heading("About").inList() }
-                if !store.isDemo {
-                    Section {
-                        Button("Use another server") { leaving = true }.foregroundStyle(.tint)
-                        Button("Start over", role: .destructive) { startingOver = true }.foregroundStyle(.red)
-                    } header: { Apart() }
+                    NavigationLink { GoalsView() } label: { PlaceLabel("Goals", "flag.fill", nextGoal) }
+                    if store.plans(.lift), let program = store.snapshot?.program { NavigationLink { ProgramView() } label: { PlaceLabel("Lifting program", "dumbbell.fill", program.name) } }
+                    if store.plans(.food) { NavigationLink { KitchenView() } label: { PlaceLabel("Kitchen", "refrigerator.fill") } }
+                    NavigationLink { TripsView() } label: { PlaceLabel("Trips", "suitcase.fill", nextTrip) }
+                    if store.snapshot?.cycle != nil || store.snapshot?.profile?.sex == "female" { NavigationLink { CycleView() } label: { PlaceLabel("Cycle", "drop.fill", store.snapshot?.cycle.map { $0.day.map { String(localized: "Day \($0)") } ?? "" } ?? String(localized: "Off")) } }
                 }
             }
             .navigationTitle("You")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .scrollDismissesKeyboard(.interactively)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { isSetting = true } label: { BarSymbol("gearshape") }.accessibilityLabel("Settings") } }
             .changes(.anything)
-            .asking("Start over?", store.snapshot?.cycle == nil ? "Your workouts, weight and sleep are kept." : "Your workouts, weight, sleep and cycle are kept.", isPresented: $startingOver, Choice("Erase my plan and setup", .destructive) { Task { await store.ask("reset") }; dismiss() }, .cancel)
-            .asking("Use another server?", "This one keeps everything it has. What it hasn’t received yet is lost.", isPresented: $leaving, Choice("Disconnect", .destructive) { store.unpair() }, .cancel)
         }
-        .asks($topic)
-        .over($startingFood) { if let profile = store.snapshot?.profile { FoodStart(profile: profile) } }
-    }
-
-    private func planAgain() {
-        Task { await store.ask("plan", ["reason": "They asked for something different."]) }
-        dismiss()
+        .overlay(alignment: .top) { Answers() }
+        .over($isSetting) { SettingsView() }
     }
 
     /// Staying as they are is nothing to say.
     private var aim: String { GoalCards.aims.first { $0.goal == store.snapshot?.profile?.goal && $0.goal != "maintain" }.map { String(localized: $0.name) } ?? "" }
-    private var nextRace: String {
-        guard let race = store.snapshot?.races?.first else { return store.plans(.food) ? aim : "" }
-        let days = Moment.days(from: store.now.day, to: race.day)
-        return days < 14 ? Format.day(race.day, today: store.now.day) : String(localized: "Race in \(Int((Double(days) / 7).rounded())) weeks")
+    private var nextGoal: String {
+        if let race = store.snapshot?.races?.first {
+            let days = Moment.days(from: store.now.day, to: race.day)
+            return days < 14 ? Format.day(race.day, today: store.now.day) : String(localized: "Race in \(Int((Double(days) / 7).rounded())) weeks")
+        }
+        if store.plans(.lift), let lift = store.snapshot?.liftGoals?.first(where: { $0.isDone != true }) { return "\(lift.name) \(Format.number(lift.weight)) \(lift.unit)" }
+        return store.plans(.food) ? aim : ""
     }
 
     private var nextTrip: String {
         guard let trip = store.snapshot?.trips?.first(where: { $0.back >= store.now.day }) else { return String(localized: "None") }
         return trip.leave <= store.now.day ? String(localized: "Until \(Format.day(trip.back, today: store.now.day, inSentence: true))") : Format.day(trip.leave, today: store.now.day)
-    }
-
-    private var directions: some View {
-        let app = MapApp.chosen(maps)
-        return Picker(selection: Binding(get: { app }, set: { maps = $0?.rawValue ?? "" })) {
-            Text("Ask").tag(MapApp?.none)
-            ForEach(MapApp.installed) { Text($0.name).tag(MapApp?.some($0)) }
-        } label: { Label("Directions", systemImage: "map") }
-    }
-
-    private func connection(_ name: LocalizedStringResource, _ symbol: String, _ state: String) -> some View {
-        LabeledContent { Text(state) } label: { Label { Text(name) } icon: { Image(systemName: symbol) } }
     }
 
     private func today(_ targets: Macros) -> some View {
@@ -207,133 +160,5 @@ private struct TrendRow: View {
         let low = isBars ? 0 : values.min() ?? 0, high = values.max() ?? 1
         let room = max((high - low) * 0.1, 0.5)
         return (isBars ? 0 : low - room)...(high + room)
-    }
-}
-
-// MARK: - Settings
-
-/// The same choice as in setup, to change at any time.
-private struct Parts: View {
-    let profile: Profile
-    /// Food takes a few answers first.
-    let startFood: () -> Void
-    let planAgain: () -> Void
-    @Environment(Store.self) private var store
-    /// To be sure of first, because something of theirs goes with it.
-    @State private var stopping: Part?
-
-    var body: some View {
-        Section {
-            ForEach(Part.allCases) { part in
-                PartToggle(part: part, isOn: Binding(get: { profile.plans(part) }, set: { turn(part, $0) }))
-                    .asking(part == .food ? "Stop planning food?" : "Stop planning runs?", part == .food ? "The meals and groceries planned for the days ahead go away." : "Your races go away too.", isPresented: Binding(get: { stopping == part }, set: { if !$0 { stopping = nil } }), Choice("Stop", .destructive) { set(part, false) }, .cancel)
-            }
-            if store.plans(.food) {
-                Button("Plan my food again", action: planAgain)
-                    .foregroundStyle(store.snapshot?.busy == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.quiet))
-                    .disabled(store.snapshot?.busy != nil)
-            }
-        } header: { Heading("What Cue plans").inList() }
-    }
-
-    private func turn(_ part: Part, _ isOn: Bool) {
-        if part == .food, isOn { startFood() }
-        else if !isOn, part == .food || (part == .run && store.snapshot?.races?.isEmpty == false) { stopping = part }
-        else { set(part, isOn) }
-    }
-
-    private func set(_ part: Part, _ isOn: Bool) {
-        Task {
-            switch part {
-            case .food, .sleep:
-                await store.ask("profile", ["off": (profile.off ?? []).filter { $0 != part } + (isOn ? [] : [part])])
-            case .lift, .run:
-                guard var goals = store.snapshot?.goals else { return }
-                if part == .lift { goals.liftsPerWeek = isOn ? 3 : 0 } else { goals.runsPerWeek = isOn ? 3 : 0 }
-                if part == .run, !isOn { goals.races = [] }
-                await store.ask("goals", goals)
-            }
-        }
-    }
-}
-
-private struct Routine: View {
-    let profile: Profile
-    @Environment(Store.self) private var store
-
-    private func bind<T: Encodable>(_ key: String, _ value: T) -> Binding<T> {
-        Binding(get: { value }, set: { new in Task { await store.ask("profile", [key: new]) } })
-    }
-
-    var body: some View {
-        Section {
-            WakePicker(time: bind("wake", profile.wake))
-            Picker("Sleep", selection: bind("sleepNeed", profile.sleepNeed)) {
-                ForEach(Array(Set(stride(from: 420, through: 570, by: 30)).union([profile.sleepNeed])).sorted(), id: \.self) { Text(Format.duration(Double($0))).tag($0) }
-            }
-            if profile.trains { TrainPicker(time: bind("train", profile.train)) }
-            if profile.plans(.food) {
-                Picker("Shopping day", selection: bind("shopDay", profile.shopDay)) {
-                    ForEach(0..<7, id: \.self) { Text(Calendar.current.standaloneWeekdaySymbols[$0].localizedCapitalized).tag($0) }
-                }
-            }
-        } header: { Heading("Routine").inList() }
-    }
-}
-
-/// What it learned about them, each to be put right where it stands. One that is emptied is forgotten.
-private struct Notes: View {
-    let remember: () -> Void
-    @Environment(Store.self) private var store
-    @State private var notes: [Note] = []
-    /// What is on its way to the server. Until it is there, what is here is newer.
-    @State private var sent: [String]?
-    @FocusState private var editing: UUID?
-
-    private struct Note: Identifiable { let id = UUID(); var text: String }
-    private var saved: [String] { store.snapshot?.profile?.notes ?? [] }
-
-    var body: some View {
-        Section {
-            ForEach($notes) { $note in
-                let isRead = editing != note.id && !note.text.isEmpty
-                TextField("Leave empty to forget", text: $note.text, axis: .vertical)
-                    // Until it is typed in it is read, with its lines as even as any other.
-                    .foregroundStyle(isRead ? AnyShapeStyle(.clear) : AnyShapeStyle(.primary))
-                    .background(alignment: .topLeading) { if isRead { Prose(note.text).accessibilityHidden(true) } }
-                    .focused($editing, equals: note.id)
-                    .submitLabel(.done)
-                    // Return is for being done with it, not for another line.
-                    .onChange(of: note.text) { _, new in
-                        guard new.contains("\n") else { return }
-                        note.text = new.replacingOccurrences(of: "\n", with: " ")
-                        editing = nil
-                    }
-                    .onChange(of: editing) { [id = note.id] old, _ in if old == id { save() } }
-                    .onDisappear { [id = note.id] in if editing == id { save() } }
-            }
-            .onDelete { at in notes.remove(atOffsets: at); save() }
-            Button("Add something", systemImage: "plus", action: remember).foregroundStyle(.tint)
-                .onChange(of: saved, initial: true) { show() }
-        } header: { Heading("What Cue remembers").inList() }
-    }
-
-    /// As the server has it, but never under their fingers.
-    private func show() {
-        guard editing == nil, sent == nil, notes.map(\.text) != saved else { return }
-        notes = saved.map { Note(text: $0) }
-    }
-
-    private func save() {
-        let new = notes.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        guard new != sent ?? saved else { return show() }
-        sent = new
-        Task {
-            await store.ask("profile", ["notes": new])
-            guard sent == new else { return }
-            sent = nil
-            // Also when it did not work: then it is as it was.
-            show()
-        }
     }
 }

@@ -15,8 +15,8 @@ struct SetupView: View {
     @State private var isTelling = false
     @State private var dictation = Dictation()
     @FocusState private var isFocused: Bool
-    /// The race that is open, from what it came to.
-    @State private var editing: Race?
+    /// The goal that is open, from what it came to.
+    @State private var editing: Aim?
 
     private enum Page { case parts, aim, about, train, eat, week, review }
 
@@ -272,6 +272,7 @@ struct PartToggle: View {
         Toggle(isOn: $isOn) {
             Label { Named(part.name, part.about) } icon: { Image(systemName: part.symbol).foregroundStyle(.quiet) }.labelStyle(RowLabelStyle())
         }
+        .toggleStyle(Switch())
     }
 }
 

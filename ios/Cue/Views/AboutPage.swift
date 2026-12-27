@@ -45,7 +45,7 @@ private struct ZipField: View {
     @Binding var zip: String
     var body: some View {
         LabeledContent("ZIP code") {
-            TextField("For your grocery store", text: $zip).textContentType(.postalCode).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing)
+            TextField("For your grocery store", text: $zip).textContentType(.postalCode).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing).foregroundStyle(.tint)
         }
     }
 }

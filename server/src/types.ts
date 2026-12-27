@@ -132,6 +132,9 @@ export type Trip = {
   home?: number;
 };
 
+/** A weight they want to lift one day, for so many reps. */
+export type LiftGoal = { name: string; weight: number; reps: number; unit: 'lb' | 'kg' };
+
 export type Race = {
   id: string;
   name: string;

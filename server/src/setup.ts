@@ -66,6 +66,10 @@ export async function setUp(form: SetupForm) {
     sex, birthYear, heightCm, weightKg, units, goal, aim, wake, train, zip, sleepNeed, restUntil: null, kcalOffset: 0, ...rest, liftsPerWeek, runsPerWeek,
     exerciseDays: form.exerciseDays, off: (['food', 'sleep'] as const).filter((x) => !parts.includes(x)),
   }));
+  // There to start from if they lift one day, and before their goals, which go by its names.
+  const start = program ? cleanProgram(program) : defaultProgram(units === 'imperial' ? 'lb' : 'kg');
+  set('program', get('profile')!.limits?.gentle ? { ...start, isSlow: true } : start);
+  if (gear) setGear(gear);
   // What they were shown and put right counts for more than a second reading.
   if (form.goals && isRead) {
     const goals = cleanGoals(form.goals);
@@ -80,10 +84,6 @@ export async function setUp(form: SetupForm) {
     news.unshift(words().clearance);
   }
   if (news.length) reply(news.join('\n\n'));
-  // There to start from if they lift one day.
-  const start = program ? cleanProgram(program) : defaultProgram(units === 'imperial' ? 'lb' : 'kg');
-  set('program', get('profile')!.limits?.gentle ? { ...start, isSlow: true } : start);
-  if (gear) setGear(gear);
   // The switch goes away when they change their sex back, but keeps what it was set to.
   if (form.cycle && sex === 'female') changeCycle({ on: true });
   weigh(today(), weightKg);

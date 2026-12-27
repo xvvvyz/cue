@@ -7,6 +7,7 @@ import { now } from './now.ts';
 import { addDays, monday, weeksTo } from './time.ts';
 import { ahead, outlook } from './races.ts';
 import { rewards } from './rewards.ts';
+import { liftGoals, towards } from './strength.ts';
 import { personOn, trips } from './trips.ts';
 
 /** Everything the phone shows, in one piece. It keeps the last one and works from it offline. */
@@ -16,7 +17,7 @@ export function state() {
   const base = {
     day, minute, ready: !!p && !!get('program'), ...current(), reply: get('reply'),
   };
-  if (!p) return { ...base, targets: null, bed: null, health: null, tasks: [], kitchen: [], trips: [], races: [], wake: null, trends: null, profile: null, program: null, deload: null, plan: null, rewards: null, cycle: null };
+  if (!p) return { ...base, targets: null, bed: null, health: null, tasks: [], kitchen: [], trips: [], races: [], liftGoals: [], wake: null, trends: null, profile: null, program: null, deload: null, plan: null, rewards: null, cycle: null };
   const health = healthSince(addDays(day, -31));
   const today = health.find((h) => h.day === day);
   const plan = get('plan');
@@ -31,6 +32,7 @@ export function state() {
     bed: bedtime(personOn(p, addDays(day, 1)), health, day),
     wake: personOn(p, day).wake,
     trips: trips().filter((t) => t.back >= day),
+    liftGoals: liftGoals().map((g) => towards(g, workouts, get('program'))),
     races: ahead(day).map((r) => ({ ...r, ...outlook(p, r, workouts, day) })),
     health: { sleepMinutes: today?.sleepMinutes ?? null, steps: today?.steps ?? null, readiness: readiness(p, health, day) },
     tasks: tasksBetween(addDays(day, -7), addDays(day, 6)),

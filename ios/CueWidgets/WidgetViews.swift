@@ -100,7 +100,7 @@ private struct Backdrop: View {
     let sky: Sky
 
     var body: some View {
-        let colors = sky.isDark ? [Color(sky.top), Color(sky.horizon).mix(with: Color(sky.accent), by: 0.3)] : [Color(sky.top).mix(with: .black, by: 0.24), Color(sky.accent)]
+        let colors = sky.isDark ? [Color(sky.top), Color(sky.horizon).mix(with: Color(sky.fill), by: 0.36)] : [Color(sky.top).mix(with: .black, by: 0.24), Color(sky.accent)]
         Rectangle().fill(.linearGradient(Gradient(colors: colors).colorSpace(.perceptual), startPoint: .top, endPoint: .bottom))
     }
 }

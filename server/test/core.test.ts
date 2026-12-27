@@ -2280,6 +2280,74 @@ describe('a race', async () => {
   });
 });
 
+describe('a weight to lift one day', async () => {
+  const G = await import('../src/goals.ts');
+  const S = await import('../src/strength.ts');
+  const { describePerson } = await import('../src/describe.ts');
+  const lifted = (day: string, weight: number, reps = [5, 5, 5], more = {}) => putWorkout({ id: day, day, kind: 'lift', name: 'Workout A', startedAt: Date.parse(`${day}T18:00:00Z`), endedAt: Date.parse(`${day}T19:00:00Z`), data: { unit: 'lb', exercises: [{ name: 'Squat', weight, target: 5, reps }], ...more } });
+  const reset = () => {
+    db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM workouts; DELETE FROM applied');
+    setSystemTime(new Date('2026-12-22T20:00:00Z'));
+    set('tz', 'America/Los_Angeles');
+    set('profile', person);
+    set('program', defaultProgram('lb'));
+  };
+  const squat = () => state().liftGoals.find((g) => g.name === 'Squat')!;
+  afterEach(() => { clock(); });
+
+  test('is kept by exercise, told to Claude, and leaves the program alone', () => {
+    reset();
+    const program = get('program');
+    apply([{ op: 'liftGoal', name: 'squat', weight: 315, reps: 1 }, { op: 'liftGoal', name: 'Bench', weight: 200, reps: 5 }]);
+    expect(S.liftGoals()).toEqual([{ name: 'Squat', weight: 315, reps: 1, unit: 'lb' }, { name: 'Bench Press', weight: 200, reps: 5, unit: 'lb' }]);
+    expect(describePerson(person, '2026-12-22')).toContain('Wants to lift: Squat 315 lb for 1 rep.');
+    expect(get('program')).toEqual(program);
+    // Another weight for the same one takes its place, and none at all drops it.
+    apply([{ op: 'liftGoal', name: 'Squat', weight: 335, reps: 1 }, { op: 'liftGoal', name: 'bench press', weight: 0, reps: 1 }]);
+    expect(S.liftGoals()).toEqual([{ name: 'Squat', weight: 335, reps: 1, unit: 'lb' }]);
+  });
+  test('goes by the names of the program, and only for the same exercise', () => {
+    reset();
+    const named = (name: string) => S.cleanLiftGoals([{ name, weight: 100 }], 'lb')[0]!.name;
+    expect(['bench', 'Barbell bench press', 'back squat', 'row', 'deadlift'].map(named)).toEqual(['Bench Press', 'Bench Press', 'Squat', 'Barbell Row', 'Deadlift']);
+    expect(['Front Squat', 'Romanian Deadlift', 'Incline Bench Press'].map(named)).toEqual(['Front Squat', 'Romanian Deadlift', 'Incline Bench Press']);
+    // Only a program can be without one: while setting up there is none yet.
+    expect(S.towards({ name: 'Front Squat', weight: 100, reps: 1, unit: 'lb' }, [], get('program')).isPlanned).toBe(false);
+    expect(S.towards({ name: 'Front Squat', weight: 100, reps: 1, unit: 'lb' }, [], null).isPlanned).toBe(true);
+  });
+  test('an older phone that does not know of them leaves them be', () => {
+    reset();
+    G.saveGoals(G.cleanGoals({ goal: 'gain', liftsPerWeek: 3, lifts: [{ name: 'Squat', weight: 315 }, { name: '', weight: 5 }, { name: 'Bench Press', weight: -1 }] }));
+    G.saveGoals(G.cleanGoals({ goal: 'lose', liftsPerWeek: 3 }));
+    expect(S.liftGoals()).toEqual([{ name: 'Squat', weight: 315, reps: 1, unit: 'lb' }]);
+    G.saveGoals(G.cleanGoals({ goal: 'lose', liftsPerWeek: 3, lifts: [] }));
+    expect(S.liftGoals()).toEqual([]);
+  });
+  test('says how near it is, and how long it still takes at this pace', () => {
+    reset();
+    S.putLiftGoal({ name: 'Squat', weight: 255, reps: 5 });
+    expect(squat()).toMatchObject({ now: null, days: null, isDone: false, isPlanned: true, points: [] });
+    lifted('2026-11-24', 195);
+    lifted('2026-12-01', 135, [5, 5, 5], { deload: true });
+    lifted('2026-12-08', 205);
+    expect(squat()).toMatchObject({ now: 205, days: null });
+    lifted('2026-12-22', 215);
+    // 20 lb in 28 days, and 40 to go.
+    expect(squat()).toMatchObject({ now: 215, days: 56, points: [{ value: 195 }, { value: 205 }, { value: 215 }] });
+    // More reps than asked for say as much as more weight, and fewer do not make it done.
+    lifted('2026-12-23', 240, [8]);
+    expect(squat()).toMatchObject({ days: 0, isDone: false });
+    lifted('2026-12-24', 255, [5]);
+    expect(squat()).toMatchObject({ days: null, isDone: true });
+  });
+  test('another unit than it was lifted in', () => {
+    reset();
+    lifted('2026-12-20', 220.46, [1]);
+    S.putLiftGoal({ name: 'Squat', weight: 140, reps: 1, unit: 'kg' });
+    expect(squat().now).toBe(100);
+  });
+});
+
 describe('learning to run', async () => {
   const { firstRun, firstRuns, walk, walksFirst } = await import('../src/training.ts');
   const ran = (meters: number, seconds: number) => ({ day: '2026-12-22', kind: 'run', data: { meters, seconds } }) as never;

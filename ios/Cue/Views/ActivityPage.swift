@@ -55,7 +55,7 @@ struct ActivityPage: View {
 extension Workouts.Entry {
     var symbol: String {
         switch type {
-        case "lift": "dumbbell"
+        case "lift": "dumbbell.fill"
         case "run": "figure.run"
         case "strength": "figure.strengthtraining.traditional"
         case "core": "figure.core.training"

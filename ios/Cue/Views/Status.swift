@@ -21,12 +21,7 @@ struct Status: View {
                     .glassEffect(.regular.interactive(), in: .capsule)
                 } else if let busy = store.snapshot?.busy {
                     Button(action: showProgress) {
-                        HStack(spacing: 10) {
-                            ProgressView().controlSize(.small)
-                            Text(busy.isPlanning ? String(localized: PlanSteps.names[busy.stage]) : busy.title).contentTransition(.opacity)
-                            if busy.isPlanning { Image(systemName: "chevron.right").font(.subheadline.weight(.bold)) }
-                        }
-                        .padding(.horizontal, 16).frame(height: 44)
+                        BusyLabel(busy: busy, isOpening: busy.isPlanning)
                     }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(busy.isPlanning), in: .capsule)
@@ -61,6 +56,22 @@ struct NewsCards: View {
     }
 }
 
+/// At the top of a sheet things are changed from: that Claude is at it, and then what it says.
+struct Answers: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if let busy = store.snapshot?.busy, store.news == nil {
+                BusyLabel(busy: busy).font(.subheadline.weight(.medium)).glassEffect(.regular, in: .capsule).transition(.blurReplace)
+            }
+            NewsCards()
+        }
+        .padding(.horizontal, .margin).padding(.top, 16)
+        .animation(.smooth, value: store.snapshot?.busy)
+    }
+}
+
 private struct NewsCard: View {
     let news: News
     let dismiss: () -> Void
@@ -77,16 +88,13 @@ private struct NewsCard: View {
     private var presence: Double { 1 - min(1, max(abs(offset.width) / size.width, -offset.height / (size.height + 60))) }
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(alignment: .firstLine, spacing: 12) {
-                Image(systemName: news.isError ? "exclamationmark.circle.fill" : "bubble.left.fill").font(.system(size: 17, weight: .medium)).foregroundStyle(.tint)
-                Prose(Format.times(news.text)).isFirstLine().frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Capsule().fill(.primary.opacity(0.2)).frame(width: 36, height: 5)
+        HStack(alignment: .firstLine, spacing: 12) {
+            Image(systemName: news.isError ? "exclamationmark.circle.fill" : "bubble.left.fill").font(.system(size: 17, weight: .medium)).foregroundStyle(.tint)
+            Prose(Format.times(news.text)).isFirstLine().frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.body)
         .multilineTextAlignment(.leading)
-        .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 8)
+        .padding(.horizontal, 18).padding(.vertical, 16)
         .fixedSize(horizontal: false, vertical: true)
         .contentShape(.rect(cornerRadius: 26))
         // Not glass: the arc would be read through the words.
@@ -132,6 +140,22 @@ private struct NewsCard: View {
             isLeaving = true
             if !reduceMotion { offset = end }
         } completion: { dismiss() }
+    }
+}
+
+/// What Claude is at.
+private struct BusyLabel: View {
+    let busy: Busy
+    /// Leads to how far along it is.
+    var isOpening = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small)
+            Text(busy.isPlanning ? String(localized: PlanSteps.names[busy.stage]) : busy.title).contentTransition(.opacity)
+            if isOpening { Image(systemName: "chevron.right").font(.subheadline.weight(.bold)) }
+        }
+        .padding(.horizontal, 16).frame(height: 44)
     }
 }
 

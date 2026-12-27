@@ -89,7 +89,7 @@ struct HistoryView: View {
         } else {
             Section {
                 Named("No workouts yet", "Apple Health brings in those from your watch.").padding(.vertical, 6)
-                NavigationLink { AppleHealthView() } label: { Label("Apple Health", systemImage: "heart") }
+                NavigationLink { AppleHealthView() } label: { PlaceLabel("Apple Health", "heart.fill") }
             }
         }
     }

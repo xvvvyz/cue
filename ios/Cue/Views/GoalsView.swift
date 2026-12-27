@@ -4,36 +4,37 @@ import SwiftUI
 extension Snapshot {
     /// What they are working toward, as it is now.
     var goals: Goals? {
-        profile.map { Goals(goal: $0.goal, races: races ?? [], liftsPerWeek: $0.liftsPerWeek, runsPerWeek: $0.runsPerWeek) }
+        profile.map { Goals(goal: $0.goal, races: races ?? [], lifts: liftGoals, liftsPerWeek: $0.liftsPerWeek, runsPerWeek: $0.runsPerWeek) }
     }
 }
 
 /// What the plan is for, and what it comes to. A change here changes the days ahead.
 struct GoalsView: View {
     @Environment(Store.self) private var store
-    @State private var topic: Topic?
-    @State private var editing: Race?
+    @State private var editing: Aim?
 
     private func change(_ new: Goals) { Task { await store.ask("goals", new) } }
 
     var body: some View {
         List {
             if let goals = store.snapshot?.goals {
-                GoalCards(goals: goals, parts: store.plans(.food) ? Set(Part.allCases) : [.lift, .run], imperial: store.isImperial, today: store.now.day, change: change, editing: $editing)
+                GoalCards(goals: goals, parts: store.plans(.food) ? Set(Part.allCases) : [.lift, .run], imperial: store.isImperial, today: store.now.day, program: store.snapshot?.program, change: change, editing: $editing)
             }
-            Section {
-                Button("Put it in your own words", systemImage: .tell) { topic = .goals }.foregroundStyle(.tint)
-            }
-            .listRowBackground(CardFill())
         }
         .cardList()
         .navigationTitle("Goals")
-        .asks($topic)
-        .edits($editing, in: store.snapshot?.goals, imperial: store.isImperial, change: change)
+        .changes(.goals)
+        .edits($editing, in: store.snapshot?.goals, imperial: store.isImperial, program: store.snapshot?.program, change: change)
     }
 }
 
-/// The races, then how the body should change and the days there are for it. Sections of a list:
+/// One thing they are working toward, to be put right.
+enum Aim: Identifiable {
+    case race(Race), lift(LiftGoal)
+    var id: String { switch self { case .race(let r): r.id; case .lift(let l): l.id } }
+}
+
+/// The races and the lifts, then how the body should change and the days there are for it. Sections of a list:
 /// setup shows them to be put right, and `GoalsView` whenever something changes.
 struct GoalCards: View {
     let goals: Goals
@@ -41,9 +42,11 @@ struct GoalCards: View {
     let parts: Set<Part>
     let imperial: Bool
     let today: String
+    /// Where the exercises to aim for come from.
+    var program: Program?
     let change: (Goals) -> Void
-    /// The race to open. The page around it does, with `edits`: from here each section would open one of its own.
-    @Binding var editing: Race?
+    /// The one to open. The page around it does, with `edits`: from here each section would open one of its own.
+    @Binding var editing: Aim?
 
     static let aims: [(goal: String, name: LocalizedStringResource)] = [("lose", "Lose fat"), ("recomp", "Lean and stronger"), ("maintain", "Stay as I am"), ("gain", "Gain muscle")]
 
@@ -55,7 +58,12 @@ struct GoalCards: View {
         Group {
             ForEach(goals.races) { race in
                 Section {
-                    Button { editing = race } label: { RaceCard(race: race, imperial: imperial, today: today) }.buttonStyle(.plain)
+                    Button { editing = .race(race) } label: { RaceCard(race: race, imperial: imperial, today: today) }.buttonStyle(.plain)
+                }
+            }
+            if parts.contains(.lift) {
+                ForEach(goals.lifts ?? []) { lift in
+                    Section { Button { editing = .lift(lift) } label: { LiftGoalCard(goal: lift) }.buttonStyle(.plain) }
                 }
             }
             Section {
@@ -67,10 +75,13 @@ struct GoalCards: View {
                 if parts.contains(.lift) { Picker("Lift", selection: bind(\.liftsPerWeek)) { days(6) } }
                 if parts.contains(.run) { Picker(LocalizedStringResource("goals.run", defaultValue: "Run"), selection: bind(\.runsPerWeek)) { days(7) } }
             }
-            if parts.contains(.run) {
+            let free = program?.free(for: goals) ?? []
+            if parts.contains(.run) || !free.isEmpty {
                 Section {
-                    Button(goals.races.isEmpty ? "Train for a race" : "Add another race", systemImage: "flag.checkered") { editing = blank }.foregroundStyle(.tint)
+                    if parts.contains(.run) { Button(goals.races.isEmpty ? "Train for a race" : "Add another race", systemImage: "plus") { editing = .race(blank) } }
+                    if let first = free.first, let unit = program?.unit { Button("Aim for a weight", systemImage: "plus") { editing = .lift(LiftGoal(name: first, weight: 0, reps: 1, unit: unit)) } }
                 }
+                .foregroundStyle(.tint)
             }
         }
         .listRowBackground(CardFill())
@@ -86,16 +97,38 @@ struct GoalCards: View {
     }
 }
 
+private extension Program {
+    /// The exercises done with weight that have no goal yet, in the order they come.
+    func free(for goals: Goals) -> [String] {
+        let names = workouts.flatMap(\.exercises).filter { $0.equipment != "bodyweight" && !$0.timed }.map(\.name)
+        return names.indices.filter { i in names.firstIndex(of: names[i]) == i && goals.lifts?.contains { $0.name == names[i] } != true }.map { names[$0] }
+    }
+}
+
 extension View {
-    /// Opens a race of these goals, or a new one, to be put right.
-    func edits(_ race: Binding<Race?>, in goals: Goals?, imperial: Bool, change: @escaping (Goals) -> Void) -> some View {
-        over(race) { race in
-            RaceForm(race: race, imperial: imperial, isNew: goals?.races.contains { $0.id == race.id } != true) { new in
-                guard var all = goals else { return }
-                all.races.removeAll { $0.id == race.id }
-                if let new { all.races.append(new) }
-                all.races.sort { $0.day < $1.day }
-                change(all)
+    /// Opens a race or a lift of these goals, or a new one, to be put right.
+    func edits(_ aim: Binding<Aim?>, in goals: Goals?, imperial: Bool, program: Program? = nil, change: @escaping (Goals) -> Void) -> some View {
+        over(aim) { aim in
+            switch aim {
+            case .race(let race):
+                RaceForm(race: race, imperial: imperial, isNew: goals?.races.contains { $0.id == race.id } != true) { new in
+                    guard var all = goals else { return }
+                    all.races.removeAll { $0.id == race.id }
+                    if let new { all.races.append(new) }
+                    all.races.sort { $0.day < $1.day }
+                    change(all)
+                }
+            case .lift(let lift):
+                let isNew = goals?.lifts?.contains { $0.id == lift.id } != true
+                LiftGoalForm(goal: lift, names: isNew ? goals.flatMap { program?.free(for: $0) } ?? [] : []) { new in
+                    guard var all = goals else { return }
+                    var lifts = all.lifts ?? []
+                    let place = lifts.firstIndex { $0.id == lift.id }
+                    if let place { lifts.remove(at: place) }
+                    if let new { lifts.insert(new, at: place ?? lifts.endIndex) }
+                    all.lifts = lifts
+                    change(all)
+                }
             }
         }
     }

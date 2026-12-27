@@ -23,9 +23,6 @@ struct KitchenView: View {
     var body: some View {
         let stock = store.kitchenStock
         CardList(isHeaded: !stock.isEmpty) {
-            if let busy = store.snapshot?.busy, !busy.isPlanning {
-                Section { Waiting(busy.kind == "receipt" ? busy.title : String(localized: "Updating your kitchen")) }
-            }
             if stock.isEmpty {
                 Section {
                     ForEach(ways, id: \.0) { way, name, symbol in Button(name, systemImage: symbol) { add(way) }.foregroundStyle(.tint) }

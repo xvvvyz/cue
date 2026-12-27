@@ -20,7 +20,7 @@ struct TripsView: View {
             Section {
                 if trips.isEmpty {
                     Prose("Meals, workouts, shopping and sleep fit around where you are.").padding(.vertical, 6)
-                    Button("Add a trip", systemImage: "suitcase") { editing = blank }.foregroundStyle(.tint)
+                    Button("Add a trip", systemImage: "plus") { editing = blank }.foregroundStyle(.tint)
                 }
                 ForEach(trips) { trip in
                     Button { editing = trip } label: {

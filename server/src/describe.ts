@@ -1,6 +1,7 @@
 import { age, goalOf } from './body.ts';
 import { get, pantry, type Stock } from './db.ts';
 import { describeRaces } from './goals.ts';
+import { describeLiftGoals } from './strength.ts';
 import { lotsOf, macrosOf, recipeOfPortion, restOf } from './kitchen.ts';
 import { plans, type Profile } from './types.ts';
 
@@ -11,6 +12,7 @@ export function describePerson(p: Profile, day: string) {
     `${age(p, day)}-year-old ${p.sex}, ${Math.round(p.heightCm)} cm${p.weightKg ? `, ${p.weightKg.toFixed(1)} kg` : ''}. Goal: ${{ lose: 'lose fat', recomp: 'lose fat slowly while gaining muscle', maintain: 'maintain', gain: 'gain muscle' }[goalOf(p, day)]}.`,
     ...(p.aim ? [`In their words: ${p.aim}`] : []),
     ...describeRaces(p.units, day).map((r) => `Training for: ${r}.`),
+    ...describeLiftGoals().map((l) => `Wants to lift: ${l}.`),
     `Lives in ZIP ${p.zip || '(not given)'}. Uses ${p.units} units.`,
     ...(plans(p, 'food') ? [
       `Stores: ${p.stores || 'no preference'}.`,

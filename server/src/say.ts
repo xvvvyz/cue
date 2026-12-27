@@ -5,7 +5,7 @@ import { targetsOn } from './body.ts';
 import { describeCycle, hear } from './cycle.ts';
 import { db, get, pantry, putTask, reply, set, setUndo, taskById, tasksBetween } from './db.ts';
 import { describeKitchen, describePerson } from './describe.ts';
-import { dropRace, putRace, RACE } from './goals.ts';
+import { dropRace, LIFT_GOAL, putRace, RACE } from './goals.ts';
 import { addMacros, consume, keep, macrosOf, recipeOfPortion } from './kitchen.ts';
 import { now, shoppingDay, today } from './now.ts';
 import { clamp } from './numbers.ts';
@@ -15,6 +15,7 @@ import { describeRewards } from './rewards.ts';
 import { bool, FOOD, INGREDIENT, list, MACROS, maybe, num, obj, pick, str } from './schema.ts';
 import { AHEAD } from './day.ts';
 import { resize } from './plan.ts';
+import { putLiftGoal } from './strength.ts';
 import { cookLess, layOut } from './tasks.ts';
 import { addDays, clock, daysBetween, WEEKDAYS, weekday } from './time.ts';
 import { dropTrip, putTrip, tripOn, trips, whyReplan } from './trips.ts';
@@ -52,6 +53,7 @@ const OP = {
     obj({ op: { const: 'cancelTrip' }, trip: { ...str, description: 'Its id.' } }),
     obj({ op: { const: 'race' }, race: { ...maybe(str), description: 'The id of the race this changes, or null for a new one.' }, ...RACE }),
     obj({ op: { const: 'cancelRace' }, race: { ...str, description: 'Its id.' } }),
+    obj({ op: { const: 'liftGoal' }, ...LIFT_GOAL, weight: { ...num, description: 'In the unit of the program. 0 drops the goal.' } }),
     obj({ op: { const: 'run' }, meters: num, seconds: num, day: { ...str, description: 'YYYY-MM-DD' }, treadmill: bool, incline: maybe(num), hr: { ...maybe(num), description: 'Average heart rate.' }, kcal: maybe(num) }),
     obj({ op: { const: 'rest' }, until: { ...maybe(str), description: 'Last day without training, YYYY-MM-DD, or null to start again.' } }),
     obj({ op: { const: 'period' }, what: { ...pick('started', 'ended', 'rough'), description: 'rough is cramps, or feeling bad with it, today.' }, day: { ...str, description: 'YYYY-MM-DD. For ended, the first day without bleeding.' } }),
@@ -72,6 +74,7 @@ type Op =
   | { op: 'profile'; change: Partial<Profile> & { workFrom?: string | null } } | { op: 'program'; program: RawProgram } | ({ op: 'gear' } & Parameters<typeof setGear>[0])
   | { op: 'deload'; on: boolean } | ({ op: 'trip' } & Omit<Trip, 'id'>) | { op: 'cancelTrip'; trip: string }
   | ({ op: 'race'; race: string | null } & Omit<Race, 'id'>) | { op: 'cancelRace'; race: string }
+  | { op: 'liftGoal'; name: string; weight: number; reps: number }
   | { op: 'run'; meters: number; seconds: number; day: string; treadmill: boolean; incline: number | null; hr: number | null; kcal: number | null }
   | { op: 'period'; what: 'started' | 'ended' | 'rough'; day: string }
   | { op: 'rest'; until: string | null } | { op: 'remember' | 'forget'; note: string } | { op: 'replan'; why: string } | { op: 'receipt' };
@@ -85,13 +88,13 @@ const SYSTEM = `You run someone's health app. The app already plans their meals,
 - They bought or found food: "stock", with the new total.
 - Sick or hurt: "rest" for a sensible number of days. A worrying symptom (dizzy, chest pain, a swollen joint after surgery): "rest" for 30 days, and say to stop training, to see a doctor and to tell you here when they may start again. Name no date. Low blood sugar: check it now, before every session, before driving and at bedtime. Under 70, 15 g of fast sugar, check again after 15 minutes and repeat while it is low, then eat, and no driving until they are well; under 90, eat first. Someone with them calls an ambulance if they faint or cannot swallow.
 - A lasting preference or fact: "remember", or the profile field it belongs in. A change that makes the coming meals wrong also needs "replan". Replanning takes minutes and changes the shopping, so use it only for that.
-- They do not want food or sleep planned any more: the profile's off. Lifting or running: 0 days a week. To have food planned again they turn it on in You, so say that.
+- They do not want food or sleep planned any more: the profile's off. Lifting or running: 0 days a week. To have food planned again they turn it on in Settings, under You, so say that.
 - All of the food is too much, or too little: the profile's kcalOffset, and "servings" for today. The app makes the meals after today smaller or bigger by itself.
 - News about their health that changes how much they should eat or how hard they can train (pregnant, breastfeeding, an eating disorder, a heart condition, a maximum from a doctor): the profile's limits, with "replan". If they ask to eat dangerously little, do not do it: say why, kindly, and that a doctor or a dietitian can help.
 - A different program, other sets (a pyramid, back-offs) or a new working weight: "program", with the whole program, changing only what they said. After one good set a weight goes up by two small steps at most.
 - The plates, dumbbells or bar they have, told or in a photo: "gear", with everything they have, also what you knew already. The app then loads only what they can put together, so leave the working weights alone. If they lack what an exercise needs, also "program", with one they can do instead. Back in a gym: "gear" with nulls.
 - Going away, or already there: "trip". It moves their meals to things they can order there, fits lifting to the gym there and holds the shopping until they are back, so no "replan" and no "rest". If they do not say when they are back, assume three nights and say so. Changed dates: "trip" again with the new ones; home early means back is today. Called off: "cancelTrip". Moved for good: the profile's zip.
-- A race to train for, or a change to one: "race", with everything about it. It builds their running up to that day and eases off before it. Called off: "cancelRace". What they want from training or for their body: the profile's goal and aim.
+- A race to train for, or a change to one: "race", with everything about it. It builds their running up to that day and eases off before it. Called off: "cancelRace". A weight they want to lift one day: "liftGoal", and leave the program as it is. What they want from training or for their body: the profile's goal and aim.
 - They ran, or show the screen of a treadmill: "run", with what it says. Work out what is missing from the pace or speed. It takes the place of the run planned that day, so no "done".
 - Training on another day than planned: "move", with the day. The days around it follow by themselves. Workouts keep the program's order: the first one still to do is always the next, so say that one's name.
 - Their period started or ended, or a rough day with it: "period". A rough day makes today’s training lighter by itself. Several periods they list: one "period" for each.
@@ -244,6 +247,7 @@ function carryOut(o: Op): string | null {
     case 'cancelTrip': return whyReplan(dropTrip(o.trip));
     case 'race': putRace({ ...o, id: o.race ?? undefined }); break;
     case 'cancelRace': dropRace(o.race); break;
+    case 'liftGoal': putLiftGoal(o); break;
     case 'run': ran(o); break;
     case 'period': hear(o.what, o.day); break;
     case 'rest': rest(o.until); break;

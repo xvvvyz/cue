@@ -977,6 +977,16 @@
         }
       }
     },
+    "%@ for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "A day counts when you train, or do most of your plan. One miss a week is fine, and so are sick days and trips." : {
       "localizations" : {
         "es" : {
@@ -993,6 +1003,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acerca de"
+          }
+        }
+      }
+    },
+    "About %lld weeks at this pace" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unas %lld semanas a este ritmo"
+          }
+        }
+      }
+    },
+    "About 1 week at this pace" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una semana a este ritmo"
           }
         }
       }
@@ -1103,6 +1133,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aceptar"
+          }
+        }
+      }
+    },
+    "Aim for a weight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proponerte un peso"
           }
         }
       }
@@ -2007,6 +2047,16 @@
         }
       }
     },
+    "Delete goal" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar meta"
+          }
+        }
+      }
+    },
     "Delete my cycle history" : {
       "localizations" : {
         "es" : {
@@ -2203,6 +2253,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Distancia"
+          }
+        }
+      }
+    },
+    "Do it once to see how near you are" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hazlo una vez para ver qué tan cerca estás"
           }
         }
       }
@@ -3487,6 +3547,16 @@
         }
       }
     },
+    "It’s not in your lifting program. Ask Cue to add it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está en tu programa de pesas. Pídele a Cue que lo agregue."
+          }
+        }
+      }
+    },
     "It’s off for every app. In Settings, go to Privacy & Security, then Location Services, and turn it on." : {
       "localizations" : {
         "es" : {
@@ -4184,6 +4254,16 @@
         }
       }
     },
+    "New lifting goal" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva meta de pesas"
+          }
+        }
+      }
+    },
     "New race" : {
       "localizations" : {
         "es" : {
@@ -4480,6 +4560,16 @@
         }
       }
     },
+    "Now about %@ %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy: unos %1$@ %2$@"
+          }
+        }
+      }
+    },
     "Now: %@." : {
       "localizations" : {
         "es" : {
@@ -4581,12 +4671,12 @@
         }
       }
     },
-    "On a paired phone, it’s in You → Devices → Add a phone. No phone? Run “bun src/pair.ts” on the server." : {
+    "On a paired phone, it’s in You → Settings → Devices → Add a phone. No phone? Run “bun src/pair.ts” on the server." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En un teléfono conectado, está en Tú → Dispositivos → Agregar un teléfono. ¿No tienes teléfono? Ejecuta “bun src/pair.ts” en el servidor."
+            "value" : "En un teléfono conectado, está en Tú → Ajustes → Dispositivos → Agregar un teléfono. ¿No tienes teléfono? Ejecuta “bun src/pair.ts” en el servidor."
           }
         }
       }
@@ -4992,16 +5082,6 @@
         }
       }
     },
-    "Put it in your own words" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dilo con tus palabras"
-          }
-        }
-      }
-    },
     "Putting it together" : {
       "localizations" : {
         "es" : {
@@ -5068,6 +5148,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leyendo tu recibo"
+          }
+        }
+      }
+    },
+    "Ready to try" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya puedes intentarlo"
           }
         }
       }
@@ -5470,6 +5560,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Series"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes"
           }
         }
       }
@@ -6774,16 +6874,6 @@
         }
       }
     },
-    "Updating your kitchen" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizando tu cocina"
-          }
-        }
-      }
-    },
     "Use another photo" : {
       "localizations" : {
         "es" : {
@@ -7342,6 +7432,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puedes importar una exportación de StrongLifts, Strong o Hevy, una hoja de cálculo, un PDF o una captura de pantalla."
+          }
+        }
+      }
+    },
+    "You did it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo lograste"
           }
         }
       }

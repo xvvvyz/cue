@@ -9,8 +9,8 @@ extension Store {
     var daylight: Daylight? { place.flatMap { Daylight(day: now.day, at: $0) } }
     var course: Course? { daylight.map { Course($0, wake: wake, bed: bed) } }
     var accent: Color { Color(sky.accent) }
-    /// The accent with white on it. After dark it is light enough to read as text, which is too light for that.
-    var fill: Color { sky.isDark ? accent.mix(with: .black, by: 0.24) : accent }
+    /// The accent with white on it.
+    var fill: Color { Color(sky.fill) }
 }
 
 // MARK: - Surfaces
@@ -284,6 +284,7 @@ extension View {
     func cardList(isHeaded: Bool = false) -> some View {
         listSectionSpacing(16)
             .labelStyle(RowLabelStyle())
+            .toggleStyle(Switch())
             .contentMargins(.top, isHeaded ? 0 : 12, for: .scrollContent)
             .environment(\.defaultMinListHeaderHeight, 0)
             .scrollContentBackground(.hidden)
@@ -536,12 +537,24 @@ extension View {
     }
 }
 
+/// The usual switch, dark enough for its white knob.
+struct Switch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View { Filled(configuration: configuration) }
+
+    private struct Filled: View {
+        let configuration: Configuration
+        @Environment(Store.self) private var store
+        var body: some View { Toggle(configuration).toggleStyle(.switch).tint(store.fill) }
+    }
+}
+
 /// A form in a sheet of its own: a cross to leave it as it was, and a tick to save.
 struct SheetForm<Content: View>: View {
     let title: String
     let canSave: Bool
     let save: () -> Void
     @ViewBuilder let content: Content
+    @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -553,7 +566,7 @@ struct SheetForm<Content: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { BarSymbol("xmark") }.accessibilityLabel("Close") }
-                    ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark", action: save).disabled(!canSave) }
+                    ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark", action: save).tint(store.fill).disabled(!canSave) }
                 }
         }
     }

@@ -10,6 +10,8 @@ struct Sky: Equatable {
     let top, horizon, ground: Color.Resolved
     /// The one colour things are pressed, ticked and measured in.
     let accent: Color.Resolved
+    /// The same, with white on it.
+    let fill: Color.Resolved
     let isDark: Bool
 
     init(minute: Int, daylight: Daylight) {
@@ -39,14 +41,26 @@ struct Sky: Equatable {
         top = Self.mix(a.colors[0], b.colors[0], f)
         horizon = Self.mix(a.colors[1], b.colors[1], f)
         ground = Self.mix(a.colors[2], b.colors[2], f)
-        accent = Self.mix(a.colors[3], b.colors[3], f)
         isDark = !daylight.isUp(minute)
+        let color = Self.mix(a.colors[3], b.colors[3], f)
+        // After dark words on a card have to be lighter than it is, and what has white on it darker.
+        accent = isDark ? color.mixed(with: 1, by: 0.42) : color
+        fill = isDark ? color.mixed(with: 0, by: 0.24) : color
     }
 
     private static func mix(_ a: UInt32, _ b: UInt32, _ f: Double) -> Color.Resolved {
         func part(_ c: UInt32, _ shift: UInt32) -> Double { Double((c >> shift) & 0xFF) / 255 }
         func at(_ shift: UInt32) -> Double { part(a, shift) + (part(b, shift) - part(a, shift)) * f }
         return Color(.sRGB, red: at(16), green: at(8), blue: at(0)).resolve(in: EnvironmentValues())
+    }
+}
+
+private extension Color.Resolved {
+    /// Toward white, which is 1, or black.
+    func mixed(with end: Float, by f: Float) -> Self {
+        // As the numbers of a colour are written, not as light adds up.
+        func part(_ c: Float) -> Float { c + (end - c) * f }
+        return .init(colorSpace: .sRGB, red: part(red), green: part(green), blue: part(blue))
     }
 }
 

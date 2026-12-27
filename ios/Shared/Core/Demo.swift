@@ -115,6 +115,7 @@ struct Demo: Codable, Equatable {
         case "goals":
             let new = try read(Goals.self)
             snapshot.races = new.races
+            snapshot.liftGoals = new.lifts
             snapshot.profile?.goal = new.goal
             snapshot.profile?.liftsPerWeek = new.liftsPerWeek
             snapshot.profile?.runsPerWeek = new.runsPerWeek

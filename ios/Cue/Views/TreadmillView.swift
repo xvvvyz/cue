@@ -85,7 +85,7 @@ struct TreadmillView: View {
     private func optional(_ name: LocalizedStringResource, _ value: Binding<Double?>, _ unit: String) -> some View {
         LabeledContent {
             HStack(spacing: 4) {
-                TextField("Optional", value: value, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
+                TextField("Optional", value: value, format: .number).foregroundStyle(.tint).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
                 if value.wrappedValue != nil { Text(unit).foregroundStyle(.quiet) }
             }
         } label: { Text(name) }
