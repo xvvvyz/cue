@@ -253,7 +253,7 @@ private struct PartsPage: View {
         QuestionPage(title: "What should Cue plan?", hint: "Turn off what you don’t need. You can turn it back on later.") {
             VStack(spacing: 0) {
                 ForEach(Part.allCases) { part in
-                    if part != Part.allCases.first { Divider().padding(.leading, 56) }
+                    if part != Part.allCases.first { Divider().padding(.leading, 56).padding(.trailing, 16) }
                     Toggle(isOn: Binding(get: { parts.contains(part) }, set: { isOn in
                         parts = Part.allCases.filter { $0 == part ? isOn : parts.contains($0) }
                     })) {

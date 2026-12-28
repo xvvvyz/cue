@@ -27,7 +27,7 @@ struct RunningView: View {
             } else if running == nil {
                 Section { Waiting("Getting your runs") }
             } else {
-                Section { Text("No runs yet").font(.headline).padding(.vertical, 6) }
+                Section { Text("No runs yet").font(.strong).padding(.vertical, 6) }
             }
         }
         .navigationTitle("Running")
@@ -95,7 +95,7 @@ struct RunPage: View {
             // Last, once there is no more to come above it.
             if isLoaded {
                 Button("Delete run", role: .destructive) { isDeleting = true }
-                    .font(.headline).foregroundStyle(.red).buttonStyle(.plain).frame(minHeight: 44).padding(.vertical, 20)
+                    .font(.strong).foregroundStyle(.red).buttonStyle(.plain).frame(minHeight: 44).padding(.vertical, 20)
             }
         }
         .containerBackground(.clear, for: .navigation)

@@ -84,35 +84,56 @@ extension CueTask {
         }
     }
 
-    /// Lines worth seeing without opening it: what goes in the bowl, what goes on the bar.
-    var glance: [Item] {
-        switch detail {
-        case .meal(let d): d.items.count > 1 || d.steps.isEmpty ? d.items : d.steps.map { Item(name: $0, amount: "") }
-        case .lift(let d): d.exercises.map { Item(name: $0.name, amount: d.amount($0)) }
-        case .simple(let steps): steps.map { Item(name: $0, amount: "") }
-        default: []
+    /// Lines worth seeing without opening it: what goes in the bowl, how the run goes. A workout and a stretch show their own.
+    func glance(imperial: Bool) -> [Item] {
+        func plain(_ steps: [String]) -> [Item] { steps.map { Item(name: $0, amount: "") } }
+        return switch detail {
+        case .meal(let d): d.items.count > 1 || d.steps.isEmpty ? d.items : plain(d.steps)
+        case .prep(let d): d.items.isEmpty ? plain(d.steps) : d.items
+        // All in one go there are no parts to it, only how to go about it.
+        case .run(let d): d.steps.count > 1 ? d.lines(imperial: imperial) : plain([d.cue].filter { !$0.isEmpty })
+        case .simple(let steps): plain(steps)
+        case .lift, .stretch, .shop, .weigh: []
         }
     }
 
-    /// What there is to see by opening it.
+    /// What there is to see by opening it, with some of those lines left out.
     func more(hidden: Int) -> LocalizedStringResource? {
         let isRecipe: Bool
         switch detail {
         case .meal(let d): if d.steps.isEmpty { return nil }; isRecipe = d.out != true
-        case .prep(let d): if d.steps.isEmpty { return nil }; isRecipe = true
-        case .lift, .run, .stretch: isRecipe = false
-        default: return nil
+        // With nothing to put in, its steps are on the card.
+        case .prep(let d): if d.steps.isEmpty || d.items.isEmpty && hidden == 0 { return nil }; isRecipe = true
+        // How it went.
+        case .run: if status != .done { return nil }; isRecipe = false
+        case .lift, .stretch, .shop, .weigh, .simple: return nil
         }
         if hidden > 0 { return isRecipe ? "\(hidden) more, and the recipe" : "\(hidden) more, and the details" }
         return isRecipe ? "Recipe" : "Details"
     }
 
+    /// Whether there is anything to it that is not on its card.
+    var hasPage: Bool {
+        switch detail {
+        case .shop, .weigh: true
+        default: more(hidden: 0) != nil
+        }
+    }
+
+    /// Something to start and go through on a screen of its own.
+    var isSession: Bool {
+        switch detail {
+        case .lift, .run, .stretch: true
+        default: false
+        }
+    }
+
     /// Done with one tap, as opposed to something to open and go through.
     var isQuick: Bool {
         switch detail {
-        case .shop, .weigh, .lift, .run, .stretch: false
+        case .shop, .weigh: false
         case .prep: minutes <= 5
-        default: true
+        default: !isSession
         }
     }
 }

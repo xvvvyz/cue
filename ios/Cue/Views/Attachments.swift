@@ -67,9 +67,9 @@ struct AttachButton: View {
         } label: {
             Group {
                 if let title {
-                    Label(title, systemImage: takesFiles ? "paperclip" : "camera.fill").font(.headline).padding(.horizontal, 18).frame(height: 48)
+                    Label(title, systemImage: takesFiles ? "paperclip" : "camera.fill").font(.strong).padding(.horizontal, 18).frame(height: 48)
                 } else {
-                    Image(systemName: "plus").font(.system(size: 18, weight: .medium)).frame(width: 48, height: 48)
+                    Image(systemName: "plus").font(.system(size: 18, weight: .regular)).frame(width: 48, height: 48)
                 }
             }
             .contentShape(.capsule)
@@ -102,10 +102,10 @@ struct AttachmentStrip: View {
             ForEach(attached.files) { file in
                 HStack(spacing: 10) {
                     Image(systemName: "doc.text.fill").foregroundStyle(.tint)
-                    Text(file.name).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                    Text(file.name).font(.body.weight(.regular)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
                     Button { withAnimation(.smooth) { attached.files.removeAll { $0.id == file.id } } } label: {
-                        Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 44, height: 44).contentShape(.rect)
+                        Image(systemName: "xmark").font(.subheadline.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Remove \(file.name)")

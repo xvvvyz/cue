@@ -99,7 +99,7 @@ struct StretchView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(part.hold + 1) of \(holds.count)")
-            Text(Format.timer(remaining.rounded(.up))).font(.headline).monospacedDigit().fixedSize()
+            Text(Format.timer(remaining.rounded(.up))).font(.strong).monospacedDigit().fixedSize()
         }
     }
 
@@ -107,11 +107,11 @@ struct StretchView: View {
     private var clock: some View {
         Dial(share: isMoving ? 1 - share : share, isFaint: isMoving, every: 0.1) {
             Text(isMoving ? String(localized: "Get set") : "\(Int(left.rounded(.up)))")
-                .numeral(isMoving ? 34 : 92, .bold)
+                .numeral(isMoving ? 34 : 92, .semibold)
                 .contentTransition(.numericText(countsDown: true))
                 .animation(.snappy, value: Int(left.rounded(.up)))
             if let side = part.side {
-                Text(side == 0 ? "First side" : "Other side").font(.headline).foregroundStyle(.quiet).contentTransition(.opacity)
+                Text(side == 0 ? "First side" : "Other side").font(.strong).foregroundStyle(.quiet).contentTransition(.opacity)
             }
         }
     }

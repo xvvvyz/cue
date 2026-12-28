@@ -25,7 +25,9 @@ struct Hero: View {
 
     private func content(_ focus: Focus) -> some View {
         let task = focus.task
-        let lines = task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance
+        let lines = task.isSession ? [] : task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance(imperial: store.isImperial)
+        // One more line is shown rather than saying there is one more.
+        let count = lines.count == 5 ? 5 : min(4, lines.count)
         return VStack(alignment: .leading, spacing: 0) {
             if let when = when(focus) {
                 HStack(spacing: 7) {
@@ -38,25 +40,12 @@ struct Hero: View {
             if !task.summary.isEmpty {
                 Prose(task.summary).foregroundStyle(.quiet).underTitle()
             }
-            if !lines.isEmpty {
-                // One more line is shown rather than saying there is one more.
-                ItemList(items: Array(lines.prefix(lines.count == 5 ? 5 : 4))).padding(.top, 20)
-            }
-            if let more = task.more(hidden: lines.count > 5 ? lines.count - 4 : 0) {
-                Button { open(task) } label: {
-                    HStack(spacing: 4) {
-                        Text(more)
-                        Image(systemName: "chevron.right").imageScale(.small)
-                    }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(store.accent)
-                    .frame(minHeight: 44).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 6).padding(.bottom, -14)
-            }
+            // What is started from here is here in full.
+            if task.isSession { SessionParts(task: task).padding(.top, 20) } else if !lines.isEmpty { ItemList(items: Array(lines.prefix(count))).padding(.top, 20) }
+            if let more = task.more(hidden: lines.count - count) { CardLink(more, leads: true) { open(task) } }
         }
         .contentShape(.rect)
-        .onTapGesture { open(task) }
+        .onTapGesture { if task.hasPage { open(task) } }
     }
 
     /// Nothing once it is time: the clock says that.

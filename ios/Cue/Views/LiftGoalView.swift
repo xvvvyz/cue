@@ -8,7 +8,7 @@ struct LiftGoalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Prose(goal.name).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                Prose(goal.name).font(.strong).frame(maxWidth: .infinity, alignment: .leading)
                 Chevron()
             }
             Amount(Format.number(goal.weight), "\(goal.unit) for \(Format.reps(goal.reps))").padding(.top, 4)

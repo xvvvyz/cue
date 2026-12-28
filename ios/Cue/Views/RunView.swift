@@ -6,11 +6,11 @@ import SwiftUI
 struct RunView: View {
     let task: CueTask?
     let detail: RunDetail?
-    /// Starts the clock right away.
-    var onTreadmill = false
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var tracker = RunTracker()
+    /// Where it will be, until it is started.
+    @State private var onTreadmill = false
     @State private var finished: RunResult?
     @State private var honors: RunHonors?
     @State private var throwingAway = false
@@ -21,7 +21,7 @@ struct RunView: View {
 
     var body: some View {
         ZStack {
-            if finished == nil, !onTreadmill, !tracker.isOnTreadmill { around }
+            if finished == nil, !tracker.isOnTreadmill { around }
             if let finished {
                 summary(finished).transition(.blurReplace)
             } else if let recorder = tracker.recorder {
@@ -31,7 +31,7 @@ struct RunView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: tracker.haptic)
-        .onAppear { if onTreadmill, tracker.recorder == nil { startTreadmill() } else { tracker.warmUp(imperial: imperial) } }
+        .onAppear { tracker.warmUp(imperial: imperial) }
         // It is looked at from a stride away, and is not in a pocket.
         .staysOn(tracker.isOnTreadmill)
         .over($timed) { timed in TreadmillView(task: planned, timed: timed) { tracker.stop(); dismiss() } }
@@ -57,8 +57,8 @@ struct RunView: View {
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0.05), .init(color: .black, location: 0.2), .init(color: .black, location: 0.68), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
         }
         .ignoresSafeArea()
-        .opacity(tracker.signal == .good ? 1 : 0)
-        .animation(.smooth(duration: 0.8), value: tracker.signal == .good)
+        .opacity(signal == .good ? 1 : 0)
+        .animation(.smooth(duration: 0.8), value: signal == .good)
         .accessibilityHidden(true)
     }
 
@@ -71,28 +71,34 @@ struct RunView: View {
             Prose(task?.title ?? String(localized: "Run")).display()
             if let detail {
                 if detail.steps.count > 1 {
-                    ItemList(items: detail.lines(imperial: imperial), isRuled: true).padding(.horizontal, 16).padding(.vertical, 2).card().padding(.top, 16)
+                    ItemList(items: detail.lines(imperial: imperial), isRuled: true).padding(.horizontal, 16).padding(.vertical, 2).card().padding(.top, 20)
                 } else {
                     // The title has said what it is, so this is only how far and how.
                     Prose(Format.sentences([detail.length(imperial: imperial), detail.cue])).underTitle()
                 }
             }
-            Prose(signal).overButton().padding(.top, 40)
+            Switcher(options: [(false, "Outside"), (true, "Treadmill")], value: $onTreadmill).padding(.top, 28)
+            Prose(advice).overButton().padding(.top, 28)
             Group {
-                if tracker.signal == .denied { LocationButton { Text("Turn on location") } } else if tracker.signal == .vague { LocationButton { Text("Turn on precise location") } } else {
-                    Button("Start") { withAnimation(.smooth) { tracker.begin(task: task, detail: detail, imperial: imperial) } }
+                switch signal {
+                case .denied: LocationButton { Text("Turn on location") }
+                case .vague: LocationButton { Text("Turn on precise location") }
+                default: Button("Start") { withAnimation(.smooth) { tracker.begin(task: task, detail: detail, onTreadmill: onTreadmill, imperial: imperial) } }
                 }
             }
             .buttonStyle(.primary)
-            Button("Start on a treadmill") { withAnimation(.smooth) { startTreadmill() } }.buttonStyle(.primary(isSolid: false)).padding(.top, 12)
         }
         .padding(.horizontal, .margin)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var signal: LocalizedStringResource {
-        switch tracker.signal {
+    /// Nothing on a treadmill, where it does not matter.
+    private var signal: RunTracker.Signal? { onTreadmill ? nil : tracker.signal }
+
+    private var advice: LocalizedStringResource {
+        switch signal {
+        case nil: "Add the treadmill’s numbers when you finish."
         case .denied: "Cue needs your location to measure a run."
         case .vague: "Cue needs your precise location to measure a run."
         case .waiting: "Finding you"
@@ -101,8 +107,6 @@ struct RunView: View {
     }
 
     // MARK: During
-
-    private func startTreadmill() { tracker.begin(task: task, detail: detail, onTreadmill: true, imperial: imperial) }
 
     private func running(_ r: RunRecorder) -> some View {
         let now = tracker.now
@@ -115,7 +119,7 @@ struct RunView: View {
                 Spacer()
                 HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: unit, 8)) {
                     Text(Format.distance(r.meters, imperial: imperial))
-                        .numeral(108, .bold)
+                        .numeral(108, .semibold)
                         .contentTransition(.numericText(value: r.meters))
                         .animation(.smooth, value: Int(r.meters / 10))
                     Text(unit).numeral(34)
@@ -152,7 +156,7 @@ struct RunView: View {
         return VStack(alignment: .leading, spacing: 4) {
             if let step = r.step {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(step.label).font(.headline)
+                    Text(step.label).font(.strong)
                     Spacer()
                     Text(left.seconds.map { Format.timer($0.rounded(.up)) } ?? left.meters.map { Format.length($0, imperial: imperial) } ?? "")
                         .figure().foregroundStyle(.tint)
@@ -162,7 +166,7 @@ struct RunView: View {
                     Text("Then \(r.steps[r.stepIndex + 1].label.lowercased())").foregroundStyle(.quiet).padding(.top, 6)
                 }
             } else {
-                Text("That’s the run").font(.headline)
+                Text("That’s the run").font(.strong)
             }
         }
         .padding(18)

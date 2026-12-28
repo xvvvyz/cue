@@ -30,7 +30,7 @@ struct NowView: View {
     }
 
     enum Session: Identifiable {
-        case lift(CueTask, LiftDetail), run(CueTask?, RunDetail?, onTreadmill: Bool = false), stretch(CueTask, StretchDetail)
+        case lift(CueTask, LiftDetail), run(CueTask?, RunDetail?), stretch(CueTask, StretchDetail)
         var id: String {
             switch self {
             case .lift(let t, _), .stretch(let t, _): t.id
@@ -54,7 +54,7 @@ struct NowView: View {
                 Hero(focus: shown, isLooking: looking != nil) { sheet = .task($0) }
                     .padding(.horizontal, .margin).padding(.top, 24)
                 VStack(alignment: .leading, spacing: 30) {
-                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: { sheet = .task($0) }, done: done) }
+                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: show, done: done) }
                 }
                 .padding(.horizontal, .margin)
                 .padding(.bottom, 24)
@@ -87,7 +87,7 @@ struct NowView: View {
             Group {
                 switch session {
                 case .lift(let task, let detail): LiftView(task: task, detail: detail).staysOn()
-                case .run(let task, let detail, let onTreadmill): RunView(task: task, detail: detail, onTreadmill: onTreadmill)
+                case .run(let task, let detail): RunView(task: task, detail: detail)
                 case .stretch(let task, let detail): StretchView(task: task, detail: detail).staysOn()
                 }
             }
@@ -171,6 +171,18 @@ struct NowView: View {
         .animation(.smooth(duration: 0.3), value: looking == nil)
     }
 
+    /// Something from the list: a page of its own if there is more to it than fits its card, and otherwise the card.
+    private func show(_ task: CueTask) {
+        if task.hasPage { sheet = .task(task); return }
+        if task.id == store.focus?.task.id { return toNow() }
+        withAnimation(.smooth(duration: 0.5)) {
+            looking = task.id
+            // The sun goes there too, on its own day.
+            store.glance = task.day == store.now.day ? task.minute : nil
+            position.scrollTo(edge: .top)
+        }
+    }
+
     private func toNow() {
         withAnimation(.smooth(duration: 0.5)) {
             looking = nil
@@ -186,19 +198,15 @@ struct NowView: View {
         guard session == nil else { return }
         toNow()
         if id == "say" { sheet = .say; return }
-        if id == store.focus?.task.id { sheet = nil } else if let task = store.tasks.first(where: { $0.id == id }) { sheet = .task(task) }
+        sheet = nil
+        if id != store.focus?.task.id, let task = store.tasks.first(where: { $0.id == id }) { show(task) }
     }
 
     // MARK: Doing
 
     /// The main button. Quick things are done at once; the rest open what they need.
     private func press(_ task: CueTask) {
-        switch task.detail {
-        case .shop, .weigh: sheet = .task(task)
-        case .prep where task.minutes > 5: sheet = .task(task)
-        case .lift, .run, .stretch: start(task)
-        default: done(task)
-        }
+        if task.isSession { start(task) } else if task.isQuick { done(task) } else { sheet = .task(task) }
     }
 
     private func done(_ task: CueTask) {
@@ -223,10 +231,10 @@ struct NowView: View {
         if looking != nil { toNow() }
     }
 
-    private func start(_ task: CueTask, onTreadmill: Bool = false) {
+    private func start(_ task: CueTask) {
         let next: Session? = switch task.detail {
         case .lift(let d) where !d.exercises.isEmpty: .lift(task, d)
-        case .run(let d): .run(task, d, onTreadmill: onTreadmill)
+        case .run(let d): .run(task, d)
         case .stretch(let d) where !d.holds.isEmpty: .stretch(task, d)
         default: nil
         }

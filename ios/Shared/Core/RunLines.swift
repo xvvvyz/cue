@@ -25,31 +25,3 @@ extension RunDetail {
         return out
     }
 }
-
-extension CueTask {
-    /// The race a long run is there for.
-    func leadsTo(_ races: [Race]?) -> Race? {
-        guard case .run(let d) = detail, d.run == "long" else { return nil }
-        return races?.first { Moment.days(from: day, to: $0.day) > 3 }
-    }
-
-    /// What the note of a run has besides its numbers, for a page that shows those: "check your sugar first".
-    func remarks(races: [Race]?) -> String {
-        var parts = note.components(separatedBy: " · ")
-        // One that was made easier only says why.
-        guard parts.count > 1 else { return note }
-        parts.removeFirst(2)
-        // The last is how far off the race is.
-        if !parts.isEmpty, leadsTo(races) != nil { parts.removeLast() }
-        let line = parts.joined(separator: ", ")
-        return line.prefix(1).uppercased() + line.dropFirst()
-    }
-}
-
-extension [CueTask] {
-    /// The runs of the same week as this one, in order.
-    func runs(inWeekOf task: CueTask) -> [CueTask] {
-        let week = Moment.week(of: task.day)
-        return filter { $0.kind == task.kind && ($0.id == task.id || $0.status != .skipped) && Moment.week(of: $0.day) == week }.sorted { $0.day < $1.day }
-    }
-}

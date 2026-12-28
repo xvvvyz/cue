@@ -460,16 +460,6 @@
         }
       }
     },
-    "%lld sets of %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld series de %2$@"
-          }
-        }
-      }
-    },
     "%llds each side" : {
       "localizations" : {
         "es" : {
@@ -715,16 +705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 carrera"
-          }
-        }
-      }
-    },
-    "1 set of %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 serie de %@"
           }
         }
       }
@@ -1075,6 +1055,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agregar algo"
+          }
+        }
+      }
+    },
+    "Add the treadmill’s numbers when you finish." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anota lo que marque la caminadora al terminar."
           }
         }
       }
@@ -2465,16 +2455,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ejercicio"
-          }
-        }
-      }
-    },
-    "Exercises" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ejercicios"
           }
         }
       }
@@ -4783,6 +4763,16 @@
         }
       }
     },
+    "Outside" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afuera"
+          }
+        }
+      }
+    },
     "Pace" : {
       "localizations" : {
         "es" : {
@@ -5796,16 +5786,6 @@
         }
       }
     },
-    "Start on a treadmill" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empezar en caminadora"
-          }
-        }
-      }
-    },
     "Start over" : {
       "localizations" : {
         "es" : {
@@ -6186,16 +6166,6 @@
         }
       }
     },
-    "That week" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esa semana"
-          }
-        }
-      }
-    },
     "That’s the run" : {
       "localizations" : {
         "es" : {
@@ -6362,16 +6332,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este conserva todo lo que tiene. Lo que aún no ha recibido se pierde."
-          }
-        }
-      }
-    },
-    "This week" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta semana"
           }
         }
       }
@@ -6592,6 +6552,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrenamiento"
+          }
+        }
+      }
+    },
+    "Treadmill" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caminadora"
           }
         }
       }
@@ -7182,6 +7152,16 @@
         }
       }
     },
+    "Where" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dónde"
+          }
+        }
+      }
+    },
     "Where is your Cue server?" : {
       "localizations" : {
         "es" : {
@@ -7402,12 +7382,12 @@
         }
       }
     },
-    "Your meals, how your recovery is read and what the scale says then take your cycle into account." : {
+    "Your meals, recovery and weight then take your cycle into account." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Así, tus comidas, la lectura de tu recuperación y lo que dice la báscula toman en cuenta tu ciclo."
+            "value" : "Así, tus comidas, tu recuperación y tu peso toman en cuenta tu ciclo."
           }
         }
       }

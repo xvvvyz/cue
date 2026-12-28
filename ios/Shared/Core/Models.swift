@@ -343,14 +343,6 @@ extension SetScheme {
         let isMixed = groups.contains { $0.count > 1 }
         return groups.map { isMixed ? "\($0.count)×\($0.reps)" : $0.reps }.joined(separator: ", ") + (timed ? "s" : "")
     }
-
-    /// "5 sets of 5", "3 sets of 8–12", "3 sets of 60s", or "4 sets of 8, 5, 3, 3".
-    var inWords: String {
-        let each = work?.map(\.said) ?? []
-        let usual = each.first ?? "\(reps)" + (repsMax.map { "–\($0)" } ?? "")
-        let all = (Set(each).count > 1 ? each.joined(separator: ", ") : usual) + (timed ? "s" : "")
-        return Format.count(sets, "1 set of \(all)", "\(sets) sets of \(all)")
-    }
 }
 
 struct Exercise: Codable, Equatable, SetScheme {
@@ -493,13 +485,6 @@ struct LiftDetail: Codable, Equatable {
     var deload: Bool?
     /// As it was, where they changed it for the day.
     var planned: [Entry]?
-
-    /// "225lb", or "95–135lb" where the sets differ.
-    func weight(_ e: Entry, _ rack: Rack) -> String? {
-        let all = e.each(rack).map(\.weight)
-        guard let least = all.min(), let most = all.max(), most > 0 else { return nil }
-        return (least < most ? "\(Format.number(least))–" : "") + Format.amount(most, unit)
-    }
 
     /// "5×5  225lb", by the heaviest set.
     func amount(_ e: Entry) -> String {

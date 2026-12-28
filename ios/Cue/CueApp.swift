@@ -7,6 +7,9 @@ struct CueApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        // The titles of pages, as the app sets its own.
+        UINavigationBar.appearance().titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .medium))]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 34, weight: .semibold), maximumPointSize: 48)]
         Notifications.shared.setUp()
         AppleHealth.shared.watch()
         DoneIntent.collect = { await Store.shared.collect() }

@@ -272,21 +272,6 @@ struct Track {
     #expect(r.step == nil)
 }
 
-@Test func saysOfARunWhatItsPageDoesNot() {
-    func task(_ day: String, _ run: String, _ note: String, _ status: CueTask.Status = .todo) -> CueTask {
-        CueTask(id: "\(day):run", day: day, minute: 990, until: 1300, minutes: 20, kind: "run", title: run, note: note, detail: .run(.init(run: run, meters: 3000, steps: [])), status: status, doneAt: nil)
-    }
-    let race = Race(id: "a", name: "Half", day: "2027-07-04", start: 480, meters: 21_097, target: nil, sure: true)
-    let long = task("2026-12-27", "long", "2 mi · about 20 min · check your sugar first · 27 weeks to go")
-    #expect(long.remarks(races: [race]) == "Check your sugar first")
-    #expect(task("2026-12-27", "long", "2 mi · about 20 min · 27 weeks to go").remarks(races: [race]).isEmpty)
-    #expect(task("2026-12-24", "easy", "2 mi · about 20 min").remarks(races: [race]).isEmpty)
-    #expect(task("2026-12-24", "easy", "Moved from a hard run. You slept 4 h, so keep it easy.").remarks(races: nil).hasPrefix("Moved"))
-    // Monday to Sunday, without the one skipped.
-    let all = [long, task("2026-12-28", "easy", ""), task("2026-12-21", "easy", "", .done), task("2026-12-23", "easy", "", .skipped), task("2026-12-20", "easy", "")]
-    #expect(all.runs(inWeekOf: long).map(\.day) == ["2026-12-21", "2026-12-27"])
-}
-
 @Test func keepsTimeWithoutAPosition() {
     func step(_ s: Double?, _ m: Double? = nil) -> RunDetail.Step { .init(kind: "hard", label: "", seconds: s, meters: m, cue: "") }
     let start = Date(timeIntervalSince1970: 1_000_000)
@@ -348,7 +333,7 @@ struct Track {
     let squat = d.exercises[0], row = d.exercises[2]
     let light = after(("Squat", Tweak(gone: true)), ("Bench", Tweak(sets: same(115, 6, 4))), ("Bench", Tweak(sets: same(135, 6, 3))))
     #expect(light?.exercises.map(\.name) == ["Bench", "Row"] && light?.planned == d.exercises)
-    #expect(light?.exercises[0].inWords == "3 sets of 6" && d.weight(squat, rack) == "225lb" && light?.exercises[0].warmups == rack.warmups(to: 135))
+    #expect(light?.exercises[0].scheme == "3×6" && light?.exercises[0].warmups == rack.warmups(to: 135))
     // An empty field is no weight, and the same numbers are no change. What is typed is what can be loaded.
     #expect(squat.change(to: same(0, 5, 5), rack: rack) == nil && squat.change(to: same(225, 0, 5), rack: rack) == nil && squat.change(to: [], rack: rack) == nil)
     #expect(squat.change(to: same(225, 5, 5), rack: rack) == nil && squat.change(to: same(226, 5, 5), rack: rack) == nil)
@@ -364,7 +349,7 @@ struct Track {
     #expect(row.each(rack) == [LiftSet(weight: 110, reps: 5), LiftSet(weight: 135, reps: 3)])
     let own = [LiftSet(weight: 95, reps: 8), LiftSet(weight: 115, reps: 5), LiftSet(weight: 140, reps: 3)]
     let mixed = after(("Squat", Tweak(sets: own)))!.exercises[0]
-    #expect(mixed.each(rack) == own && mixed.weight == 140 && mixed.inWords == "3 sets of 8, 5, 3" && d.weight(mixed, rack) == "95–140lb" && mixed.warmups == rack.warmups(to: 95))
+    #expect(mixed.each(rack) == own && mixed.weight == 140 && mixed.scheme == "8, 5, 3" && mixed.warmups == rack.warmups(to: 95))
     #expect(mixed.loads(at: 70, rack)?.last == 70 && mixed.loads(at: 70, rack)?.first == 50)
     #expect(after(("Row", Tweak(sets: own)), ("Row", Tweak(sets: row.each(rack))))?.exercises[2].work == row.work)
     #expect(after(("Squat", Tweak(sets: same(95, 5, 5))), (nil, nil)) == d)

@@ -107,7 +107,7 @@ private struct Display: ViewModifier {
 
     func body(content: Content) -> some View {
         let size = min(scaled, 48)
-        content.font(.system(size: size, weight: .bold)).tracking(-size * 0.014).lineHeight(.multiple(factor: 1.06)).textRenderer(Tails(room: size * 0.3))
+        content.font(.system(size: size, weight: .semibold)).tracking(-size * 0.014).lineHeight(.multiple(factor: 1.06)).textRenderer(Tails(room: size * 0.3))
     }
 }
 
@@ -141,10 +141,10 @@ extension View {
     /// The line below a title. Further from it than the title's own lines are from each other.
     func underTitle() -> some View { padding(.top, 9) }
     /// The small line above one, as far from its letters as the line below.
-    func overTitle() -> some View { font(.subheadline.weight(.semibold)).padding(.bottom, 2) }
-    func numeral(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> some View { modifier(Numeral(size, weight)) }
+    func overTitle() -> some View { font(.subheadline.weight(.medium)).padding(.bottom, 2) }
+    func numeral(_ size: CGFloat, _ weight: Font.Weight = .medium) -> some View { modifier(Numeral(size, weight)) }
     /// A number among words: what a row or a column comes to.
-    func figure() -> some View { font(.system(.body, design: .rounded, weight: .bold)).monospacedDigit() }
+    func figure() -> some View { font(.system(.body, design: .rounded, weight: .semibold)).monospacedDigit() }
 }
 
 extension CGFloat {
@@ -254,7 +254,7 @@ struct StepNumber: View {
     init(_ number: Int) { self.number = number }
 
     var body: some View {
-        Text("\(number)").font(.system(.subheadline, design: .rounded, weight: .bold)).monospacedDigit().foregroundStyle(.tint)
+        Text("\(number)").font(.system(.subheadline, design: .rounded, weight: .semibold)).monospacedDigit().foregroundStyle(.tint)
             .frame(width: 28, height: 28).background(.tint.opacity(0.13), in: .circle)
     }
 }
@@ -267,7 +267,7 @@ struct Heading: View {
     @_disfavoredOverload init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.headline).foregroundStyle(.primary).textCase(nil)
+        Text(text).font(.strong).foregroundStyle(.primary).textCase(nil)
             .padding(.horizontal, 8).padding(.bottom, 8)
             .accessibilityAddTraits(.isHeader)
     }
@@ -341,7 +341,7 @@ extension View {
 struct RowLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstLine, spacing: 14) {
-            configuration.icon.font(.system(size: 17, weight: .medium)).imageScale(.medium).frame(width: 26)
+            configuration.icon.font(.system(size: 17, weight: .regular)).imageScale(.medium).frame(width: 26)
             configuration.title.isFirstLine()
         }
     }
@@ -358,7 +358,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.strong)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .foregroundStyle(isSolid ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
@@ -397,7 +397,7 @@ struct RoundButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: symbolSize ?? size * 0.34, weight: .medium))
+                .font(.system(size: symbolSize ?? size * 0.34, weight: .regular))
                 .frame(width: size, height: size)
                 .contentShape(.circle)
         }
@@ -416,7 +416,7 @@ struct Tick: View {
 
     var body: some View {
         Image(systemName: isOn ? symbol : "circle")
-            .font(.system(size: 24, weight: isOn ? .medium : .light))
+            .font(.system(size: 24, weight: isOn ? .regular : .light))
             .symbolRenderingMode(isOn ? .palette : .monochrome)
             // White at night, as the moon is: the accent is too near the colour of the card.
             .foregroundStyle(!isOn ? AnyShapeStyle(.tertiary) : AnyShapeStyle(isNight ? Color(store.sky.ground) : .white), isNight ? .white : store.fill)

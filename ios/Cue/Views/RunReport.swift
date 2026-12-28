@@ -62,7 +62,7 @@ struct RunReport: View {
                             Text(d.name)
                             if records.contains(d.key) { RecordMark() }
                             Spacer()
-                            Text(Format.timer(efforts[d.key]!)).fontWeight(records.contains(d.key) ? .bold : .regular).foregroundStyle(records.contains(d.key) ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet)).monospacedDigit()
+                            Text(Format.timer(efforts[d.key]!)).fontWeight(records.contains(d.key) ? .semibold : .regular).foregroundStyle(records.contains(d.key) ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet)).monospacedDigit()
                         }
                         .padding(.vertical, 12)
                         .accessibilityElement(children: .combine)
@@ -129,7 +129,7 @@ struct RunReport: View {
                 GridRow {
                     Text(splits[i].meters > Format.unitMeters(imperial) * 0.95 ? "\(i + 1)" : Format.distance(splits[i].meters, imperial: imperial, places: 1))
                         .foregroundStyle(.quiet).fixedSize()
-                    Text(Format.pace(paces[i], imperial: imperial)).fontWeight(i == best ? .bold : .medium).fixedSize()
+                    Text(Format.pace(paces[i], imperial: imperial)).fontWeight(i == best ? .semibold : .regular).fixedSize()
                     GeometryReader { g in Capsule().fill(.tint.opacity(i == best ? 1 : 0.32)).frame(width: g.size.width * (0.2 + 0.8 * pow(fastest / paces[i], 2))) }.frame(height: 10)
                     if splits.contains(where: { $0.climb >= 3 }) {
                         Text(Format.climb(splits[i].climb, imperial: imperial)).foregroundStyle(.quiet).fixedSize().gridColumnAlignment(.trailing)

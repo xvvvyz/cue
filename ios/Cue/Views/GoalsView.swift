@@ -143,13 +143,13 @@ private struct RaceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Prose(race.name).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                Prose(race.name).font(.strong).frame(maxWidth: .infinity, alignment: .leading)
                 Chevron()
             }
             RaceWeeks(race: race, imperial: imperial, today: today).padding(.top, 4)
             if let line = race.line { Prose(line).padding(.top, 14) }
             if !race.sure {
-                Text("Set the exact day").font(.headline).foregroundStyle(.tint).padding(.top, 14)
+                Text("Set the exact day").font(.strong).foregroundStyle(.tint).padding(.top, 14)
             }
         }
         .padding(.vertical, 8)
@@ -163,8 +163,6 @@ struct RaceWeeks: View {
     let race: Race
     let imperial: Bool
     let today: String
-    /// The day of the long run it is about. The race itself when there is none.
-    var run: String?
 
     /// "Long runs, 4 to 9.5mi"
     private func longRuns(_ weeks: [Race.Week]) -> String {
@@ -179,12 +177,11 @@ struct RaceWeeks: View {
         VStack(alignment: .leading, spacing: 0) {
             Amount("\(days < 14 ? days : left)", days >= 14 ? "weeks to go" : days == 1 ? "day to go" : "days to go")
             if let weeks = race.weeks, weeks.count > 2 {
-                let full = run.flatMap { run in weeks.firstIndex { $0.to >= run } } ?? weeks.count - 1
                 Chart {
                     ForEach(Array(weeks.enumerated()), id: \.offset) { i, w in
                         BarMark(x: .value("Week", w.to), y: .value("Longest run", (i == weeks.count - 1 ? race.meters : w.long) / Format.unitMeters(imperial)), width: .ratio(0.62))
                             .cornerRadius(3)
-                            .foregroundStyle(.tint.opacity(i == full ? 1 : 0.32))
+                            .foregroundStyle(.tint.opacity(i == weeks.count - 1 ? 1 : 0.32))
                     }
                 }
                 .chartXAxis(.hidden).chartYAxis(.hidden)
@@ -226,7 +223,7 @@ private struct RaceForm: View {
     var body: some View {
         SheetForm(title: isNew ? String(localized: "New race") : String(localized: "Race"), canSave: race.meters >= 400, save: save) {
             Section {
-                TextField("Name, if it has one", text: $race.name).font(.body.weight(.medium))
+                TextField("Name, if it has one", text: $race.name).font(.body.weight(.regular))
                 NumberField("Distance", $distance, unit)
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
@@ -237,7 +234,7 @@ private struct RaceForm: View {
                                 race.meters = meters
                                 showDistance()
                             }
-                            .font(.subheadline.weight(.semibold)).buttonStyle(.plain)
+                            .font(.subheadline.weight(.medium)).buttonStyle(.plain)
                             .padding(.horizontal, 14).frame(height: 36)
                             .background(isOn ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.primary.opacity(0.07)), in: .capsule)
                         }

@@ -42,7 +42,7 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
             for (task, date) in coming where !Task.isCancelled {
                 let content = UNMutableNotificationContent()
                 content.title = task.title
-                content.body = task.kind == "lift" ? task.glance.map(\.name).joined(separator: ", ") : Format.glued(task.note)
+                content.body = if case .lift(let d) = task.detail { d.exercises.map(\.name).joined(separator: ", ") } else { Format.glued(task.note) }
                 content.sound = task.kind == "wake" ? nil : .default
                 content.categoryIdentifier = ["lift", "run", "shop", "weigh", "stretch"].contains(task.kind) ? "open" : "quick"
                 content.userInfo = ["task": task.id]

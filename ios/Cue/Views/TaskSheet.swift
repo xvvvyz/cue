@@ -5,8 +5,7 @@ struct TaskSheet: View {
     let id: String
     /// As it was, for one from too long ago to be with the others. That one is only to look at.
     var past: CueTask?
-    /// Starts it, on a treadmill or not.
-    let start: (CueTask, Bool) -> Void
+    let start: (CueTask) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
 
@@ -34,10 +33,8 @@ struct TaskSheet: View {
                 case .prep(let d):
                     parts(items: d.items, steps: d.steps)
                     if !d.storage.isEmpty { SheetSection("Storing it") { Prose(d.storage).padding(.vertical, 14) } }
-                case .lift(let d): LiftPlan(task: task, detail: d)
                 case .run(let d) where task.status == .done: TaskRun(task: task, detail: d)
-                case .run(let d): RunPlan(task: task, detail: d)
-                case .stretch(let d): StretchPlan(task: task, detail: d)
+                case .lift, .run, .stretch: SessionParts(task: task).padding(.horizontal, 16).padding(.vertical, 11).card()
                 case .simple(let steps):
                     parts(items: [], steps: steps)
                 default: EmptyView()
@@ -77,21 +74,15 @@ struct TaskSheet: View {
         Group {
             if task.status != .todo {
                 Button(task.undoing) { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
+            } else if task.isSession {
+                Button(store.action(task)) { start(task) }.buttonStyle(.primary)
             } else {
-                switch task.detail {
-                case .lift, .run, .stretch:
-                    VStack(spacing: 12) {
-                        Button(store.action(task)) { start(task, false) }.buttonStyle(.primary)
-                        if case .run = task.detail { Button("Start on a treadmill") { start(task, true) }.buttonStyle(.primary(isSolid: false)) }
-                    }
-                default:
-                    Button(task.kind == "prep" ? "Done" : task.action) {
-                        withAnimation(.smooth(duration: 0.5)) { store.done(task) }
-                        dismiss()
-                    }
-                    .buttonStyle(.primary)
-                    .sensoryFeedback(.success, trigger: task.status)
+                Button(task.kind == "prep" ? "Done" : task.action) {
+                    withAnimation(.smooth(duration: 0.5)) { store.done(task) }
+                    dismiss()
                 }
+                .buttonStyle(.primary)
+                .sensoryFeedback(.success, trigger: task.status)
             }
         }
         .atFoot()
@@ -107,7 +98,6 @@ struct SheetTitle: View {
         switch task.detail {
         case .meal: ""
         case .shop: task.note.components(separatedBy: " · ").dropFirst().joined(separator: " · ")
-        case .run(let d) where task.status != .done: Format.sentences([task.remarks(races: store.snapshot?.races), d.cue])
         default: task.note
         }
     }

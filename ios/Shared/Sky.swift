@@ -92,6 +92,11 @@ private struct Stars: View {
     }
 }
 
+extension Font {
+    /// What stands out among words to read: headings, buttons, the first line of a row. Lighter than the system's headline.
+    static let strong = Font.body.weight(.medium)
+}
+
 // MARK: - The sun on its way
 
 /// The path the sun takes from waking to bed: part of a circle, so that it is calm all

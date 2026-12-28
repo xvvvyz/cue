@@ -70,7 +70,7 @@ struct SayView: View {
                 MicButton(text: $text, dictation: dictation, isTyping: $isFocused)
                 Button(action: send) {
                     Group {
-                        if isSending { ProgressView().tint(.white) } else { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)) }
+                        if isSending { ProgressView().tint(.white) } else { Image(systemName: "arrow.up").font(.system(size: 18, weight: .semibold)) }
                     }
                     .frame(width: 48, height: 48)
                     .foregroundStyle(.white).background(.tint.opacity(canSend ? 1 : 0.35), in: .circle)

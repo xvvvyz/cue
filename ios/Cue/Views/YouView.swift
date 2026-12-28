@@ -4,7 +4,7 @@ import SwiftUI
 /// Everything that is not the current task: how it is going, and where to look and plan further.
 struct YouView: View {
     /// Of a task, for the days gone by.
-    let start: (CueTask, Bool) -> Void
+    let start: (CueTask) -> Void
     let done: (CueTask) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dynamicTypeSize) private var type
@@ -88,7 +88,7 @@ struct YouView: View {
             VStack(alignment: .leading, spacing: 2) {
                 // As the calories above are written.
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(Int(value))").fontWeight(.semibold)
+                    Text("\(Int(value))").fontWeight(.medium)
                     Text("of \(Format.grams(target))").foregroundStyle(.quiet)
                 }
                 .monospacedDigit().lineLimit(1).fixedSize()

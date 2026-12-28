@@ -30,10 +30,10 @@ struct BeltView: View {
             // Over minutes it moves too little in a second for that to be seen, so it need not be drawn at every frame.
             Dial(share: share, every: part?.seconds ?? expected ?? 0 > 300 ? 0 : 1) {
                 Text(number)
-                    .numeral(76, .bold).lineLimit(1).minimumScaleFactor(0.5)
+                    .numeral(76, .semibold).lineLimit(1).minimumScaleFactor(0.5)
                     .contentTransition(.numericText(countsDown: part?.seconds != nil))
                     .animation(.snappy, value: number)
-                if let line { Text(line).font(.headline).foregroundStyle(.quiet).multilineTextAlignment(.center) }
+                if let line { Text(line).font(.strong).foregroundStyle(.quiet).multilineTextAlignment(.center) }
             }
             Spacer(minLength: 16)
             Text(after ?? " ").overButton().contentTransition(.opacity)
@@ -50,7 +50,7 @@ struct BeltView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(min(recorder.stepIndex + 1, steps.count)) of \(steps.count)")
             if steps.allSatisfy({ $0.seconds != nil }) {
-                Text(Format.timer(((left ?? 0) + steps.dropFirst(recorder.stepIndex + 1).reduce(0) { $0 + ($1.seconds ?? 0) }).rounded(.up))).font(.headline).monospacedDigit().fixedSize()
+                Text(Format.timer(((left ?? 0) + steps.dropFirst(recorder.stepIndex + 1).reduce(0) { $0 + ($1.seconds ?? 0) }).rounded(.up))).font(.strong).monospacedDigit().fixedSize()
             }
         }
         .frame(height: 44)

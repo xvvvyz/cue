@@ -28,7 +28,7 @@ struct MedalView: View {
 
     private func number(_ form: Form) -> some View {
         Text(medal.value)
-            .font(.system(size: size * form.type, weight: .bold, design: .rounded))
+            .font(.system(size: size * form.type, weight: .semibold, design: .rounded))
             .lineLimit(1).minimumScaleFactor(0.4)
             .frame(width: size * form.room)
             .position(x: size * 0.5, y: size * form.middle)

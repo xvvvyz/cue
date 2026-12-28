@@ -105,7 +105,7 @@ struct CycleView: View {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Prose("Tell Cue when your period starts, or import it from Apple Health, Flo, Clue or drip.")
-                    Prose("Your meals, how your recovery is read and what the scale says then take your cycle into account.")
+                    Prose("Your meals, recovery and weight then take your cycle into account.")
                     Prose("It stays on your iPhone and your own server.")
                 }
                 .padding(.vertical, 6)
@@ -171,7 +171,7 @@ private struct CycleBar: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var now: some View { Text(cycle.phase == "period" ? "Your period" : cycle.phase == "first" ? "Before ovulation" : "After ovulation").fontWeight(.semibold).lineLimit(1) }
+    private var now: some View { Text(cycle.phase == "period" ? "Your period" : cycle.phase == "first" ? "Before ovulation" : "After ovulation").fontWeight(.medium).lineLimit(1) }
 
     @ViewBuilder
     private var then: some View { if let due { Text("Next period \(due)").monospacedDigit().foregroundStyle(.quiet).lineLimit(1) } }
@@ -210,7 +210,7 @@ private struct CycleMonth: View {
         VStack(spacing: 10) {
             HStack {
                 turn("chevron.left", "Month before", -1)
-                Text(first.formatted(Date.FormatStyle(capitalizationContext: .beginningOfSentence).month(.wide).year())).font(.headline).frame(maxWidth: .infinity)
+                Text(first.formatted(Date.FormatStyle(capitalizationContext: .beginningOfSentence).month(.wide).year())).font(.strong).frame(maxWidth: .infinity)
                 turn("chevron.right", "Next month", 1).disabled(month >= 1).opacity(month >= 1 ? 0.3 : 1)
             }
             // All of it at once: a lazy grid sizes itself again while the list scrolls, and the two never agree.
@@ -233,14 +233,14 @@ private struct CycleMonth: View {
     }
 
     private func turn(_ symbol: String, _ label: LocalizedStringResource, _ by: Int) -> some View {
-        Button { withAnimation(.snappy) { month += by } } label: { Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect) }
+        Button { withAnimation(.snappy) { month += by } } label: { Image(systemName: symbol).font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.rect) }
             .buttonStyle(.plain).foregroundStyle(.tint).accessibilityLabel(Text(label))
     }
 
     private func cell(_ n: Int, _ day: String, isExpected: Bool) -> some View {
         let flow = flows[day] ?? 0, isOn = flow >= 2, isToday = day == store.now.day, isAhead = day > store.now.day
         return Button { tap(day) } label: {
-            Text("\(n)").monospacedDigit().fontWeight(isOn || isToday ? .bold : .regular)
+            Text("\(n)").monospacedDigit().fontWeight(isOn || isToday ? .semibold : .regular)
                 .foregroundStyle(isOn ? AnyShapeStyle(.white) : isToday ? AnyShapeStyle(.tint) : isAhead ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
                 .frame(width: 38, height: 38)
                 .background { if isOn { Circle().fill(store.fill) } else if isExpected, flows[day] == nil { Circle().strokeBorder(.tint, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])) } }

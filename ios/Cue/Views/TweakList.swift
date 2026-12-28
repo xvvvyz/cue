@@ -1,41 +1,31 @@
 import SwiftUI
 
-/// What a workout is made of. Until it is started, tapping an exercise changes it for the day.
-struct LiftPlan: View {
+/// What a workout, a run or a stretch is made of. Until it is started, tapping an exercise or a hold changes it for the day.
+struct SessionParts: View {
     let task: CueTask
-    let detail: LiftDetail
     @Environment(Store.self) private var store
 
     var body: some View {
-        let rack = store.snapshot?.program?.rack ?? .standard(detail.unit)
-        TweakList(title: "Exercises", task: task, isChanged: detail.isTweaked, parts: detail.exercises, name: \.name) { e in
-            HStack {
-                Named(e.name, [e.inWords, e.note].filter { !$0.isEmpty }.joined(separator: "\n"))
-                Spacer()
-                if let weight = detail.weight(e, rack) { Text(weight).figure() }
+        switch task.detail {
+        case .lift(let d):
+            let rack = store.snapshot?.program?.rack ?? .standard(d.unit)
+            TweakList(task: task, isChanged: d.isTweaked, parts: d.exercises, name: \.name) { e in
+                ItemRow(item: Item(name: e.name, amount: d.amount(e)), line: e.note)
+            } form: { e, save in
+                SetsForm(entry: e, unit: d.unit, rack: rack, isLast: d.exercises.count == 1, save: save)
             }
-        } form: { e, save in
-            SetsForm(entry: e, unit: detail.unit, rack: rack, isLast: detail.exercises.count == 1, save: save)
-        }
-    }
-}
-
-/// The holds of a stretch, to change for the day likewise.
-struct StretchPlan: View {
-    let task: CueTask
-    let detail: StretchDetail
-
-    var body: some View {
-        TweakList(title: "Holds", task: task, isChanged: detail.isTweaked, parts: detail.holds, name: \.name) { hold in
-            ItemRow(item: Item(name: hold.name, amount: hold.sides ? String(localized: "\(hold.seconds)s each side") : "\(hold.seconds)s"))
-        } form: { hold, save in
-            HoldForm(hold: hold, isLast: detail.holds.count == 1, save: save)
+        case .stretch(let d):
+            TweakList(task: task, isChanged: d.isTweaked, parts: d.holds, name: \.name) { hold in
+                ItemRow(item: Item(name: hold.name, amount: hold.sides ? String(localized: "\(hold.seconds)s each side") : "\(hold.seconds)s"))
+            } form: { hold, save in
+                HoldForm(hold: hold, isLast: d.holds.count == 1, save: save)
+            }
+        default: ItemList(items: task.glance(imperial: store.isImperial))
         }
     }
 }
 
 private struct TweakList<Part, Row: View, Form: View>: View {
-    let title: LocalizedStringResource
     let task: CueTask
     let isChanged: Bool
     let parts: [Part]
@@ -51,25 +41,19 @@ private struct TweakList<Part, Row: View, Form: View>: View {
     private var isOpen: Bool { task.status == .todo && task.day >= store.now.day && store.underWay != task.id }
 
     var body: some View {
-        SheetSection(title) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(parts.indices, id: \.self) { i in
-                if i > 0 { Divider() }
                 if isOpen {
                     Button { editing = Editing(id: parts[i][keyPath: name], part: parts[i]) } label: {
-                        HStack(spacing: 12) { row(parts[i]); Chevron() }.padding(.vertical, 13).contentShape(.rect)
+                        HStack(alignment: .firstTextBaseline, spacing: 10) { row(parts[i]); Chevron() }.padding(.vertical, 8).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Changes it for this time")
                 } else {
-                    row(parts[i]).padding(.vertical, 13)
+                    row(parts[i]).padding(.vertical, 5)
                 }
             }
-        }
-        // Beside the title, to a line of its size.
-        .overlay(alignment: .topTrailing) {
-            if isOpen, isChanged {
-                Button { tweak(nil, nil) } label: { Heading("Undo changes").foregroundStyle(.tint).contentShape(.rect) }.buttonStyle(.plain)
-            }
+            if isOpen, isChanged { CardLink("Undo changes") { tweak(nil, nil) } }
         }
         .over($editing) { which in form(which.part) { tweak(which.id, $0) } }
     }

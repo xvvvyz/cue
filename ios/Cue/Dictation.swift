@@ -128,7 +128,7 @@ struct MicButton: View {
                 case .on: Image(systemName: "waveform").symbolEffect(.variableColor.iterative.reversing).foregroundStyle(.white)
                 }
             }
-            .font(.system(size: 17, weight: .medium))
+            .font(.system(size: 17, weight: .regular))
             .frame(width: 48, height: 48)
             .contentShape(.circle)
         }

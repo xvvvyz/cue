@@ -15,17 +15,17 @@ struct SessionWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: context.attributes.symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(Self.light).padding(.leading, 6).frame(maxHeight: .infinity)
+                    Image(systemName: context.attributes.symbol).font(.system(size: 22, weight: .medium)).foregroundStyle(Self.light).padding(.leading, 6).frame(maxHeight: .infinity)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(context.state.distance ?? context.state.title).font(.headline).monospacedDigit().lineLimit(1)
+                        Text(context.state.distance ?? context.state.title).font(.strong).monospacedDigit().lineLimit(1)
                         Text(context.state.line).font(.subheadline).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    SessionClock(state: context.state).font(.system(size: 34, weight: .bold, design: .rounded)).minimumScaleFactor(0.6).foregroundStyle(Self.light).frame(maxWidth: 96, alignment: .trailing).padding(.trailing, 6)
+                    SessionClock(state: context.state).font(.system(size: 34, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6).foregroundStyle(Self.light).frame(maxWidth: 96, alignment: .trailing).padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 10) {
@@ -58,14 +58,14 @@ struct SessionCard: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(SessionWidget.light)
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(SessionWidget.light)
                     .frame(width: 44, height: 44).background(.white.opacity(0.12), in: .circle)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(state.distance ?? state.title).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                    Text(state.distance ?? state.title).font(.strong).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
                     Text(state.distance == nil ? state.line : "\(state.title), \(state.line)").font(.subheadline).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SessionClock(state: state).font(.system(size: 34, weight: .bold, design: .rounded)).frame(maxWidth: 116, alignment: .trailing)
+                SessionClock(state: state).font(.system(size: 34, weight: .semibold, design: .rounded)).frame(maxWidth: 116, alignment: .trailing)
             }
             if let progress = state.progress { SessionBar(progress: progress) }
             SessionButtons(state: state, isRun: isRun)
@@ -93,7 +93,7 @@ struct SessionButtons: View {
 
     private func button(_ title: String, _ move: SessionIntent.Move, isMain: Bool = false) -> some View {
         Button(intent: SessionIntent(move)) {
-            Text(title).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).font(.strong).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(isMain ? Color(red: 0.07, green: 0.08, blue: 0.2) : .white)
                 .frame(maxWidth: .infinity).frame(height: 40)
                 .background(isMain ? SessionWidget.light : .white.opacity(0.16), in: .capsule)
@@ -106,10 +106,10 @@ struct SessionButtons: View {
 struct SessionBar: View {
     let progress: Double
     var color = SessionWidget.light
-    var track = 0.18
+    var track = Color.white.opacity(0.18)
 
     var body: some View {
-        Capsule().fill(.white.opacity(track)).frame(height: 5)
+        Capsule().fill(track).frame(height: 5)
             .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(color).frame(width: max(5, g.size.width * min(1, progress))).widgetAccentable() } }
     }
 }

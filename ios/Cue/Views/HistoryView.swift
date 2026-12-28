@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What there has been, the latest first: every day with all that was on it, or only the workouts.
 struct HistoryView: View {
-    let start: (CueTask, Bool) -> Void
+    let start: (CueTask) -> Void
     let done: (CueTask) -> Void
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
@@ -61,7 +61,7 @@ struct HistoryView: View {
                 }, done: isLive ? done : nil).bare()
             }
         }
-        if days.isEmpty, history != nil { Section { Text("Nothing here yet").font(.headline).padding(.vertical, 6) } }
+        if days.isEmpty, history != nil { Section { Text("Nothing here yet").font(.strong).padding(.vertical, 6) } }
     }
 
     // MARK: Workouts

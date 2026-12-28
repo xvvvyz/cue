@@ -108,8 +108,8 @@ struct TreadmillView: View {
         // No later than it can have been, whatever the clock here says.
         let start = min(timed.from.epoch, end - seconds * 1000)
         let run = RunResult(startedAt: start, endedAt: end, meters: meters.rounded(), seconds: seconds, points: [], treadmill: true, incline: screen.incline, hr: screen.hr, kcal: screen.kcal)
-        // The day's planned run, whether or not it was opened from there.
-        let planned = task?.day == day ? task : store.tasks.first { $0.day == day && $0.kind == "run" && $0.status == .todo }
+        // The one it was started from, whichever day that is for, or else the day's.
+        let planned = task ?? store.tasks.first { $0.day == day && $0.kind == "run" && $0.status == .todo }
         store.perform(planned.map { Action(op: "done", task: $0.id, run: run) } ?? Action(op: "run", run: run))
         saved()
         dismiss()

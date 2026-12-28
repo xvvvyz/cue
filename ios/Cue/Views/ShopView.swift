@@ -108,7 +108,7 @@ struct ShopView: View {
         } label: {
             HStack(alignment: .firstLine, spacing: 14) {
                 // In the same column as the checkboxes below.
-                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.tint).frame(width: 28)
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(.tint).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Prose(name).isFirstLine()
                     Prose(line).font(.subheadline).foregroundStyle(.quiet)
@@ -155,7 +155,7 @@ struct ShopView: View {
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if item.packs > 1 { Text("×\(item.packs)").font(.body.weight(.bold)).foregroundStyle(.tint) }
+                if item.packs > 1 { Text("×\(item.packs)").font(.body.weight(.semibold)).foregroundStyle(.tint) }
                 if let price = item.price { Text("$" + String(format: "%.2f", price * Double(item.packs))).foregroundStyle(.quiet) }
             }
             .font(.subheadline)

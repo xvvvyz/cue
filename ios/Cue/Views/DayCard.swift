@@ -20,12 +20,12 @@ struct DayCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(Format.day(day.id, today: store.now.day)).font(.headline)
+                Text(Format.day(day.id, today: store.now.day)).font(.strong)
                 Spacer()
                 if day.id <= store.now.day {
                     let done = day.tasks.count { $0.status == .done }
                     Text("\(done) of \(day.tasks.count)")
-                        .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(.quiet).contentTransition(.numericText())
+                        .font(.subheadline.weight(.regular)).monospacedDigit().foregroundStyle(.quiet).contentTransition(.numericText())
                         .accessibilityLabel("\(done) of \(day.tasks.count) done")
                 }
             }
@@ -50,10 +50,10 @@ private struct TaskRow: View {
         HStack(alignment: .firstLine, spacing: 0) {
             Button(action: open) {
                 HStack(alignment: .firstLine, spacing: 14) {
-                    Image(systemName: task.symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(.quiet).frame(width: 24)
+                    Image(systemName: task.symbol).font(.system(size: 17, weight: .regular)).foregroundStyle(.quiet).frame(width: 24)
                     VStack(alignment: .leading, spacing: 1) {
                         Prose(task.title)
-                            .font(.body.weight(.medium))
+                            .font(.body.weight(.regular))
                             .strikethrough(task.status == .skipped)
                             .foregroundStyle(task.status == .todo ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
                             .multilineTextAlignment(.leading)

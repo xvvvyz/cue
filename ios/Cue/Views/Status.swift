@@ -29,12 +29,12 @@ struct Status: View {
                 } else if store.isOffline {
                     Label("Offline", systemImage: "wifi.slash").padding(.horizontal, 16).frame(height: 44).glassEffect(.regular, in: .capsule)
                 } else if !isOverPage {
-                    Text(Date.now, format: Date.FormatStyle(capitalizationContext: .beginningOfSentence).weekday(.wide).month().day()).font(.headline).frame(height: 44)
+                    Text(Date.now, format: Date.FormatStyle(capitalizationContext: .beginningOfSentence).weekday(.wide).month().day()).font(.strong).frame(height: 44)
                 }
             }
             .transition(.blurReplace)
         }
-        .font(.subheadline.weight(.medium))
+        .font(.subheadline.weight(.regular))
         .animation(.smooth, value: store.snapshot?.busy)
         .animation(.smooth, value: store.justDid)
         .animation(.smooth(duration: 0.25), value: isOverPage)
@@ -63,7 +63,7 @@ struct Answers: View {
     var body: some View {
         ZStack(alignment: .top) {
             if let busy = store.snapshot?.busy, store.news == nil {
-                BusyLabel(busy: busy).font(.subheadline.weight(.medium)).glassEffect(.regular, in: .capsule).transition(.blurReplace)
+                BusyLabel(busy: busy).font(.subheadline.weight(.regular)).glassEffect(.regular, in: .capsule).transition(.blurReplace)
             }
             NewsCards()
         }
@@ -89,7 +89,7 @@ private struct NewsCard: View {
 
     var body: some View {
         HStack(alignment: .firstLine, spacing: 12) {
-            Image(systemName: news.isError ? "exclamationmark.circle.fill" : "bubble.left.fill").font(.system(size: 17, weight: .medium)).foregroundStyle(.tint)
+            Image(systemName: news.isError ? "exclamationmark.circle.fill" : "bubble.left.fill").font(.system(size: 17, weight: .regular)).foregroundStyle(.tint)
             Prose(Format.times(news.text)).isFirstLine().frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.body)
@@ -153,7 +153,7 @@ private struct BusyLabel: View {
         HStack(spacing: 10) {
             ProgressView().controlSize(.small)
             Text(busy.isPlanning ? String(localized: PlanSteps.names[busy.stage]) : busy.title).contentTransition(.opacity)
-            if isOpening { Image(systemName: "chevron.right").font(.subheadline.weight(.bold)) }
+            if isOpening { Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)) }
         }
         .padding(.horizontal, 16).frame(height: 44)
     }

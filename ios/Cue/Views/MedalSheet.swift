@@ -14,13 +14,13 @@ struct MedalSheet: View {
             if let medal = medals.first, medals.count == 1 {
                 MedalView(medal: medal, size: 190).modifier(Pop(isShown: isShown))
                 Text(medal.name).display().multilineTextAlignment(.center).padding(.top, 28)
-                Text(medal.day.map { Format.day($0, today: store.now.day) } ?? String(localized: "\(Int(medal.share * 100))% there")).font(.headline).underTitle()
+                Text(medal.day.map { Format.day($0, today: store.now.day) } ?? String(localized: "\(Int(medal.share * 100))% there")).font(.strong).underTitle()
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12, alignment: .top)], spacing: 20) {
                     ForEach(Array(medals.prefix(6).enumerated()), id: \.element.id) { i, medal in
                         VStack(spacing: 8) {
                             MedalView(medal: medal, size: 96).modifier(Pop(isShown: isShown, delay: Double(i) * 0.08))
-                            Text(medal.label ?? medal.name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(medal.label ?? medal.name).font(.subheadline.weight(.regular)).lineLimit(1).minimumScaleFactor(0.8)
                         }
                     }
                 }
@@ -56,7 +56,7 @@ struct RecordSheet: View {
             Spacer(minLength: 24)
             MedalView(medal: medal, size: 170).modifier(Pop(isShown: isShown))
             Text(record.new.line(record.unit)).display().multilineTextAlignment(.center).padding(.top, 24)
-            Text(verbatim: "\(record.new.name), \(record.gain)").font(.headline).multilineTextAlignment(.center).underTitle()
+            Text(verbatim: "\(record.new.name), \(record.gain)").font(.strong).multilineTextAlignment(.center).underTitle()
             Spacer(minLength: 24)
             RecordRow(name: String(localized: "Best before"), value: record.old.line(record.unit), day: record.old.day) { LiftPreview(name: record.old.name, weight: record.old.weight) }
                 .padding(.horizontal, 16).padding(.vertical, 12)

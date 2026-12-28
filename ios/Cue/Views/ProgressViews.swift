@@ -19,7 +19,7 @@ struct PlanSteps: View {
                     .font(.body)
                     .frame(width: 24, height: 24)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(Self.names[i]).font(i == stage ? .body.weight(.semibold) : .body).isFirstLine()
+                        Text(Self.names[i]).font(i == stage ? .body.weight(.medium) : .body).isFirstLine()
                         if i == stage, let note = busy?.note {
                             Text(note).font(.subheadline).foregroundStyle(.quiet).lineLimit(1).id(note).transition(.blurReplace)
                         }
@@ -39,7 +39,7 @@ struct PlanSteps: View {
                         Spacer()
                         Text(Format.timer(took)).monospacedDigit()
                     }
-                    .font(.subheadline.weight(.medium)).foregroundStyle(.quiet)
+                    .font(.subheadline.weight(.regular)).foregroundStyle(.quiet)
                 }
                 .padding(.bottom, 9)
             }
@@ -89,8 +89,8 @@ struct ProgressSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(store.snapshot?.busy?.title ?? "Done").display()
+        VStack(alignment: .leading, spacing: 20) {
+            Text(store.snapshot?.busy?.title ?? String(localized: "Done")).display()
             PlanSteps(busy: store.snapshot?.busy)
             Spacer(minLength: 0)
         }

@@ -65,7 +65,7 @@ private struct TripForm: View {
     var body: some View {
         SheetForm(title: isNew ? String(localized: "New trip") : String(localized: "Trip"), canSave: !trip.place.isEmpty && !isSending, save: { send { ["trip": trip] } }) {
             Section {
-                TextField("City, or where you’re staying", text: $trip.place).font(.body.weight(.medium))
+                TextField("City, or where you’re staying", text: $trip.place).font(.body.weight(.regular))
             }
             Section {
                 DateRow(name: "Leave", date: date(\.leave), range: min(.now, Moment.date(day: trip.leave) ?? .now)...Date.distantFuture)

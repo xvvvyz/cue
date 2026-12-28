@@ -50,7 +50,7 @@ struct PulseChart: View {
                             Spacer()
                             Text("up to \(Int(p.bpm.rounded()))").monospacedDigit().foregroundStyle(.quiet).layoutPriority(1)
                         }
-                        .fontWeight(during?.group == p.name ? .bold : .regular)
+                        .fontWeight(during?.group == p.name ? .semibold : .regular)
                         .accessibilityElement(children: .combine)
                     }
                 }

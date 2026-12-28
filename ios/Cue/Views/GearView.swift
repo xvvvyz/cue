@@ -79,7 +79,7 @@ struct DumbbellsView: View {
     private func size(_ size: Double) -> some View {
         let isOn = have.contains(size)
         return Button { have.formSymmetricDifference([size]) } label: {
-            Text(Format.number(size)).monospacedDigit().fontWeight(isOn ? .semibold : .regular).lineLimit(1).minimumScaleFactor(0.6)
+            Text(Format.number(size)).monospacedDigit().fontWeight(isOn ? .medium : .regular).lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.07)), in: .capsule)

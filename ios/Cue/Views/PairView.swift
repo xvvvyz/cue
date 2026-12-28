@@ -21,7 +21,7 @@ struct PairView: View {
             Prose(code == nil ? "One thing at a time" : "Enter the code").display()
             Prose(code == nil ? "Where is your Cue server?" : "On a paired phone, it’s in You → Settings → Devices → Add a phone. No phone? Run “bun src/pair.ts” on the server.").underTitle()
             TextField("cue.example.com", text: Binding { host } set: { if $0 != host { code = nil }; host = $0 }) // Another server may not want a code.
-                .font(.body.weight(.medium))
+                .font(.body.weight(.regular))
                 .padding(.horizontal, 16).frame(minHeight: 56).card()
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.go)
@@ -30,7 +30,7 @@ struct PairView: View {
                 .padding(.top, 20).padding(.bottom, 12)
             if code != nil {
                 TextField("6 digits", text: Binding { code ?? "" } set: { code = $0 })
-                    .font(.body.weight(.medium)).monospacedDigit()
+                    .font(.body.weight(.regular)).monospacedDigit()
                     .padding(.horizontal, 16).frame(minHeight: 56).card()
                     .keyboardType(.numberPad)
                     .focused($focus, equals: .code)
@@ -40,7 +40,7 @@ struct PairView: View {
                 .buttonStyle(.primary)
                 .disabled(!isReady)
             Button("Try the demo") { store.startDemo() }
-                .font(.headline).buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: 50)
+                .font(.strong).buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: 50)
                 .disabled(isTrying)
         }
         .atFoot()

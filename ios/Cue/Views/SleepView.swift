@@ -74,7 +74,7 @@ struct SleepView: View {
     /// Down is later, as the night goes.
     private func times(_ nights: [Night], _ night: Night?) -> some View {
         let whole = nights.filter { $0.bed() != nil && $0.woke() != nil }
-        let first = ((whole.compactMap { $0.bed() }.min() ?? -60) / 60).rounded(.down) * 60, last = ((whole.compactMap { $0.woke() }.max() ?? 420) / 60).rounded(.up) * 60
+        let first = ((whole.compactMap { $0.bed() }.min() ?? -60) / 30).rounded(.down) * 30, last = ((whole.compactMap { $0.woke() }.max() ?? 420) / 30).rounded(.up) * 30
         let step = last - first > 720 ? 240.0 : 120.0
         return Chart(whole) { n in
             BarMark(x: .value("Night", date(n.day), unit: .day), yStart: .value("Asleep", -(n.bed() ?? 0)), yEnd: .value("Awake", -(n.woke() ?? 0)), width: .ratio(0.5))

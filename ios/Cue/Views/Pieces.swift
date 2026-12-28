@@ -69,8 +69,8 @@ struct Amount: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: name, 6)) {
-            Text(value).numeral(34, .bold).contentTransition(.numericText())
-            Text(name).font(.headline).foregroundStyle(.quiet)
+            Text(value).numeral(34, .semibold).contentTransition(.numericText())
+            Text(name).font(.strong).foregroundStyle(.quiet)
         }
         .accessibilityElement(children: .combine)
     }
@@ -107,12 +107,39 @@ struct Waiting: View {
 /// A name on the left, its amount on the right.
 struct ItemRow: View {
     let item: Item
+    /// What there is to say about it, below.
+    var line = ""
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Prose(item.name).frame(maxWidth: .infinity, alignment: .leading)
-            if !item.amount.isEmpty { Text(Format.glued(item.amount)).foregroundStyle(.quiet).monospacedDigit().layoutPriority(1) }
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                Prose(item.name).frame(maxWidth: .infinity, alignment: .leading)
+                if !item.amount.isEmpty { Text(Format.glued(item.amount)).foregroundStyle(.quiet).monospacedDigit().layoutPriority(1) }
+            }
+            if !line.isEmpty { Prose(line).font(.subheadline).foregroundStyle(.quiet) }
         }
+    }
+}
+
+/// What else can be done from a card, on its last line.
+struct CardLink: View {
+    let text: LocalizedStringResource
+    var leads = false
+    let action: () -> Void
+
+    init(_ text: LocalizedStringResource, leads: Bool = false, action: @escaping () -> Void) { (self.text, self.leads, self.action) = (text, leads, action) }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(text)
+                if leads { Image(systemName: "chevron.right").imageScale(.small) }
+            }
+            .font(.subheadline.weight(.medium)).foregroundStyle(.tint)
+            .frame(minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 6).padding(.bottom, -14)
     }
 }
 
@@ -282,7 +309,7 @@ struct Switcher<Value: Hashable>: View {
             ForEach(options, id: \.0) { option, name in
                 let isOn = option == value
                 Button { withAnimation(.snappy) { value = option } } label: {
-                    Text(name).fontWeight(isOn ? .semibold : .regular).foregroundStyle(isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
+                    Text(name).fontWeight(isOn ? .medium : .regular).foregroundStyle(isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 38).contentShape(.capsule)
                         .background { if isOn { CardFill().clipShape(.capsule).shadow(color: .black.opacity(0.08), radius: 3, y: 1).matchedGeometryEffect(id: "on", in: space) } }
@@ -318,7 +345,7 @@ struct RecordRow<Preview: View>: View {
 
 /// On a card that opens something.
 struct Chevron: View {
-    var body: some View { Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.tertiary) }
+    var body: some View { Image(systemName: "chevron.right").font(.subheadline.weight(.medium)).foregroundStyle(.tertiary) }
 }
 
 // MARK: - Fields
@@ -424,7 +451,7 @@ struct DateRow: View {
             LabeledContent {
                 HStack(spacing: 5) {
                     Text(date.formatted(date: isTime ? .omitted : .abbreviated, time: isTime ? .shortened : .omitted)).monospacedDigit()
-                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.regular)).accessibilityHidden(true)
                 }
                 .foregroundStyle(.tint)
                 .popover(isPresented: $isOpen, arrowEdge: .top) { picker.labelsHidden().padding(12).presentationCompactAdaptation(.popover) }

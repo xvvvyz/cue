@@ -121,7 +121,7 @@ struct LiftView: View {
                 }
             }
             Text(session.startedAt, style: .timer)
-                .font(.headline).monospacedDigit()
+                .font(.strong).monospacedDigit()
                 .fixedSize()
             menu
         }
@@ -152,7 +152,7 @@ struct LiftView: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).contentShape(.circle)
+            Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).frame(width: 44, height: 44).contentShape(.circle)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
@@ -167,7 +167,7 @@ struct LiftView: View {
                 if let ends = session.hold?.ends ?? session.restEnds, ends > context.date {
                     HStack(spacing: 14) {
                         Image(systemName: "timer").foregroundStyle(.tint)
-                        Text(Format.timer(ends.timeIntervalSince(context.date).rounded(.up))).numeral(34, .bold).contentTransition(.numericText(countsDown: true))
+                        Text(Format.timer(ends.timeIntervalSince(context.date).rounded(.up))).numeral(34, .semibold).contentTransition(.numericText(countsDown: true))
                         Spacer()
                         if session.hold != nil {
                             Text("Hold")
@@ -176,7 +176,7 @@ struct LiftView: View {
                             Button("+30s") { session.restEnds = ends.addingTimeInterval(30) }.foregroundStyle(.tint)
                         }
                     }
-                    .font(.headline)
+                    .font(.strong)
                     .buttonStyle(.plain)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 56)
@@ -292,8 +292,8 @@ private struct ExercisePage: View {
                 HStack(spacing: 8) {
                     if canAdjust { RoundButton(symbol: "minus", label: "Less weight", size: 50) { withAnimation(.snappy) { adjust(false) } } }
                     HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: unit, 5)) {
-                        Text(Format.number(loaded)).numeral(92, .bold).contentTransition(.numericText(value: loaded))
-                        Text(unit).font(.system(.body, design: .rounded, weight: .semibold))
+                        Text(Format.number(loaded)).numeral(92, .semibold).contentTransition(.numericText(value: loaded))
+                        Text(unit).font(.system(.body, design: .rounded, weight: .medium))
                     }
                     .frame(maxWidth: .infinity)
                     if canAdjust { RoundButton(symbol: "plus", label: "More weight", size: 50) { withAnimation(.snappy) { adjust(true) } } }
@@ -407,7 +407,7 @@ private struct ExercisePage: View {
 
     /// Under a circle. The unit is by the big number above, and only the set that is next stands out.
     private func weight(_ weight: Double, isNext: Bool) -> some View {
-        Text(Format.number(weight)).fontWeight(isNext ? .semibold : .regular).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        Text(Format.number(weight)).fontWeight(isNext ? .medium : .regular).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(isNext ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet)).contentTransition(.numericText())
     }
 
@@ -415,14 +415,14 @@ private struct ExercisePage: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 if entry.warmups.isEmpty {
-                    Text("Work sets").font(.headline)
+                    Text("Work sets").font(.strong)
                     Spacer()
                 } else {
                     Switcher(options: [(true, LocalizedStringResource("lift.warmup", defaultValue: "Warm-up")), (false, "Work sets")], value: Binding(get: { isWarmup }, set: { lookAt($0, $0 ? min(entry.warmed, entry.warmups.count - 1) : 0) }))
                 }
                 if isRecord {
                     Button(action: showRecord) {
-                        Label("New record", systemImage: "medal.fill").fontWeight(.semibold).foregroundStyle(.tint).frame(minHeight: 44).contentShape(.rect)
+                        Label("New record", systemImage: "medal.fill").fontWeight(.medium).foregroundStyle(.tint).frame(minHeight: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     // Easy to hit, without moving the circles down.

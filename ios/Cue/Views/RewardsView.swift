@@ -32,7 +32,7 @@ struct RewardsView: View {
     private func streak(_ s: Rewards.Streak) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                if s.days > 0 { Amount("\(s.days)", s.days == 1 ? "day on plan" : "days on plan") } else { Text("Start a streak today").font(.headline) }
+                if s.days > 0 { Amount("\(s.days)", s.days == 1 ? "day on plan" : "days on plan") } else { Text("Start a streak today").font(.strong) }
                 Spacer(minLength: 8)
                 Button { isExplaining = true } label: { Image(systemName: "info.circle").foregroundStyle(.quiet).frame(width: 44, height: 44, alignment: .trailing).contentShape(.rect) }
                     .buttonStyle(.plain)
@@ -81,7 +81,7 @@ struct RewardsView: View {
                 Button { opened = medal } label: {
                     VStack(spacing: 8) {
                         MedalView(medal: medal, size: 84)
-                        Text(medal.label ?? medal.name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(medal.day == nil ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
+                        Text(medal.label ?? medal.name).font(.subheadline.weight(.regular)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(medal.day == nil ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
                     }
                     .frame(maxWidth: .infinity).contentShape(.rect)
                 }
@@ -122,14 +122,14 @@ private struct DayDot: View {
                 switch day.state {
                 case "kept":
                     Circle().fill(store.fill)
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 case "open": Circle().strokeBorder(.tint, lineWidth: 2.5)
                 case "missed": Circle().fill(.primary.opacity(0.09))
                 default: Capsule().fill(.primary.opacity(0.16)).frame(width: 12, height: 3)
                 }
             }
             .frame(width: 32, height: 32)
-            Text(date, format: .dateTime.weekday(.narrow)).font(.subheadline.weight(day.day == store.now.day ? .bold : .regular)).foregroundStyle(day.day == store.now.day ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
+            Text(date, format: .dateTime.weekday(.narrow)).font(.subheadline.weight(day.day == store.now.day ? .semibold : .regular)).foregroundStyle(day.day == store.now.day ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
         }
         .accessibilityElement()
         .accessibilityLabel(date.formatted(.dateTime.weekday(.wide)))
