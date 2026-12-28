@@ -27,6 +27,7 @@ struct SunArc: View {
             }
             // Over the arc and not beside it, so that large words do not move it off the horizon.
             .overlay(alignment: .top) { times(size).padding(.top, ground(size) + 17).accessibilityHidden(true) }
+            .overlay { light(size) }
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 8)
@@ -50,7 +51,7 @@ struct SunArc: View {
         .sensoryFeedback(.selection, trigger: shown) { _, _ in store.glance != nil }
         .accessibilityElement()
         .accessibilityLabel("Today")
-        .accessibilityValue(tasks.first { $0.id == shown }.map { "\($0.title), \(Format.clock($0.minute))" } ?? "")
+        .accessibilityValue([tasks.first { $0.id == shown }.map { "\($0.title), \(Format.clock($0.minute))" }, untilSunset].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint("Swipe up or down to look at what is earlier or later")
         .accessibilityAdjustableAction { direction in
             guard let i = tasks.firstIndex(where: { $0.id == shown }) else { return }
@@ -87,6 +88,36 @@ struct SunArc: View {
         .animation(isDragging || reduceMotion ? nil : .smooth(duration: 0.6), value: minute)
         .animation(.smooth(duration: 0.2), value: isFirst)
         .animation(.smooth(duration: 0.2), value: isLast)
+    }
+
+    private var untilSunset: String? {
+        store.daylight?.left(store.glance ?? store.now.minute).map { String(localized: "\(Format.duration(Double($0))) to sunset") }
+    }
+
+    /// How long the sun is still up, in the room under its way there.
+    private func light(_ size: CGSize) -> some View {
+        let minute = store.glance ?? store.now.minute
+        return ZStack {
+            if let untilSunset, let day = store.daylight, let left = day.left(minute) {
+                let set = minute + left
+                let from = Orbit.point(f(set - day.length), in: size).x, to = Orbit.point(f(set), in: size).x
+                // Clear of the sun on both sides. Someone who gets up shortly before sunset has no room there.
+                let width = to - from - 64
+                if width > 90 {
+                    Text(untilSunset)
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(-left)))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: width)
+                        .position(x: (from + to) / 2, y: ground(size) - 24)
+                        .transition(.opacity)
+                }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .animation(isDragging || reduceMotion ? nil : .smooth(duration: 0.6), value: minute)
+        .accessibilityHidden(true)
     }
 
     /// The horizon, where the sun comes up and goes down.

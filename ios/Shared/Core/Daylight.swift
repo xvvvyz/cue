@@ -57,6 +57,8 @@ struct Daylight: Equatable {
     /// Minutes since the sun last came up.
     func since(_ minute: Int) -> Int { ((minute - rise) % 1440 + 1440) % 1440 }
     func isUp(_ minute: Int) -> Bool { since(minute) < length }
+    /// Minutes until it goes down, while it is up.
+    func left(_ minute: Int) -> Int? { isUp(minute) ? length - since(minute) : nil }
 }
 
 /// The way of the sun over a page that runs from waking, at 0, to bed, at 1: it comes up and goes down when

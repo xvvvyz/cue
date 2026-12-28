@@ -658,6 +658,9 @@ private struct Almanac { let day: String, latitude: Double, longitude: Double, z
         let d = try #require(Daylight(day: a.day, at: Place(latitude: a.latitude, longitude: a.longitude), calendar: calendar(a.zone)))
         #expect(abs(d.rise - a.rise) <= 3 && abs(d.set - a.set) <= 3, "\(a.zone): \(d)")
         #expect(!d.isUp(d.rise - 1) && d.isUp(d.rise) && d.isUp(d.set - 1) && !d.isUp(d.set))
+        #expect(d.left(d.rise) == d.length && d.left(d.set - 1) == 1 && d.left(d.set) == nil)
+        // The next day's, late in a long evening.
+        #expect(d.left(d.rise + 1440) == d.length)
     }
 }
 

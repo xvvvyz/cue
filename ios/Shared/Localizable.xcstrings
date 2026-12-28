@@ -949,6 +949,16 @@
         }
       }
     },
+    "%@ to sunset" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de sol"
+          }
+        }
+      }
+    },
     "A day counts when you train, or do most of your plan. One miss a week is fine, and so are sick days and trips." : {
       "localizations" : {
         "es" : {
