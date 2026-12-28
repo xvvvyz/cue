@@ -11,9 +11,14 @@ struct NowView: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var isAway = false
     @State private var isScrolled = false
+    @State private var scrolled = Scrolled()
     /// What to open once the sheet in front has closed.
     @State private var afterSheet: Session?
     @State private var taps = 0
+
+    /// How far down the page is. Nothing is drawn from it, so nothing is drawn again as it changes.
+    private final class Scrolled { var y: CGFloat = 0 }
+    private struct Card: Equatable { var height: CGFloat; var ticked: Int }
 
     enum Sheet: Identifiable {
         case task(CueTask), say, you, progress, rewards, medals([Rewards.Medal])
@@ -53,8 +58,12 @@ struct NowView: View {
                 SunArc(tasks: today, shown: shown?.task.id) { looking = $0?.id }.frame(height: 170)
                 Hero(focus: shown, isLooking: looking != nil) { sheet = .task($0) }
                     .padding(.horizontal, .margin).padding(.top, 24)
+                    // Ticking something off below can put another card here, of another height. The list stays under the finger.
+                    .onGeometryChange(for: Card.self) { [ticked = store.tasks.count { $0.status != .todo }] in Card(height: $0.size.height, ticked: ticked) } action: { old, new in
+                        if isScrolled, old.ticked != new.ticked { position.scrollTo(y: max(0, scrolled.y + new.height - old.height)) }
+                    }
                 VStack(alignment: .leading, spacing: 30) {
-                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: show, done: done) }
+                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: { sheet = .task($0) }, done: done) }
                 }
                 .padding(.horizontal, .margin)
                 .padding(.bottom, 24)
@@ -62,7 +71,10 @@ struct NowView: View {
         }
         .scrollIndicators(.hidden)
         .scrollPosition($position)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 200 } action: { _, new in isAway = new }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+            scrolled.y = y
+            if isAway != (y > 200) { isAway = y > 200 }
+        }
         .runsOut(top: true, bar: 48, isScrolled: $isScrolled)
         .safeAreaBar(edge: .bottom) { bar(shown) }
         // Over the page rather than in it, so a long answer does not push it down. Outside the bar, touches would go through it.
@@ -155,8 +167,7 @@ struct NowView: View {
                 if isAway || looking != nil { RoundButton(symbol: isAway ? "arrow.up" : "arrow.uturn.backward", label: "Back to now") { toNow() } }
                 if let task = shown?.task {
                     if task.status == .todo {
-                        Button { press(task) } label: { Text(store.action(task)).contentTransition(.opacity) }
-                            .buttonStyle(.primary(isSolid: shown?.isDue == true))
+                        Button { press(task) } label: { Text(store.action(task)).contentTransition(.opacity) }.buttonStyle(.primary)
                     } else {
                         Button(task.undoing) { store.undo(task); toNow() }.buttonStyle(.primary(isSolid: false))
                     }
@@ -169,18 +180,6 @@ struct NowView: View {
         .atFoot()
         .animation(.smooth(duration: 0.3), value: isAway)
         .animation(.smooth(duration: 0.3), value: looking == nil)
-    }
-
-    /// Something from the list: a page of its own if there is more to it than fits its card, and otherwise the card.
-    private func show(_ task: CueTask) {
-        if task.hasPage { sheet = .task(task); return }
-        if task.id == store.focus?.task.id { return toNow() }
-        withAnimation(.smooth(duration: 0.5)) {
-            looking = task.id
-            // The sun goes there too, on its own day.
-            store.glance = task.day == store.now.day ? task.minute : nil
-            position.scrollTo(edge: .top)
-        }
     }
 
     private func toNow() {
@@ -198,8 +197,7 @@ struct NowView: View {
         guard session == nil else { return }
         toNow()
         if id == "say" { sheet = .say; return }
-        sheet = nil
-        if id != store.focus?.task.id, let task = store.tasks.first(where: { $0.id == id }) { show(task) }
+        sheet = id == store.focus?.task.id ? nil : store.tasks.first { $0.id == id }.map { .task($0) }
     }
 
     // MARK: Doing
@@ -227,7 +225,7 @@ struct NowView: View {
         }
         if task.id == store.underWay { Lifting.end() }
         taps += 1
-        withAnimation(.smooth(duration: 0.5)) { store.perform(action) }
+        withAnimation(isScrolled ? nil : .smooth(duration: 0.5)) { store.perform(action) }
         if looking != nil { toNow() }
     }
 

@@ -386,7 +386,7 @@ struct Track {
 @Test func rewritesTimesTheWayThePhoneIsSet() {
     #expect(Format.times("Lights out at 10:15 PM") == "Lights out at \(Format.clock(1335))")
     #expect(Format.glued("Weigh 8.5 oz in 2 bowls") == "Weigh 8.5oz in 2\u{A0}bowls")
-    #expect(Format.glued("2 cans · 615 g, 3 green") == "2\u{A0}cans\u{A0}· 615g, 3\u{A0}green" && Format.close("1½ lb, 10 fl oz, 6 mi, 3 large, 2 minutes") == "1½lb, 10fl oz, 6mi, 3 large, 2 minutes" && Format.grams(137.6) == "138g")
+    #expect(Format.glued("2 cans · 615 g, 3 green") == "2\u{A0}cans\u{A0}· 615g, 3\u{A0}green" && Format.close("1½ lb, 10 fl oz, 6 mi, 3 large, 2 minutes, 9 min") == "1½lb, 10fl oz, 6mi, 3 large, 2 minutes, 9m" && Format.grams(137.6) == "138g")
     #expect(Format.glued("Trader Joe's, 5'10") == "Trader Joe’s, 5'10")
     #expect(Format.times("By 12 AM or 1 PM, 5 PMs") == "By \(Format.clock(0)) or \(Format.clock(780)), 5 PMs")
 }

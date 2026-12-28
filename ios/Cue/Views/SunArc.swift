@@ -77,25 +77,25 @@ struct SunArc: View {
 
     /// The time, under the sun and along with it, between waking and bed. Whichever of those it gets to makes way.
     private func times(_ size: CGSize) -> some View {
-        let margin = CGFloat.margin
-        let x = min(size.width - margin - width / 2, max(margin + width / 2, Orbit.point(f(minute), in: size).x))
-        // The ends are about as wide as the time, give or take a digit.
-        let isFirst = x - width / 2 < margin + width + 16, isLast = x + width / 2 > size.width - margin - width - 16
+        let margin = CGFloat.margin, sun = Orbit.point(f(minute), in: size).x
+        let middle: @Sendable (CGFloat) -> CGFloat = { width in min(size.width - margin - width / 2, max(margin + width / 2, sun)) }
+        let x = middle(width)
+        // An end is gone by the time the sun has brought the time up to it, however fast that was. It is about as wide, give or take a digit.
+        func room(_ gap: CGFloat) -> Double { min(1, max(0, (gap - width / 2 - margin - width - 4) / 20)) }
         return ZStack(alignment: .leading) {
             HStack {
-                Text(Format.clock(store.wake)).opacity(isFirst ? 0 : 1)
+                Text(Format.clock(store.wake)).opacity(room(x))
                 Spacer()
-                Text(Format.clock(store.bed)).opacity(isLast ? 0 : 1)
+                Text(Format.clock(store.bed)).opacity(room(size.width - x))
             }
             .padding(.horizontal, margin)
             Text(Format.clock(minute))
                 .contentTransition(.numericText(value: Double(minute)))
                 .fixedSize()
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .offset(x: x - width / 2)
+                // By how wide it is now, and not as it was measured a moment ago.
+                .alignmentGuide(.leading) { $0.width / 2 - middle($0.width) }
         }
-        .animation(.smooth(duration: 0.2), value: isFirst)
-        .animation(.smooth(duration: 0.2), value: isLast)
     }
 
     private var untilSunset: String? { store.daylight?.left(minute).map { String(localized: "\(Format.duration(Double($0))) to sunset") } }

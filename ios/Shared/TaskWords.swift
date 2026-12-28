@@ -63,7 +63,7 @@ extension CueTask {
     }
 
     /// The summary where there is little room: the one number it comes to, "6mi", and what else there is to know,
-    /// "about 55min, 12 weeks to go", in fewer and fewer words. What is only about the hour, such as getting up, has no number.
+    /// "about 55m, 12 weeks to go", in fewer and fewer words. What is only about the hour, such as getting up, has no number.
     var gist: (number: String?, rest: [String]) {
         var parts = Format.close(note).components(separatedBy: " · ")
         let time = Format.duration(Double(minutes))

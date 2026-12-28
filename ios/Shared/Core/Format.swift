@@ -8,7 +8,7 @@ enum Format {
         return date.formatted(date: .omitted, time: .shortened)
     }
 
-    /// "31min", "1h", "1h 5m"
+    /// "31m", "1h", "1h 5m"
     static func duration(_ minutes: Double) -> String {
         let m = Int(minutes.rounded())
         return m < 60 ? Format.minutes(m) : m % 60 == 0 ? String(localized: "\(m / 60)h") : String(localized: "\(m / 60)h \(m % 60)m")
@@ -34,7 +34,8 @@ enum Format {
     private static let units: Set = ["kcal", "cal", "min", "lb", "lbs", "kg", "mg", "g", "oz", "fl oz", "ml", "mL", "l", "L", "tbsp", "tsp", "mi", "km", "ft", "m", "cm", "bpm", "ms", "mph", "h", "/mi", "/km"]
     private static func isClose(_ unit: some StringProtocol) -> Bool { isClose && units.contains(String(unit)) }
 
-    static func amount(_ number: String, _ unit: String) -> String { number + (isClose(unit) ? "" : " ") + unit }
+    /// Minutes are "9m", as they are after hours, and "9 min" where units stand apart.
+    static func amount(_ number: String, _ unit: String) -> String { isClose(unit) ? number + (unit == "min" ? "m" : unit) : "\(number) \(unit)" }
     static func amount(_ n: Double, _ unit: String) -> String { amount(number(n), unit) }
     static func grams(_ n: Double) -> String { amount(n.rounded(), "g") }
     static func kcal(_ n: Double) -> String { amount(Int(n.rounded()).formatted(), "kcal") }
@@ -49,7 +50,7 @@ enum Format {
 
     /// What was written elsewhere, by the server or on a package, with its units as they are here.
     static func close(_ text: String) -> String {
-        text.replacing(#/(\p{N}) (fl oz|\p{L}+)/#) { "\($0.1)\(isClose($0.2) ? "" : " ")\($0.2)" }
+        text.replacing(#/(\p{N}) (fl oz|\p{L}+)/#) { amount(String($0.1), String($0.2)) }
     }
 
     /// "1 day" or "3 days": whole phrases, since what changes besides the number is up to the language.

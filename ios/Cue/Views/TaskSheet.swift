@@ -8,8 +8,18 @@ struct TaskSheet: View {
     let start: (CueTask) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var topic: Topic?
 
     var body: some View {
+        page
+            .overlay(alignment: .top) { Answers() }
+            .asks($topic)
+            // What they said can have put something else in its place.
+            .onChange(of: store.tasks.contains { $0.id == id }) { _, isThere in if !isThere, past == nil { dismiss() } }
+    }
+
+    @ViewBuilder
+    private var page: some View {
         if let task = store.tasks.first(where: { $0.id == id }) {
             switch task.detail {
             case .shop(let d): ShopView(task: task, detail: d)
@@ -69,8 +79,18 @@ struct TaskSheet: View {
         }
     }
 
-    @ViewBuilder
+    /// The buttons it has on the page of the day.
     private func footer(_ task: CueTask) -> some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                main(task)
+                RoundButton(symbol: .tell, label: "Tell Cue something") { topic = .about(task) }
+            }
+        }
+        .atFoot()
+    }
+
+    private func main(_ task: CueTask) -> some View {
         Group {
             if task.status != .todo {
                 Button(task.undoing) { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
@@ -78,14 +98,13 @@ struct TaskSheet: View {
                 Button(store.action(task)) { start(task) }.buttonStyle(.primary)
             } else {
                 Button(task.kind == "prep" ? "Done" : task.action) {
-                    withAnimation(.smooth(duration: 0.5)) { store.done(task) }
+                    store.done(task)
                     dismiss()
                 }
                 .buttonStyle(.primary)
                 .sensoryFeedback(.success, trigger: task.status)
             }
         }
-        .atFoot()
     }
 }
 

@@ -23,6 +23,12 @@ struct Topic: Identifiable {
         }
         return Topic(id: "anything", example: question)
     }
+    /// From the page of a task, which may be another day's.
+    static func about(_ task: CueTask) -> Topic {
+        var topic = now(task)
+        topic.lead = "About \(task.title) on \(task.day): "
+        return topic
+    }
     static func kitchen(_ attached: Attachments = .init()) -> Topic {
         Topic(id: "kitchen", example: attached.isEmpty ? "What do you have?" : "Anything to add?", lead: "This is food I have in my kitchen now. ", attached: attached)
     }

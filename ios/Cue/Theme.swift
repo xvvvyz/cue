@@ -421,6 +421,7 @@ struct Tick: View {
             // White at night, as the moon is: the accent is too near the colour of the card.
             .foregroundStyle(!isOn ? AnyShapeStyle(.tertiary) : AnyShapeStyle(isNight ? Color(store.sky.ground) : .white), isNight ? .white : store.fill)
             .contentTransition(.symbolEffect(.replace))
+            .animation(.smooth(duration: 0.3), value: isOn)
     }
 }
 
