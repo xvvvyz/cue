@@ -3,19 +3,21 @@ import SwiftUI
 /// What a workout, a run or a stretch is made of. Until it is started, tapping an exercise or a hold changes it for the day.
 struct SessionParts: View {
     let task: CueTask
+    /// Only to look at, on a card that opens.
+    var isGlance = false
     @Environment(Store.self) private var store
 
     var body: some View {
         switch task.detail {
         case .lift(let d):
             let rack = store.snapshot?.program?.rack ?? .standard(d.unit)
-            TweakList(task: task, isChanged: d.isTweaked, parts: d.exercises, name: \.name) { e in
+            TweakList(task: task, isGlance: isGlance, isChanged: d.isTweaked, parts: d.exercises, name: \.name) { e in
                 ItemRow(item: Item(name: e.name, amount: d.amount(e)), line: e.note)
             } form: { e, save in
                 SetsForm(entry: e, unit: d.unit, rack: rack, isLast: d.exercises.count == 1, save: save)
             }
         case .stretch(let d):
-            TweakList(task: task, isChanged: d.isTweaked, parts: d.holds, name: \.name) { hold in
+            TweakList(task: task, isGlance: isGlance, isChanged: d.isTweaked, parts: d.holds, name: \.name) { hold in
                 ItemRow(item: Item(name: hold.name, amount: hold.sides ? String(localized: "\(hold.seconds)s each side") : "\(hold.seconds)s"))
             } form: { hold, save in
                 HoldForm(hold: hold, isLast: d.holds.count == 1, save: save)
@@ -27,6 +29,7 @@ struct SessionParts: View {
 
 private struct TweakList<Part, Row: View, Form: View>: View {
     let task: CueTask
+    let isGlance: Bool
     let isChanged: Bool
     let parts: [Part]
     let name: KeyPath<Part, String>
@@ -38,7 +41,7 @@ private struct TweakList<Part, Row: View, Form: View>: View {
     private struct Editing: Identifiable { var id: String; var part: Part }
 
     /// Once it is started, it is changed where it is done.
-    private var isOpen: Bool { task.status == .todo && task.day >= store.now.day && store.underWay != task.id }
+    private var isOpen: Bool { !isGlance && task.status == .todo && task.day >= store.now.day && store.underWay != task.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +56,10 @@ private struct TweakList<Part, Row: View, Form: View>: View {
                     row(parts[i]).padding(.vertical, 5)
                 }
             }
-            if isOpen, isChanged { CardLink("Undo changes") { tweak(nil, nil) } }
+            if isOpen, isChanged {
+                Button { tweak(nil, nil) } label: { Text("Undo changes").font(.subheadline.weight(.medium)).foregroundStyle(.tint).frame(minHeight: 44).contentShape(.rect) }
+                    .buttonStyle(.plain)
+            }
         }
         .over($editing) { which in form(which.part) { tweak(which.id, $0) } }
     }

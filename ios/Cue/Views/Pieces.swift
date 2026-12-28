@@ -121,28 +121,6 @@ struct ItemRow: View {
     }
 }
 
-/// What else can be done from a card, on its last line.
-struct CardLink: View {
-    let text: LocalizedStringResource
-    var leads = false
-    let action: () -> Void
-
-    init(_ text: LocalizedStringResource, leads: Bool = false, action: @escaping () -> Void) { (self.text, self.leads, self.action) = (text, leads, action) }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text(text)
-                if leads { Image(systemName: "chevron.right").imageScale(.small) }
-            }
-            .font(.subheadline.weight(.medium)).foregroundStyle(.tint)
-            .frame(minHeight: 44).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 6).padding(.bottom, -14)
-    }
-}
-
 /// Several of them.
 struct ItemList: View {
     let items: [Item]

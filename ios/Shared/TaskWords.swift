@@ -97,29 +97,6 @@ extension CueTask {
         }
     }
 
-    /// What there is to see by opening it, with some of those lines left out.
-    func more(hidden: Int) -> LocalizedStringResource? {
-        let isRecipe: Bool
-        switch detail {
-        case .meal(let d): if d.steps.isEmpty { return nil }; isRecipe = d.out != true
-        // With nothing to put in, its steps are on the card.
-        case .prep(let d): if d.steps.isEmpty || d.items.isEmpty && hidden == 0 { return nil }; isRecipe = true
-        // How it went.
-        case .run: if status != .done { return nil }; isRecipe = false
-        case .lift, .stretch, .shop, .weigh, .simple: return nil
-        }
-        if hidden > 0 { return isRecipe ? "\(hidden) more, and the recipe" : "\(hidden) more, and the details" }
-        return isRecipe ? "Recipe" : "Details"
-    }
-
-    /// Whether there is anything to it that is not on its card.
-    var hasPage: Bool {
-        switch detail {
-        case .shop, .weigh: true
-        default: more(hidden: 0) != nil
-        }
-    }
-
     /// Something to start and go through on a screen of its own.
     var isSession: Bool {
         switch detail {

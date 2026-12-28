@@ -358,26 +358,6 @@
         }
       }
     },
-    "%lld more, and the details" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld más, y los detalles"
-          }
-        }
-      }
-    },
-    "%lld more, and the recipe" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld más, y la receta"
-          }
-        }
-      }
-    },
     "%lld new medals" : {
       "localizations" : {
         "es" : {
@@ -935,6 +915,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ de sol"
+          }
+        }
+      }
+    },
+    "%lld more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más"
           }
         }
       }
@@ -2095,16 +2085,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Semana de descarga"
-          }
-        }
-      }
-    },
-    "Details" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalles"
           }
         }
       }
@@ -5090,16 +5070,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya puedes intentarlo"
-          }
-        }
-      }
-    },
-    "Recipe" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Receta"
           }
         }
       }
