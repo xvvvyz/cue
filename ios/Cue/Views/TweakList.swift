@@ -57,7 +57,7 @@ private struct TweakList<Part, Row: View, Form: View>: View {
                 }
             }
             if isOpen, isChanged {
-                Button { tweak(nil, nil) } label: { Text("Undo changes").font(.subheadline.weight(.medium)).foregroundStyle(.tint).frame(minHeight: 44).contentShape(.rect) }
+                Button { tweak(nil, nil) } label: { Text("Undo changes").font(.subheadline.weight(.medium)).foregroundStyle(.tint).padding(.vertical, 8).contentShape(.rect) }
                     .buttonStyle(.plain)
             }
         }

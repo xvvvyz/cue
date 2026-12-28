@@ -109,7 +109,7 @@ private struct Foot: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .regular)).accessibilityHidden(true)
+            Image(systemName: symbol).font(.system(size: 14, weight: .regular)).foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(lines, id: \.self) { Text($0).monospacedDigit().lineLimit(1) }
                 let rest = rest.map { $0.prefix(1).uppercased() + $0.dropFirst() }
@@ -120,24 +120,33 @@ private struct Foot: View {
     }
 }
 
-/// Only the upper part of the sky, and most of the way to one colour, so that one ink can be read on all of it.
+/// By day the pale part of the sky, near the horizon, where dark words and the colour of the hour are both clear.
+/// Blue overhead only where the sun is. At night the upper part, which is dark all over.
 private struct Backdrop: View {
     let sky: Sky
+    let hasSun: Bool
+
+    private var stops: [Gradient.Stop] {
+        let top = Color(sky.top), horizon = Color(sky.horizon), ground = Color(sky.ground)
+        if sky.isDark { return [.init(color: top, location: 0), .init(color: top.mix(with: horizon, by: 0.55), location: 1)] }
+        return (hasSun ? [.init(color: top, location: 0)] : [])
+            + [.init(color: horizon.mix(with: ground, by: 0.2), location: hasSun ? 0.46 : 0), .init(color: horizon.mix(with: ground, by: 0.65), location: 1)]
+    }
 
     var body: some View {
-        let top = Color(sky.top)
-        Rectangle().fill(.linearGradient(Gradient(colors: [top, top.mix(with: Color(sky.horizon), by: 0.55)]).colorSpace(.perceptual), startPoint: .top, endPoint: .bottom))
+        Rectangle().fill(.linearGradient(Gradient(stops: stops).colorSpace(.perceptual), startPoint: .top, endPoint: .bottom))
     }
 }
 
 private extension View {
-    func onSky(_ entry: DayEntry, link: CueTask?) -> some View {
-        modifier(OnSky(sky: entry.sky)).widgetURL(URL(string: "cue://task?id=\(link?.id ?? "")"))
+    func onSky(_ entry: DayEntry, link: CueTask?, hasSun: Bool = false) -> some View {
+        modifier(OnSky(sky: entry.sky, hasSun: hasSun)).widgetURL(URL(string: "cue://task?id=\(link?.id ?? "")"))
     }
 }
 
 private struct OnSky: ViewModifier {
     let sky: Sky
+    let hasSun: Bool
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
 
@@ -148,7 +157,7 @@ private struct OnSky: ViewModifier {
             .foregroundStyle(.primary)
             .tint(mode == .fullColor ? Color(sky.accent) : .primary)
             // With the home screen tinted or clear the system takes the sky away, and chooses the ink itself.
-            .containerBackground(for: .widget) { Backdrop(sky: sky) }
+            .containerBackground(for: .widget) { Backdrop(sky: sky, hasSun: hasSun) }
             .environment(\.colorScheme, mode != .fullColor ? scheme : sky.isDark ? .dark : .light)
     }
 }
@@ -212,7 +221,7 @@ struct NowViews: View {
             .containerBackground(.clear, for: .widget)
             .widgetURL(URL(string: "cue://task?id=\(focus?.task.id ?? "")"))
         case .systemMedium: medium(focus).onSky(entry, link: focus?.task)
-        case .systemLarge: large(focus).onSky(entry, link: focus?.task)
+        case .systemLarge: large(focus).onSky(entry, link: focus?.task, hasSun: true)
         default: small(focus).onSky(entry, link: focus?.task)
         }
     }
@@ -345,7 +354,7 @@ struct StreakViews: View {
         switch state {
         case "kept": Circle().fill(.tint)
         case "open": Circle().strokeBorder(.tint, lineWidth: 2)
-        case "missed": Circle().fill(.primary.opacity(0.16))
+        case "missed": Circle().fill(.tint.opacity(0.2))
         default: Capsule().fill(.primary.opacity(0.3)).frame(width: 8, height: 2.5)
         }
     }
@@ -394,11 +403,16 @@ struct FoodViews: View {
         VStack(alignment: .leading, spacing: 0) {
             Head(String(localized: "Left today"))
             Big(Format.amount(left, "kcal"))
-            SessionBar(progress: share, color: Color(entry.sky.accent), track: .primary.opacity(0.14)).padding(.top, 4)
+            bar(share)
             Spacer(minLength: 0)
             Text("\(protein) protein").font(.system(size: 13, weight: .regular)).monospacedDigit().lineLimit(1)
-            SessionBar(progress: target.protein > 0 ? min(1, entry.eaten.protein / target.protein) : 0, color: Color(entry.sky.accent), track: .primary.opacity(0.14)).padding(.top, 4).padding(.bottom, 5)
+            bar(target.protein > 0 ? entry.eaten.protein / target.protein : 0).padding(.bottom, 5)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func bar(_ share: Double) -> some View {
+        let color = Color(entry.sky.accent)
+        return SessionBar(progress: share, color: color, track: color.opacity(0.2)).padding(.top, 4)
     }
 }

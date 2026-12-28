@@ -36,7 +36,7 @@ struct Hero: View {
         let task = focus.task
         let lines = task.isSession ? [] : task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance(imperial: store.isImperial)
         // One more line is shown rather than saying there is one more.
-        let count = lines.count == 5 ? 5 : min(4, lines.count)
+        let count = lines.count > 5 ? 4 : lines.count
         return VStack(alignment: .leading, spacing: 0) {
             if let when = when(focus) {
                 HStack(spacing: 7) {
@@ -46,9 +46,7 @@ struct Hero: View {
                 .overTitle()
             }
             HStack(alignment: .firstLine, spacing: 10) {
-                Prose(task.title).display().isFirstLine(34, .largeTitle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)"))
+                TaskTitle(task: task).isFirstLine(34, .largeTitle).frame(maxWidth: .infinity, alignment: .leading)
                 Chevron()
             }
             if !task.summary.isEmpty {

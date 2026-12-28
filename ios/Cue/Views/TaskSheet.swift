@@ -108,6 +108,12 @@ struct TaskSheet: View {
     }
 }
 
+/// Its name, large. Read out with what kind of thing it is, which is seen from its symbol elsewhere.
+struct TaskTitle: View {
+    let task: CueTask
+    var body: some View { Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)")) }
+}
+
 struct SheetTitle: View {
     let task: CueTask
     @Environment(Store.self) private var store
@@ -129,7 +135,7 @@ struct SheetTitle: View {
                 Text((task.day == store.now.day ? "" : Format.day(task.day, today: store.now.day) + ", ") + Format.clock(task.minute))
                     .overTitle()
             }
-            Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)"))
+            TaskTitle(task: task)
             if !line.isEmpty { Prose(line).underTitle() }
         }
     }
