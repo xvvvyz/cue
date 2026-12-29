@@ -334,11 +334,17 @@ struct PlaceLabel: View {
     let symbol: String
     /// How it stands there, at the other end.
     var state: String?
+    @Environment(\.dynamicTypeSize) private var type
 
     init(_ name: LocalizedStringResource, _ symbol: String, _ state: String? = nil) { (self.name, self.symbol, self.state) = (name, symbol, state) }
 
     var body: some View {
-        if let state { LabeledContent { Text(state) } label: { label } } else { label }
+        if let state {
+            if type.isAccessibilitySize { LabeledContent { Text(state) } label: { label } } else {
+                // `LabeledContent` puts what is too long for it on a line below.
+                HStack(spacing: 8) { label.layoutPriority(1); Text(state).frame(maxWidth: .infinity, alignment: .trailing) }.lineLimit(1)
+            }
+        } else { label }
     }
 
     private var label: some View { Label { Text(name) } icon: { Image(systemName: symbol).foregroundStyle(.quiet) } }

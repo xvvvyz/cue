@@ -31,7 +31,7 @@ const EXERCISE = obj({
 });
 
 export const PROGRAM = obj({
-  name: str,
+  name: { ...str, description: 'What they call it, or else what it is in one to three words, as in "Upper lower".' },
   unit: pick('lb', 'kg'),
   bar: { ...num, description: 'Weight of the empty bar: 45 lb or 20 kg unless they say.' },
   workouts: { ...list(obj({ name: str, exercises: list(EXERCISE) })), description: 'In rotation order.' },
