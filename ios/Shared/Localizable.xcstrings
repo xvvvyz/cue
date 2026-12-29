@@ -2799,6 +2799,26 @@
         }
       }
     },
+    "Got %lld periods" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegaron %lld periodos"
+          }
+        }
+      }
+    },
+    "Got 1 period" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegó 1 periodo"
+          }
+        }
+      }
+    },
     "GPS ready" : {
       "localizations" : {
         "es" : {
@@ -2965,46 +2985,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dura hasta %@"
-          }
-        }
-      }
-    },
-    "Got %lld days" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llegaron %lld días"
-          }
-        }
-      }
-    },
-    "Got %lld days from Apple Health" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llegaron %lld días de Salud de Apple"
-          }
-        }
-      }
-    },
-    "Got 1 day" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llegó 1 día"
-          }
-        }
-      }
-    },
-    "Got 1 day from Apple Health" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llegó 1 día de Salud de Apple"
           }
         }
       }
@@ -3782,6 +3762,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscando"
+          }
+        }
+      }
+    },
+    "Looking in Apple Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando en Salud de Apple"
           }
         }
       }
@@ -5050,6 +5040,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leyendo lo que le contaste a Cue"
+          }
+        }
+      }
+    },
+    "Reading your periods" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo tus periodos"
           }
         }
       }

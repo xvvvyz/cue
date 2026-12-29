@@ -290,8 +290,8 @@ struct SetupForm: Codable, Equatable {
     var exerciseDays = 0
     /// Track periods, and take them into account.
     var cycle = false
-    /// How many days of them came from another app. They are on the server already.
-    var periodDays = 0
+    /// How many of them came from another app. They are on the server already.
+    var periods = 0
 
     func has(_ part: Part) -> Bool { parts.contains(part) }
     var trains: Bool { has(.lift) || has(.run) }

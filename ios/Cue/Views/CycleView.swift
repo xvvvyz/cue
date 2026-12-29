@@ -258,24 +258,26 @@ private struct CycleMonth: View {
 
 /// From Apple Health, or from the file another app gives.
 struct CycleImport: View {
-    /// With how many days came in.
+    /// With how many periods came in.
     let changed: (Int) async -> Void
     @Environment(Store.self) private var store
-    @State private var isBusy = false
+    /// Where they are being got from now, and where they last came from.
+    @State private var busy: Source?
+    @State private var found: (source: Source, count: Int)?
     @State private var isPicking = false
-    @State private var found: String?
     @State private var isEmpty = false
+
+    private enum Source { case health, file }
 
     var body: some View {
         CardList {
-            if let found { Section { Label(found, systemImage: "checkmark.circle.fill").foregroundStyle(.primary, .tint) } }
             if AppleHealth.isAvailable {
                 Section {
-                    Button("Get them from Apple Health", systemImage: "heart", action: fromHealth).foregroundStyle(.tint)
+                    way(.health, "Get them from Apple Health", "heart", "Looking in Apple Health", fromHealth)
                 } header: { Heading("Apple Health").inList() } footer: { Footnote("Clue and Apple’s own Cycle Tracking keep them there. New ones then follow by themselves.") }
             }
             Section {
-                Button("Choose the file", systemImage: "doc", action: { isPicking = true }).foregroundStyle(.tint)
+                way(.file, "Choose the file", "doc", "Reading your periods") { isPicking = true }
             } header: { Heading("From a file").inList() } footer: { Footnote("Your iPhone reads it and sends only the days of your periods. A PDF goes to your server, where Claude reads it.") }
             Section {
                 how("Flo", "In Flo, tap your picture, then Report for a doctor, and save the PDF to Files. It has your last six cycles. For all of them, ask for your data as JSON in Help, Contact us.")
@@ -283,13 +285,26 @@ struct CycleImport: View {
                 how("drip", "In drip, open the settings and export your data. Choose the CSV file.")
             } header: { Heading("How to get it").inList() }
         }
-        .disabled(isBusy)
-        .overlay { if isBusy { ProgressView() } }
+        .animation(.smooth, value: busy)
+        .sensoryFeedback(.success, trigger: found?.count) { $1 != nil }
         .navigationTitle("Import your periods")
         .asking("No periods found", "Apple Health has none, or Cue may not read them. To let it, tap your picture in Health, then Apps, then Cue.", isPresented: $isEmpty, .openHealth, .cancel)
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .pdf]) { result in
             do { try read(result.get()) } catch let e where !(e is CycleFile.Unknown) { store.problem = e.localizedDescription } catch { store.problem = String(localized: "Cue can’t find periods in that file.") }
+        }
+    }
+
+    /// A place to get them from. What came of it stands in the same card, so nothing else on the page moves.
+    @ViewBuilder
+    private func way(_ source: Source, _ name: LocalizedStringResource, _ symbol: String, _ doing: LocalizedStringResource, _ act: @escaping () -> Void) -> some View {
+        if busy == source {
+            Label { Text(doing) } icon: { ProgressView() }
+        } else {
+            Button(action: act) { Label { Text(name) } icon: { Image(systemName: symbol) } }.foregroundStyle(.tint).disabled(busy != nil)
+        }
+        if let found, found.source == source, busy != source {
+            Label { Text(Format.count(found.count, "Got 1 period", "Got \(found.count) periods")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) }
         }
     }
 
@@ -304,11 +319,11 @@ struct CycleImport: View {
         var file = Attachments()
         if isReport { try file.add(url.lastPathComponent, bytes) } // Says so when it is too large.
         let known = isReport ? nil : try CycleFile.read(bytes, today: store.now.day)
-        isBusy = true
+        busy = .file
         Task {
             let days = if let known { known } else { await reported(file) }
-            if let days, await store.ask("cycle", ["imported": days]) { await tell(days.count) }
-            isBusy = false
+            if let days, await store.ask("cycle", ["imported": days]) { await tell(CycleLog(days: days).periods.count, .file) }
+            busy = nil
         }
     }
 
@@ -319,21 +334,19 @@ struct CycleImport: View {
     }
 
     private func fromHealth() {
-        isBusy = true
+        busy = .health
         Task {
             do {
                 if let count = try await AppleHealth.shared.turnOnCycle() {
-                    if count > 0 { await tell(count, fromHealth: true) } else { isEmpty = true }
+                    if count > 0 { await tell(count, .health) } else { isEmpty = true }
                 } else { store.problem = Store.unreachable }
             } catch { store.problem = error.localizedDescription }
-            isBusy = false
+            busy = nil
         }
     }
 
-    private func tell(_ days: Int, fromHealth: Bool = false) async {
-        withAnimation {
-            found = fromHealth ? Format.count(days, "Got 1 day from Apple Health", "Got \(days) days from Apple Health") : Format.count(days, "Got 1 day", "Got \(days) days")
-        }
-        await changed(days)
+    private func tell(_ periods: Int, _ source: Source) async {
+        found = (source, periods)
+        await changed(periods)
     }
 }

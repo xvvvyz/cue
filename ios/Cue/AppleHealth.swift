@@ -81,7 +81,7 @@ final class AppleHealth {
 
     // MARK: The cycle
 
-    /// Asks to read periods, and sends all there are. Returns how many days were found, or nil when they could not be sent.
+    /// Asks to read periods, and sends all there are. Returns how many periods were found, or nil when they could not be sent.
     func turnOnCycle() async throws -> Int? {
         try await health.requestAuthorization(toShare: [], read: [Self.flow])
         let found = try await bleeding(since: Self.midnight(.year, -10))
@@ -89,7 +89,7 @@ final class AppleHealth {
         // Health does not say whether it was allowed, only that there is nothing.
         readsCycle = !found.isEmpty
         UserDefaults.standard.set(readsCycle, forKey: Self.cycle)
-        return found.count
+        return CycleLog(days: found).periods.count
     }
 
     func turnOffCycle() {
