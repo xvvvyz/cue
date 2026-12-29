@@ -5,7 +5,7 @@ import { safeOffset } from './body.ts';
 import { whole } from './numbers.ts';
 import { bool, list, maybe, num, obj } from './schema.ts';
 import { isDay } from './time.ts';
-import { hoursOn } from './trips.ts';
+import { hoursOn, riseFor } from './trips.ts';
 import { Bad, plans, type Limits, type Profile } from './types.ts';
 import { words } from './words.ts';
 
@@ -73,8 +73,11 @@ export function tidy(p: Profile): Profile {
 export function changeProfile({ workFrom, ...change }: Partial<Profile> & { workFrom?: string | null }): string | null {
   const old = get('profile')!;
   const p = tidy({ ...old, ...change });
-  if (!Bun.deepEquals(p.work, old.work)) p.oldWork = workFrom && isDay(workFrom) && workFrom > today() ? { until: workFrom, ...hoursOn(old, today()) } : undefined;
-  else if (p.oldWork && change.wake !== undefined) p.oldWork = { ...p.oldWork, wake: p.wake };
+  if (!Bun.deepEquals(p.work, old.work)) {
+    p.oldWork = workFrom && isDay(workFrom) && workFrom > today() ? { until: workFrom, ...hoursOn(old, today()) } : undefined;
+    // Work that starts earlier than it did may take getting up earlier, too.
+    if (p.work && change.wake === undefined && p.work.start < (old.work?.start ?? Infinity)) p.wake = riseFor(p.wake, p.work);
+  } else if (p.oldWork && change.wake !== undefined) p.oldWork = { ...p.oldWork, wake: p.wake };
   p.off = (['food', 'sleep'] as const).filter((x) => p.off?.includes(x));
   p.kcalOffset = safeOffset(p, p.kcalOffset, today());
   const eats = plans(p, 'food'), starts = eats && !plans(old, 'food');

@@ -127,7 +127,7 @@ function lieIn(p: Profile, day: string) {
   return end > 0 && end < wake && wake - end - 40 < 6 * 60 ? end + 40 + p.sleepNeed : 0;
 }
 
-/** The person as they are on a day. `work` is that day's shift, and null when they are off or on a trip that is not for work. They are up in time for it, adjusting to the clock or to a race's early start. */
+/** The person as they are on a day. `work` is that day's shift, and null when they are off or on a trip that is not for work. They get up when they said, but for adjusting to the clock, a race's early start, or a day whose shift starts before the others. */
 export function personOn(usually: Profile, day: string): Profile {
   const p = { ...usually, ...hoursOn(usually, day) };
   const trip = tripOn(day);
@@ -136,7 +136,10 @@ export function personOn(usually: Profile, day: string): Profile {
   const isNight = p.wake >= 12 * 60;
   const usual = trip && isNight && day > trip.leave ? 7 * 60 + 30 : Math.max(p.wake, lieIn(usually, day));
   const work = trip && (!trip.forWork || isTravelDay(day)) ? null : trip && isNight ? { days: [weekday(day)], start: 9 * 60, end: 17 * 60 } : shiftOn(usually, day);
-  return { ...p, work, oldWork: undefined, wake: wakeFor(riseFor(usual, work) + Math.round(ease / 5) * 5, day) };
+  // Up in time where only that day starts early. Otherwise they get up when they said, and are at work after that.
+  const rise = work && p.work && work.start < p.work.start ? riseFor(usual, work) : usual;
+  const isLate = riseFor(rise, work) < rise, start = rise + 30;
+  return { ...p, work: work && isLate ? (start < work.end ? { ...work, start } : null) : work, oldWork: undefined, wake: wakeFor(rise + Math.round(ease / 5) * 5, day) };
 }
 
 // ---------------------------------------------------------------------------

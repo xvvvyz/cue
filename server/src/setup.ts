@@ -12,6 +12,7 @@ import { cleanProgram, GEAR, LOGS, PROGRAM, setGear, type RawProgram } from './p
 import { FOOD, list, num, obj, str } from './schema.ts';
 import { LIMITS, NAMED, NO_TRAIN, SHOPS_RARELY, tidy, TO_STORE, WORK } from './profile.ts';
 import { defaultProgram } from './training.ts';
+import { riseFor } from './trips.ts';
 import type { Food, Part, Profile } from './types.ts';
 import { words } from './words.ts';
 
@@ -42,6 +43,9 @@ const NOTHING: Read = { liftsPerWeek: 0, runsPerWeek: 0, weeklyRunKm: 0, work: n
 
 export type SetupForm = Pick<Profile, 'sex' | 'birthYear' | 'heightCm' | 'weightKg' | 'units' | 'goal' | 'wake' | 'train' | 'zip'> & { parts: Part[]; exerciseDays?: number; sleepNeed?: number; aim?: string; goals?: Goals; cycle?: boolean; training: string; food: string; life: string; images?: Image[]; programImages?: Image[]; files?: Upload[] };
 
+/** What the phone has for getting up before anything is picked, which may be too late for their work. */
+const UNPICKED = 390;
+
 /** What they wrote and showed, for the parts they want. */
 async function read(form: SetupForm) {
   const files = readFiles(form.files ?? []), shown = form.programImages ?? [];
@@ -63,7 +67,7 @@ export async function setUp(form: SetupForm) {
   if (parts.includes('run')) rest.runsPerWeek ||= 2;
   const { liftsPerWeek, runsPerWeek } = cleanGoals(rest, parts);
   set('profile', tidy({
-    sex, birthYear, heightCm, weightKg, units, goal, aim, wake, train, zip, sleepNeed, restUntil: null, kcalOffset: 0, ...rest, liftsPerWeek, runsPerWeek,
+    sex, birthYear, heightCm, weightKg, units, goal, aim, wake: wake === UNPICKED ? riseFor(wake, rest.work) : wake, train, zip, sleepNeed, restUntil: null, kcalOffset: 0, ...rest, liftsPerWeek, runsPerWeek,
     exerciseDays: form.exerciseDays, off: (['food', 'sleep'] as const).filter((x) => !parts.includes(x)),
   }));
   // There to start from if they lift one day, and before their goals, which go by its names.

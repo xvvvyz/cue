@@ -1788,9 +1788,22 @@ describe('a day around work', () => {
     changeProfile({ work: works(600, 1020)! });
     expect(starts('2026-12-22')).toEqual([600, 420]);
     clock();
-    // And not on a day off.
-    const early = { ...person, work: works(360, 870) };
-    expect(['2026-12-24', '2026-12-26'].map((d) => personOn(early, d).wake)).toEqual([300, 390]);
+    // What they picked counts, so work is what gives way, on that day.
+    const late = { ...person, wake: 540, work: works(480, 900) };
+    const day = personOn({ ...late, work: { ...late.work!, atHome: false } }, '2026-12-24'), shape = dayShape(day, '2026-12-24', undefined, 0, 1445);
+    expect([day.wake, day.work!.start, day.work!.end]).toEqual([540, 570, 900]);
+    expect(shape.breakfast).toBeGreaterThan(540);
+    expect(isAtWork(day, shape, 'lunch')).toBeTrue();
+    expect(personOn({ ...late, work: works(480, 560) }, '2026-12-24').work).toBeNull();
+    // Unless it is only that day that starts early.
+    const friday = { ...late, wake: 390, work: { ...works(540, 1020)!, days: [1, 2, 3, 4, 5], other: [{ days: [5], start: 360, end: 780 }] } };
+    expect(['2026-12-17', '2026-12-18'].map((d) => personOn(friday, d).wake)).toEqual([390, 300]);
+    // A job that starts earlier than the last one takes getting up earlier, and one that starts later does not.
+    set('profile', late);
+    changeProfile({ work: works(510, 900)! });
+    expect(get('profile')!.wake).toBe(540);
+    changeProfile({ work: works(420, 900)! });
+    expect(get('profile')!.wake).toBe(360);
   });
   test('a day can have hours of its own, and an office is closed on a holiday', () => {
     set('profile', { ...person });
