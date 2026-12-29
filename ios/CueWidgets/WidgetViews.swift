@@ -120,33 +120,24 @@ private struct Foot: View {
     }
 }
 
-/// By day the pale part of the sky, near the horizon, where dark words and the colour of the hour are both clear.
-/// Blue overhead only where the sun is. At night the upper part, which is dark all over.
+/// The sky at its deepest: by day the blue that has white on it elsewhere, at night the dark overhead. White can be read on all of it.
 private struct Backdrop: View {
     let sky: Sky
-    let hasSun: Bool
-
-    private var stops: [Gradient.Stop] {
-        let top = Color(sky.top), horizon = Color(sky.horizon), ground = Color(sky.ground)
-        if sky.isDark { return [.init(color: top, location: 0), .init(color: top.mix(with: horizon, by: 0.55), location: 1)] }
-        return (hasSun ? [.init(color: top, location: 0)] : [])
-            + [.init(color: horizon.mix(with: ground, by: 0.2), location: hasSun ? 0.46 : 0), .init(color: horizon.mix(with: ground, by: 0.65), location: 1)]
-    }
 
     var body: some View {
-        Rectangle().fill(.linearGradient(Gradient(stops: stops).colorSpace(.perceptual), startPoint: .top, endPoint: .bottom))
+        let top = Color(sky.isDark ? sky.top : sky.fill), low = Color(sky.isDark ? sky.horizon : sky.top)
+        Rectangle().fill(.linearGradient(Gradient(colors: [top, top.mix(with: low, by: sky.isDark ? 0.55 : 0.3)]).colorSpace(.perceptual), startPoint: .top, endPoint: .bottom))
     }
 }
 
 private extension View {
-    func onSky(_ entry: DayEntry, link: CueTask?, hasSun: Bool = false) -> some View {
-        modifier(OnSky(sky: entry.sky, hasSun: hasSun)).widgetURL(URL(string: "cue://task?id=\(link?.id ?? "")"))
+    func onSky(_ entry: DayEntry, link: CueTask?) -> some View {
+        modifier(OnSky(sky: entry.sky)).widgetURL(URL(string: "cue://task?id=\(link?.id ?? "")"))
     }
 }
 
 private struct OnSky: ViewModifier {
     let sky: Sky
-    let hasSun: Bool
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
 
@@ -155,10 +146,10 @@ private struct OnSky: ViewModifier {
             // The room in the first and last line counts as margin, so that the words themselves are as far from the edge as at the side.
             .padding(.top, -4.5).padding(.bottom, -2)
             .foregroundStyle(.primary)
-            .tint(mode == .fullColor ? Color(sky.accent) : .primary)
+            .tint(mode == .fullColor && sky.isDark ? Color(sky.accent) : .primary)
             // With the home screen tinted or clear the system takes the sky away, and chooses the ink itself.
-            .containerBackground(for: .widget) { Backdrop(sky: sky, hasSun: hasSun) }
-            .environment(\.colorScheme, mode != .fullColor ? scheme : sky.isDark ? .dark : .light)
+            .containerBackground(for: .widget) { Backdrop(sky: sky) }
+            .environment(\.colorScheme, mode == .fullColor ? .dark : scheme)
     }
 }
 
@@ -174,9 +165,9 @@ private struct DoneButton: View {
                 Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold))
                 Text("Done").font(.system(size: 15, weight: .medium))
             }
-            .foregroundStyle(mode == .fullColor ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .foregroundStyle(mode == .fullColor && !sky.isDark ? AnyShapeStyle(Color(sky.fill)) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity).frame(height: 34)
-            .background(mode == .fullColor ? AnyShapeStyle(Color(sky.fill)) : AnyShapeStyle(.primary.opacity(0.2)), in: .capsule)
+            .background(mode != .fullColor ? AnyShapeStyle(.primary.opacity(0.2)) : AnyShapeStyle(sky.isDark ? Color(sky.fill) : .white), in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Mark \(task.title) done")
@@ -221,7 +212,7 @@ struct NowViews: View {
             .containerBackground(.clear, for: .widget)
             .widgetURL(URL(string: "cue://task?id=\(focus?.task.id ?? "")"))
         case .systemMedium: medium(focus).onSky(entry, link: focus?.task)
-        case .systemLarge: large(focus).onSky(entry, link: focus?.task, hasSun: true)
+        case .systemLarge: large(focus).onSky(entry, link: focus?.task)
         default: small(focus).onSky(entry, link: focus?.task)
         }
     }
@@ -354,7 +345,7 @@ struct StreakViews: View {
         switch state {
         case "kept": Circle().fill(.tint)
         case "open": Circle().strokeBorder(.tint, lineWidth: 2)
-        case "missed": Circle().fill(.tint.opacity(0.2))
+        case "missed": Circle().fill(.tint.opacity(0.25))
         default: Capsule().fill(.primary.opacity(0.3)).frame(width: 8, height: 2.5)
         }
     }
@@ -412,7 +403,7 @@ struct FoodViews: View {
     }
 
     private func bar(_ share: Double) -> some View {
-        let color = Color(entry.sky.accent)
-        return SessionBar(progress: share, color: color, track: color.opacity(0.2)).padding(.top, 4)
+        let color = entry.sky.isDark ? Color(entry.sky.accent) : .white
+        return SessionBar(progress: share, color: color, track: color.opacity(0.25)).padding(.top, 4)
     }
 }
