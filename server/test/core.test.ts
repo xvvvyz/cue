@@ -6,7 +6,7 @@ const clock = () => setSystemTime(new Date('2026-12-22T10:00:00-08:00'));
 clock();
 const { db, get, healthSince, once, pantry, putStock, putTask, putWeight, putWorkout, set, tasksBetween, weighIns, workoutsSince, taskById } = await import('../src/db.ts');
 const { act } = await import('../src/actions.ts');
-const { changeCycle, cycleNow, extraOn, hear, isRough, periods, phaseOn, trendDays } = await import('../src/cycle.ts');
+const { changeCycle, cycleNow, daysOf, extraOn, hear, isRough, periods, phaseOn, trendDays } = await import('../src/cycle.ts');
 const { lifting } = await import('../src/lifts.ts');
 const gate = await import('../src/devices.ts');
 const { changeProfile } = await import('../src/profile.ts');
@@ -136,6 +136,14 @@ describe('cycle', () => {
     expect(changeCycle({ imported: bled('2026-12-01') })).toBe(false);
     expect(changeCycle({ ended: true })).toBe(true);
     expect(get('cycle')!.days[today]).toEqual({ flow: 0, mine: true });
+  });
+  test('the days of what a report lists', () => {
+    const of = (from: string, to: string | null) => daysOf([{ from, to }], '2026-12-22').map((d) => d.day);
+    expect(of('2026-12-01', '2026-12-03')).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+    // The whole cycle taken for the period, no end, and one that is still to come.
+    for (const to of ['2026-12-28', null, '2026-11-01']) expect(of('2026-12-01', to)).toEqual(['2026-12-01']);
+    expect(of('2026-12-21', '2026-12-25')).toEqual(['2026-12-21', '2026-12-22']);
+    expect(of('2027-01-11', null)).toEqual([]);
   });
   test('it says what is done about it', () => {
     const symbols = () => cycleNow(today)!.effects.map((e) => e.symbol);

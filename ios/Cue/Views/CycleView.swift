@@ -30,7 +30,7 @@ struct CycleView: View {
                 past
                 Section {
                     Toggle(isOn: Binding(get: { cycle.hormonal }, set: { change(Change(hormonal: $0)) })) { Named("Hormonal birth control", "Pill, implant, ring or hormonal IUD") }
-                    NavigationLink("Import your periods") { CycleImport(changed: load) }
+                    NavigationLink("Import your periods") { CycleImport { _ in await load() } }
                 } header: { Apart() } footer: {
                     Footnote("The days ahead are a guess. Don’t rely on them to avoid a pregnancy or to plan one.")
                 }
@@ -257,8 +257,9 @@ private struct CycleMonth: View {
 }
 
 /// From Apple Health, or from the file another app gives.
-private struct CycleImport: View {
-    let changed: () async -> Void
+struct CycleImport: View {
+    /// With how many days came in.
+    let changed: (Int) async -> Void
     @Environment(Store.self) private var store
     @State private var isBusy = false
     @State private var isPicking = false
@@ -275,9 +276,9 @@ private struct CycleImport: View {
             }
             Section {
                 Button("Choose the file", systemImage: "doc", action: { isPicking = true }).foregroundStyle(.tint)
-            } header: { Heading("From a file").inList() } footer: { Footnote("It is read on your iPhone. Only the days of your periods go to your server.") }
+            } header: { Heading("From a file").inList() } footer: { Footnote("Your iPhone reads it and sends only the days of your periods. A PDF goes to your server, where Claude reads it.") }
             Section {
-                how("Flo", "In Flo, tap your picture, then Help and Contact us. Ask for your data as JSON. They email it within a few days, with a password to open it.")
+                how("Flo", "In Flo, tap your picture, then Report for a doctor, and save the PDF to Files. It has your last six cycles. For all of them, ask for your data as JSON in Help, Contact us.")
                 how("Clue", "In Clue, open the settings and ask for a copy of your data. Choose measurements.json.")
                 how("drip", "In drip, open the settings and export your data. Choose the CSV file.")
             } header: { Heading("How to get it").inList() }
@@ -287,7 +288,7 @@ private struct CycleImport: View {
         .navigationTitle("Import your periods")
         .asking("No periods found", "Apple Health has none, or Cue may not read them. To let it, tap your picture in Health, then Apps, then Cue.", isPresented: $isEmpty, .openHealth, .cancel)
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json, .commaSeparatedText, .plainText]) { result in
+        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .pdf]) { result in
             do { try read(result.get()) } catch let e where !(e is CycleFile.Unknown) { store.problem = e.localizedDescription } catch { store.problem = String(localized: "Cue can’t find periods in that file.") }
         }
     }
@@ -297,12 +298,24 @@ private struct CycleImport: View {
     }
 
     private func read(_ url: URL) throws {
-        let days = try CycleFile.read(url.picked(), today: store.now.day)
+        let bytes = try url.picked()
+        // Made to be looked at, so there is no telling how it is laid out.
+        let isReport = bytes.starts(with: Data("%PDF-".utf8))
+        var file = Attachments()
+        if isReport { try file.add(url.lastPathComponent, bytes) } // Says so when it is too large.
+        let known = isReport ? nil : try CycleFile.read(bytes, today: store.now.day)
         isBusy = true
         Task {
-            if await store.ask("cycle", ["imported": days]) { await tell(days.count) }
+            let days = if let known { known } else { await reported(file) }
+            if let days, await store.ask("cycle", ["imported": days]) { await tell(days.count) }
             isBusy = false
         }
+    }
+
+    private func reported(_ file: Attachments) async -> [CycleLog.Day]? {
+        struct Found: Decodable { let days: [CycleLog.Day] }
+        let found: Found? = await store.fetch("cycle/read", ["files": file.files], wait: 90)
+        return found?.days
     }
 
     private func fromHealth() {
@@ -321,6 +334,6 @@ private struct CycleImport: View {
         withAnimation {
             found = fromHealth ? Format.count(days, "Got 1 day from Apple Health", "Got \(days) days from Apple Health") : Format.count(days, "Got 1 day", "Got \(days) days")
         }
-        await changed()
+        await changed(days)
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 /// The page of setup with things to pick, most of which the phone may know already.
 struct AboutPage: View {
     @Binding var form: SetupForm
+    @State private var isImporting = false
 
     var body: some View {
         Form {
@@ -15,7 +16,15 @@ struct AboutPage: View {
                         SexPicker(sex: $form.sex)
                         if form.trains { UnitsPicker(units: $form.units) }
                     }
-                    if form.sex == "female" { Toggle(isOn: $form.cycle) { Named("Plan around my cycle", "Kept on your server") } }
+                    if form.sex == "female" {
+                        Toggle(isOn: $form.cycle) { Named("Plan around my cycle", "Kept on your server") }
+                        if form.cycle {
+                            Button { isImporting = true } label: {
+                                HStack { Named(String(localized: "Import your periods"), form.periodDays > 0 ? Format.count(form.periodDays, "Got 1 day", "Got \(form.periodDays) days") : String(localized: "From Apple Health, Flo, Clue or drip")); Spacer(); Chevron() }.contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                     LocationRow(isSetup: true)
                 } header: { if !form.has(.food) { title } }
             }
@@ -23,6 +32,7 @@ struct AboutPage: View {
         }
         .cardList(isHeaded: true)
         .scrollDismissesKeyboard(.interactively)
+        .over($isImporting) { NavigationStack { CycleImport { form.periodDays = $0 } } }
     }
 
     private var title: some View {

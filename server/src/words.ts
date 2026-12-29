@@ -196,6 +196,7 @@ const en = {
     length: (days: number) => `Your cycles are usually ${days} days. Under 24 or over 38 is worth telling a doctor.`,
     bleeding: (days: number) => `Your periods usually last ${days} days. Over 8 is worth telling a doctor.`,
     whichDay: 'Tell me which day that was.',
+    unread: 'Cue can’t find periods in that file.',
   },
 
   trip: {
@@ -452,6 +453,7 @@ const es: Words = {
     length: (days) => `Tus ciclos suelen durar ${days} días. Si duran menos de 24 o más de 38, conviene decírselo a un médico.`,
     bleeding: (days) => `Tus periodos suelen durar ${days} días. Si duran más de 8, conviene decírselo a un médico.`,
     whichDay: 'Dime qué día fue.',
+    unread: 'Cue no encuentra periodos en ese archivo.',
   },
 
   trip: {

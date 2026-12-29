@@ -1,8 +1,11 @@
+import { ask } from './ai.ts';
 import { get, set } from './db.ts';
+import { readFiles, type Upload } from './files.ts';
 import { today as dayNow } from './now.ts';
 import { clamp } from './numbers.ts';
 import { addDays, daysBetween, isDay, range } from './time.ts';
 import { ironFor } from './body.ts';
+import { list, maybe, obj, str } from './schema.ts';
 import { Bad, plans, type Profile } from './types.ts';
 import { words } from './words.ts';
 
@@ -179,6 +182,32 @@ export function changeCycle({ on, hormonal, days = [], imported = [], ended, rou
   set('cycle', next);
   return true;
 }
+
+const REPORT = obj({
+  periods: {
+    ...list(obj({ from: str, to: { ...maybe(str), description: 'The last day of bleeding, not of the cycle. Null when it does not say.' } })),
+    description: 'Every period that has been, as YYYY-MM-DD. None that are only predicted. Empty when there are none.',
+  },
+});
+
+/** The days of bleeding in what another app made to be looked at, such as Flo's report for a doctor. They are only kept once the phone sends them back. */
+export async function readPeriods(files: Upload[]) {
+  const { text, pdfs } = readFiles(files), today = dayNow();
+  const { value } = await ask<{ periods: { from: string; to: string | null }[] }>({
+    system: 'You read the dates of someone’s periods out of what their period tracking app gave them. Take only what is there.',
+    prompt: `Today is ${today}. A date without a year is the latest one that is not after today.${text && `\n\n${text}`}`,
+    schema: REPORT, images: pdfs, effort: 'low', timeoutMs: 80_000,
+  });
+  const days = daysOf(value.periods, today);
+  if (!days.length) throw new Bad(words().cycle.unread);
+  return { days };
+}
+
+/** Any longer than two weeks and the end is not one. */
+export const daysOf = (all: { from: string; to: string | null }[], today: string) => {
+  const bled = all.filter((p) => isDay(p.from)).flatMap(({ from, to }) => range(from, to && isDay(to) && to > from && daysBetween(from, to) < 15 ? to : from));
+  return [...new Set(bled)].filter((d) => d <= today).sort().map((day) => ({ day, flow: 3 }));
+};
 
 /** Something they said of it, in words. That turns it on, too. */
 export function hear(what: 'started' | 'ended' | 'rough', day: string) {

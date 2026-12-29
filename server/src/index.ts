@@ -1,7 +1,7 @@
 import { SQLiteError } from 'bun:sqlite';
 import { act, type Action } from './actions.ts';
 import { ClaudeError, type Image } from './ai.ts';
-import { changeCycle, cyclePage, type CycleChange } from './cycle.ts';
+import { changeCycle, cyclePage, readPeriods, type CycleChange } from './cycle.ts';
 import { db, get, once, reply, set } from './db.ts';
 import { authorized, devices, isNew, NeedsCode, newCode, pair, removeDevice } from './devices.ts';
 import { clearError, cookAround, pickUp, planning, startPlan, startReceipt, startSay, startSetup, tick } from './jobs.ts';
@@ -139,11 +139,11 @@ async function api(req: Request, url: URL): Promise<Response> {
     case 'GET /api/sleep': return json({ nights: nights() });
     case 'GET /api/cycle': return json(cyclePage());
     case 'POST /api/cycle': {
-      const change = await body<CycleChange>();
-      mustBeSetUp();
-      if (changeCycle(change)) layOut();
+      // Periods can be brought along while setting up.
+      if (changeCycle(await body<CycleChange>()) && get('profile')) layOut();
       return show();
     }
+    case 'POST /api/cycle/read': return json(await readPeriods((await body<{ files?: Upload[] }>()).files ?? []));
     case 'GET /api/run': {
       const run = runPage(url.searchParams.get('id') ?? '');
       return run ? json(run) : json({ error: words().run.gone }, 404);

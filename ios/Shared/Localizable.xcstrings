@@ -2759,6 +2759,16 @@
         }
       }
     },
+    "From Apple Health, Flo, Clue or drip" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Salud, Flo, Clue o drip"
+          }
+        }
+      }
+    },
     "Frozen" : {
       "localizations" : {
         "es" : {
@@ -3339,22 +3349,22 @@
         }
       }
     },
-    "In Flo, tap your picture, then Help and Contact us. Ask for your data as JSON. They email it within a few days, with a password to open it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En Flo, toca tu foto, luego Ayuda y Contáctanos. Pide tus datos en JSON. Te los mandan por correo en unos días, con una contraseña para abrirlos."
-          }
-        }
-      }
-    },
     "In drip, open the settings and export your data. Choose the CSV file." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En drip, abre los ajustes y exporta tus datos. Elige el archivo CSV."
+          }
+        }
+      }
+    },
+    "In Flo, tap your picture, then Report for a doctor, and save the PDF to Files. It has your last six cycles. For all of them, ask for your data as JSON in Help, Contact us." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Flo, toca tu foto, busca el informe para tu médico y guarda el PDF en Archivos. Tiene tus últimos seis ciclos. Para tenerlos todos, pide tus datos en JSON en Ayuda, Contáctanos."
           }
         }
       }
@@ -3425,16 +3435,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "También se borra de tu servidor, y Cue deja de seguir tu ciclo."
-          }
-        }
-      }
-    },
-    "It is read on your iPhone. Only the days of your periods go to your server." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se lee en tu iPhone. A tu servidor solo van los días de tus periodos."
           }
         }
       }
@@ -7348,6 +7348,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tus días cumplidos, y la última semana."
+          }
+        }
+      }
+    },
+    "Your iPhone reads it and sends only the days of your periods. A PDF goes to your server, where Claude reads it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu iPhone lo lee y manda solo los días de tus periodos. Un PDF va a tu servidor, donde lo lee Claude."
           }
         }
       }
