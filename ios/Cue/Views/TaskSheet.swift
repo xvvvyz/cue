@@ -47,8 +47,7 @@ struct TaskSheet: View {
             SheetTitle(task: task)
             switch task.detail {
             case .meal(let d):
-                let grams = [(d.macros.protein, "Protein"), (d.macros.carbs, "Carbs"), (d.macros.fat, "Fat")] as [(Double, LocalizedStringResource)]
-                Figures([("\(Int(d.macros.kcal.rounded()))", "Calories")] + grams.map { (Format.grams($0), $1) }).padding(16).card()
+                Figures(task.figures(imperial: store.isImperial)).padding(16).card()
                 parts(d.out == true ? "What to order" : "Ingredients", items: d.items, steps: d.steps)
             case .prep(let d):
                 parts(items: d.items, steps: d.steps)
@@ -103,12 +102,12 @@ struct TaskSheet: View {
     private func main(_ task: CueTask) -> some View {
         Group {
             if task.status != .todo {
-                Button(task.undoing) { store.undo(task); dismiss() }.buttonStyle(.primary(isSolid: false))
+                Button(task.undoing) { withAnimation(.smooth) { store.undo(task) }; dismiss() }.buttonStyle(.primary(isSolid: false))
             } else if task.isSession {
                 Button(store.action(task)) { start(task) }.buttonStyle(.primary)
             } else {
                 Button(task.kind == "prep" ? "Done" : task.action) {
-                    store.done(task)
+                    withAnimation(.smooth) { store.done(task) }
                     dismiss()
                 }
                 .buttonStyle(.primary)
@@ -128,16 +127,12 @@ struct SheetTitle: View {
     let task: CueTask
     @Environment(Store.self) private var store
 
-    /// The note without what it begins with.
-    private var rest: String { task.note.components(separatedBy: " · ").dropFirst().joined(separator: " · ") }
-
     /// What the sheet does not go on to say itself.
     private var line: String {
         switch task.detail {
         case .meal: ""
-        case .shop: rest
-        // All in one go, how far is with what else can be changed.
-        case .run(let d) where d.parts.count == 1 && task.status != .done && !rest.isEmpty: rest.prefix(1).uppercased() + rest.dropFirst()
+        case .shop: task.note.components(separatedBy: " · ").dropFirst().joined(separator: " · ")
+        case .run where task.status != .done: task.aside
         default: task.note
         }
     }

@@ -58,7 +58,7 @@ struct StretchView: View {
             GlassEffectContainer(spacing: 12) {
                 HStack(spacing: 12) {
                     RoundButton(symbol: "backward.end.fill", label: "Back") { back() }
-                    Button(isPaused ? "Resume" : "Pause") { isPaused.toggle() }.buttonStyle(.primary(isSolid: isPaused))
+                    Button(isPaused ? "Resume" : "Pause") { withAnimation(.snappy) { isPaused.toggle() } }.buttonStyle(.primary(isSolid: isPaused))
                     RoundButton(symbol: "forward.end.fill", label: "Next") { next() }
                 }
             }
@@ -78,7 +78,7 @@ struct StretchView: View {
                 left -= Date.now.timeIntervalSince(last)
                 last = .now
                 if left <= 0 {
-                    if isMoving { isMoving = false; left = part.seconds; ticks += 1 } else { next() }
+                    if isMoving { withAnimation(.smooth) { isMoving = false }; left = part.seconds; ticks += 1 } else { next() }
                 }
             }
         }
@@ -105,11 +105,13 @@ struct StretchView: View {
 
     /// Fills while they get into position, then runs out.
     private var clock: some View {
-        Dial(share: isMoving ? 1 - share : share, isFaint: isMoving, every: 0.1) {
-            Text(isMoving ? String(localized: "Get set") : "\(Int(left.rounded(.up)))")
-                .numeral(isMoving ? 34 : 92, .semibold)
-                .contentTransition(.numericText(countsDown: true))
-                .animation(.snappy, value: Int(left.rounded(.up)))
+        Dial(share: isMoving ? 1 - share : share, isFaint: isMoving, every: 0.1, phase: index) {
+            // Words do not roll over into a number.
+            ZStack {
+                if isMoving { Text("Get set").numeral(34, .semibold).transition(.blurReplace) } else {
+                    Text("\(Int(left.rounded(.up)))").numeral(92, .semibold).rolls(Int(left.rounded(.up)), countsDown: true).transition(.blurReplace)
+                }
+            }
             if let side = part.side {
                 Text(side == 0 ? "First side" : "Other side").font(.strong).foregroundStyle(.quiet).contentTransition(.opacity)
             }

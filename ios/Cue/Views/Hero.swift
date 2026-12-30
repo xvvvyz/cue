@@ -11,7 +11,11 @@ struct Hero: View {
     var body: some View {
         Group {
             if let focus {
-                Button { open(focus.task) } label: { face { content(focus).id(focus.task.id).transition(.blurReplace) } }.buttonStyle(.plain)
+                Button { open(focus.task) } label: {
+                    // As high as what is in it now, with what it was fading out over that. Side by side for a moment, they would make it jump.
+                    face { content(focus).hidden().overlay(alignment: .topLeading) { ZStack(alignment: .topLeading) { content(focus).id(focus.task.id).transition(.blurReplace) } } }
+                }
+                .buttonStyle(CardButtonStyle())
             } else {
                 face {
                     Text("Nothing left").display()
@@ -25,10 +29,10 @@ struct Hero: View {
     private func face(@ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0, content: content)
             .multilineTextAlignment(.leading)
-            .animation(.smooth(duration: 0.3), value: focus?.task.id)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
             .card(30)
+            .clipShape(.rect(cornerRadius: 30))
             .contentShape(.rect(cornerRadius: 30))
     }
 
@@ -37,11 +41,12 @@ struct Hero: View {
         let lines = task.isSession ? [] : task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance
         // One more line is shown rather than saying there is one more.
         let count = lines.count > 5 ? 4 : lines.count
+        let figures = task.isSession ? [] : task.figures(imperial: store.isImperial)
         return VStack(alignment: .leading, spacing: 0) {
             if let when = when(focus) {
                 HStack(spacing: 7) {
                     if task.status == .done { Image(systemName: "checkmark.circle.fill").foregroundStyle(store.accent) }
-                    Text(when).foregroundStyle(.quiet).contentTransition(.numericText())
+                    Text(when).foregroundStyle(.quiet).rolls(when)
                 }
                 .overTitle()
             }
@@ -52,8 +57,12 @@ struct Hero: View {
             if !task.summary.isEmpty {
                 Prose(task.summary).foregroundStyle(.quiet).underTitle()
             }
+            if !figures.isEmpty { Figures(figures).padding(.top, 18) }
             // What is started from here is here in full.
-            if task.isSession { SessionParts(task: task, isGlance: true).padding(.top, 20) } else if !lines.isEmpty { ItemList(items: Array(lines.prefix(count))).padding(.top, 20) }
+            if task.isSession { SessionParts(task: task, isGlance: true) } else if !lines.isEmpty {
+                Divider().padding(.top, 16).padding(.bottom, 11)
+                ItemList(items: Array(lines.prefix(count)))
+            }
             if lines.count > count { Text("\(lines.count - count) more").foregroundStyle(.quiet).padding(.top, 5) }
         }
     }

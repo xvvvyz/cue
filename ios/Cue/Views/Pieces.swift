@@ -69,8 +69,8 @@ struct Amount: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: name, 6)) {
-            Text(value).numeral(34, .semibold).contentTransition(.numericText())
-            Text(name).font(.strong).foregroundStyle(.quiet)
+            Text(value).numeral(34, .semibold).rolls(value)
+            Text(name).font(.strong).foregroundStyle(.quiet).contentTransition(.opacity)
         }
         .accessibilityElement(children: .combine)
     }
@@ -114,7 +114,7 @@ struct ItemRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Prose(item.name).frame(maxWidth: .infinity, alignment: .leading)
-                if !item.amount.isEmpty { Text(Format.glued(item.amount)).foregroundStyle(.quiet).monospacedDigit().layoutPriority(1) }
+                if !item.amount.isEmpty { Text(Format.glued(item.amount)).foregroundStyle(.quiet).monospacedDigit().rolls(item.amount).layoutPriority(1) }
             }
             if !line.isEmpty { Prose(line).font(.subheadline).foregroundStyle(.quiet) }
         }
@@ -159,16 +159,23 @@ struct Figures: View {
         HStack(spacing: 12) {
             // Empty ones keep the columns in line with a row above.
             ForEach(0..<max(3, all.count), id: \.self) { i in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(i < all.count ? all[i].0 : "").figure()
-                    Text(i < all.count ? String(localized: all[i].1) : "").font(.subheadline).foregroundStyle(.quiet)
+                Group {
+                    if i < all.count { column(all[i].0, String(localized: all[i].1)).transition(.blurReplace) } else { column("", "").accessibilityHidden(true) }
                 }
-                .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityHidden(i >= all.count)
+                // Its number and its name go together where there come to be more or fewer.
+                .geometryGroup()
             }
         }
+    }
+
+    private func column(_ value: String, _ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).figure().rolls(value)
+            Text(name).font(.subheadline).foregroundStyle(.quiet)
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -188,6 +195,7 @@ struct WeekBars: View {
                     .foregroundStyle(.tint.opacity(w.day == picked ?? weeks.last?.day ? 1 : 0.32))
             }
             .chartXSelection(value: $picked)
+            .animation(.smooth(duration: 0.2), value: picked)
             .sensoryFeedback(.selection, trigger: picked) { _, new in new != nil }
             .chartXAxis(.hidden)
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(isHours ? String(localized: "\(Format.number(n))h") : Format.number(n)).font(.subheadline) } } } }
@@ -212,6 +220,8 @@ struct Dial<Content: View>: View {
     var isFaint = false
     /// Seconds between one share and the next.
     var every = 1.0
+    /// What it is counting. Another one has a ring of its own, rather than this one racing back to where that begins.
+    var phase = 0
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -224,6 +234,8 @@ struct Dial<Content: View>: View {
                     .stroke(.tint.opacity(isFaint ? 0.4 : 1), style: StrokeStyle(lineWidth: 12, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: every), value: share)
+                    .id(phase)
+                    .transition(.opacity)
             }
             // All of it on the card, clear of its edge.
             .padding(18)

@@ -18,8 +18,8 @@ struct TaskRun: View {
         }
         .task {
             await store.flush()
-            run = await store.fetch("run?id=\(task.id)", quietly: true)
-            isLoading = false
+            let found: RunItem? = await store.fetch("run?id=\(task.id)", quietly: true)
+            withAnimation(.smooth) { run = found; isLoading = false }
         }
     }
 }

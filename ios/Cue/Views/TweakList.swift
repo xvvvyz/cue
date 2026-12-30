@@ -11,34 +11,40 @@ struct SessionParts: View {
         switch task.detail {
         case .lift(let d):
             let rack = store.snapshot?.program?.rack ?? .standard(d.unit)
+            if isGlance { rule }
             TweakList(task: task, isGlance: isGlance, isChanged: d.isTweaked, parts: d.exercises, name: \.name) { e in
                 ItemRow(item: Item(name: e.name, amount: d.amount(e)), line: e.note)
             } form: { e, save in
                 SetsForm(entry: e, unit: d.unit, rack: rack, isLast: d.exercises.count == 1, save: save)
             }
         case .stretch(let d):
+            if isGlance { rule }
             TweakList(task: task, isGlance: isGlance, isChanged: d.isTweaked, parts: d.holds, name: \.name) { hold in
                 ItemRow(item: Item(name: hold.name, amount: hold.sides ? String(localized: "\(hold.seconds)s each side") : "\(hold.seconds)s"))
             } form: { hold, save in
                 HoldForm(hold: hold, isLast: d.holds.count == 1, save: save)
             }
         case .run(let d):
-            let imperial = store.isImperial
+            let imperial = store.isImperial, figures = task.figures(imperial: imperial), isWhole = d.parts.count == 1 && !figures.isEmpty
             VStack(alignment: .leading, spacing: 0) {
-                // All in one go outside, the line above has said how far.
-                if !isGlance || d.parts.count > 1 || d.isOnBelt {
-                    // A race is as long as it is.
-                    TweakList(task: task, isGlance: isGlance || d.run == "race", isChanged: d.isTweaked, parts: d.parts, name: \.kind) { part in
-                        ItemRow(item: Item(name: part.name, amount: d.amount(part, imperial: imperial)))
-                    } form: { part, save in
-                        PartForm(part: part, isOnBelt: d.isOnBelt, imperial: imperial, save: save)
-                    }
+                if !isWhole, !figures.isEmpty { Figures(figures).padding(.vertical, 5) }
+                if !isWhole, isGlance || !figures.isEmpty { rule }
+                // A race is as long as it is.
+                TweakList(task: task, isGlance: isGlance || d.run == "race", isChanged: d.isTweaked, parts: d.parts, name: \.kind) { part in
+                    // All in one go, its numbers are those of the whole.
+                    if isWhole { Figures(figures) } else { ItemRow(item: Item(name: part.name, amount: d.amount(part, imperial: imperial))) }
+                } form: { part, save in
+                    PartForm(part: part, isOnBelt: d.isOnBelt, imperial: imperial, save: save)
                 }
-                if !d.cue.isEmpty { Prose(d.cue).padding(.vertical, 5) }
+                if !d.cue.isEmpty { Prose(d.cue).foregroundStyle(.quiet).padding(.vertical, 5) }
             }
+            .padding(.top, isGlance && !figures.isEmpty ? 13 : 0)
         default: EmptyView()
         }
     }
+
+    /// Between what it comes to and what it is made of.
+    private var rule: some View { Divider().padding(.top, isGlance ? 16 : 8).padding(.bottom, 6) }
 }
 
 private struct TweakList<Part, Row: View, Form: View>: View {

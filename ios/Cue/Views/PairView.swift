@@ -58,7 +58,7 @@ struct PairView: View {
         isTrying = true
         Task {
             if await store.pair(host: host, code: digits) {
-                withAnimation { code = "" }
+                withAnimation(.smooth) { code = "" }
                 focus = .code
             }
             isTrying = false

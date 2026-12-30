@@ -51,14 +51,35 @@ extension CueTask {
     var summary: String {
         let parts = note.components(separatedBy: " · ")
         switch detail {
-        case .meal(let d):
+        case .meal:
             // The slot goes without saying. What follows it, if anything, is worth keeping.
-            let numbers = Format.kcal(d.macros.kcal) + " · " + String(localized: "\(Format.grams(d.macros.protein)) protein")
-            // Where to get it has a line to itself.
-            return ([numbers] + parts.dropFirst()).joined(separator: d.out == true ? "\n" : " · ")
-        // And so has the store.
+            return parts.dropFirst().joined(separator: " · ")
+        // The store has a line to itself.
         case .shop: return parts[0] + "\n" + parts.dropFirst().joined(separator: " · ")
+        case .run: return aside
         default: return note
+        }
+    }
+
+    /// What there is to know about a run besides its figures. All of the note, when that only says why it was made easier, and for a race.
+    var aside: String {
+        let parts = note.components(separatedBy: " · ")
+        guard case .run(let d) = detail, d.run != "race", parts.count > 1 else { return note }
+        let rest = parts.dropFirst(2).joined(separator: " · ")
+        return rest.prefix(1).uppercased() + rest.dropFirst()
+    }
+
+    /// The numbers it comes to, each with what it is. For a run in parts, those of the whole.
+    func figures(imperial: Bool) -> [(String, LocalizedStringResource)] {
+        switch detail {
+        case .meal(let d):
+            let m = d.macros
+            return [(Int(m.kcal.rounded()).formatted(), "Calories"), (Format.grams(m.protein), "Protein"), (Format.grams(m.carbs), "Carbs"), (Format.grams(m.fat), "Fat")]
+        case .run(let d) where d.run != "race":
+            let whole: [(String, LocalizedStringResource)] = [(Format.planned(d.meters, imperial: imperial), "Distance"), (Format.duration(Double(minutes)), "Time")]
+            guard d.parts.count == 1, d.isOnBelt, let belt = d.steps[0].belt else { return whole }
+            return whole + [(Format.amount(Format.belt(belt.speed, imperial: imperial), Format.beltUnit(imperial)), "Speed"), (Format.number(belt.incline) + "%", "Incline")]
+        default: return []
         }
     }
 

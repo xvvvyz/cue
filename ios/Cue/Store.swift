@@ -94,7 +94,7 @@ final class Store {
             justDidTimer?.cancel()
             justDidTimer = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
-                if !Task.isCancelled { withAnimation { self?.justDid = nil } }
+                if !Task.isCancelled { withAnimation(.smooth) { self?.justDid = nil } }
             }
         } else if action.op == "undo" {
             justDid = nil

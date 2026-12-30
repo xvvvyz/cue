@@ -55,7 +55,11 @@ struct NowView: View {
         let today = store.tasks.filter { $0.day == store.now.day }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SunArc(tasks: today, shown: shown?.task.id) { looking = $0?.id }.frame(height: 170)
+                SunArc(tasks: today, shown: shown?.task.id) { task in
+                    // With the list below, which moves as far as the card is higher or lower.
+                    if looking != task?.id { withAnimation(.smooth(duration: 0.35)) { looking = task?.id } }
+                }
+                .frame(height: 170)
                 Hero(focus: shown, isLooking: looking != nil) { sheet = .task($0) }
                     .padding(.horizontal, .margin).padding(.top, 24)
                     // Ticking something off below can put another card here, of another height. The list stays under the finger.
@@ -131,7 +135,7 @@ struct NowView: View {
                 Button { sheet = .rewards } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "flame.fill").foregroundStyle(store.accent).symbolEffect(.bounce, value: days)
-                        Text("\(days)").figure().contentTransition(.numericText())
+                        Text("\(days)").figure().rolls(days)
                     }
                     .padding(.horizontal, 14).frame(height: 44).contentShape(.capsule)
                 }
@@ -169,7 +173,7 @@ struct NowView: View {
                     if task.status == .todo {
                         Button { press(task) } label: { Text(store.action(task)).contentTransition(.opacity) }.buttonStyle(.primary)
                     } else {
-                        Button(task.undoing) { store.undo(task); toNow() }.buttonStyle(.primary(isSolid: false))
+                        Button(task.undoing) { withAnimation(.smooth(duration: 0.5)) { store.undo(task) }; toNow() }.buttonStyle(.primary(isSolid: false))
                     }
                 } else {
                     Spacer()
@@ -208,7 +212,10 @@ struct NowView: View {
         if task.isSession, task.kind != "run" { start(task) } else if task.isQuick { done(task) } else { sheet = .task(task) }
     }
 
+    /// Or not done after all.
     private func done(_ task: CueTask) {
+        let motion: Animation? = isScrolled ? nil : .smooth(duration: 0.5)
+        if task.status != .todo { return withAnimation(motion) { store.undo(task) } }
         // Something with a session, ticked off from the list, still counts as done as planned.
         var action = Action(op: "done", task: task.id)
         switch task.detail {
@@ -226,7 +233,7 @@ struct NowView: View {
         }
         if task.id == store.underWay { Lifting.end() }
         taps += 1
-        withAnimation(isScrolled ? nil : .smooth(duration: 0.5)) { store.perform(action) }
+        withAnimation(motion) { store.perform(action) }
         if looking != nil { toNow() }
     }
 

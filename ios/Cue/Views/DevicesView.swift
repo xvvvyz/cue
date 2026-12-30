@@ -46,7 +46,7 @@ struct DevicesView: View {
         }
         .disabled(isBusy)
         .navigationTitle("Devices")
-        .task { if let new: Answer = await store.fetch("devices") { devices = new.devices } }
+        .task { if let new: Answer = await store.fetch("devices") { withAnimation(.smooth) { devices = new.devices } } }
     }
 
     private func line(_ device: Device) -> String {
@@ -59,7 +59,7 @@ struct DevicesView: View {
     private func remove(_ device: Device) {
         isBusy = true
         Task {
-            if let new: Answer = await store.fetch("devices/remove", ["id": device.id]) { withAnimation { devices = new.devices } }
+            if let new: Answer = await store.fetch("devices/remove", ["id": device.id]) { withAnimation(.smooth) { devices = new.devices } }
             isBusy = false
         }
     }

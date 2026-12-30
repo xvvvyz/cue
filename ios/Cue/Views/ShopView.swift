@@ -197,7 +197,7 @@ struct ShopView: View {
     }
 
     private func complete(missing: [String]) {
-        store.perform(Action(op: "done", task: task.id, missing: missing.isEmpty ? nil : missing))
+        withAnimation(.smooth) { store.perform(Action(op: "done", task: task.id, missing: missing.isEmpty ? nil : missing)) }
         UserDefaults.standard.removeObject(forKey: "got:\(task.id)")
         isOver = true
         dismiss()

@@ -22,8 +22,9 @@ struct CardFill: View {
 }
 
 extension View {
+    /// What is on it moves along with it, all at once.
     func card(_ radius: CGFloat = 26) -> some View {
-        background { CardFill().clipShape(.rect(cornerRadius: radius)) }
+        background { CardFill().clipShape(.rect(cornerRadius: radius)) }.geometryGroup()
     }
 
     /// Around what a sheet holds, clear of its grabber.
@@ -145,6 +146,11 @@ extension View {
     func numeral(_ size: CGFloat, _ weight: Font.Weight = .medium) -> some View { modifier(Numeral(size, weight)) }
     /// A number among words: what a row or a column comes to.
     func figure() -> some View { font(.system(.body, design: .rounded, weight: .semibold)).monospacedDigit() }
+
+    /// A number that rolls over to the next one, along with whatever else is moving or by itself.
+    func rolls(_ value: some Equatable, countsDown: Bool = false) -> some View {
+        contentTransition(.numericText(countsDown: countsDown)).transaction(value: value) { if $0.animation == nil { $0.animation = .snappy(duration: 0.3) } }
+    }
 }
 
 extension CGFloat {
@@ -384,6 +390,19 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
     static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
     static func primary(isSolid: Bool) -> PrimaryButtonStyle { PrimaryButtonStyle(isSolid: isSolid) }
     static var destructive: PrimaryButtonStyle { PrimaryButtonStyle(isDestructive: true) }
+}
+
+/// A card that opens gives a little under the finger.
+struct CardButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isDown = configuration.isPressed
+        configuration.label
+            .scaleEffect(isDown && !reduceMotion ? 0.975 : 1)
+            .opacity(isDown ? 0.85 : 1)
+            .animation(.snappy(duration: isDown ? 0.15 : 0.35), value: isDown)
+    }
 }
 
 /// A round glass button with one symbol.

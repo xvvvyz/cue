@@ -33,8 +33,10 @@ struct ActivityPage: View {
                 switch entry.type {
                 case "lift":
                     let all: Lifts? = await store.fetch("lifts")
-                    lift = all?.lifts.first { $0.id == entry.id }
-                case "run": run = await store.fetch("run?id=\(entry.id)")
+                    withAnimation(.smooth) { lift = all?.lifts.first { $0.id == entry.id } }
+                case "run":
+                    let found: RunItem? = await store.fetch("run?id=\(entry.id)")
+                    withAnimation(.smooth) { run = found }
                 default:
                     let found = await AppleHealth.shared.pulse(from: entry.startedAt, to: max(entry.endedAt ?? 0, entry.startedAt + entry.seconds * 1000))
                     withAnimation(.smooth) { pulse = found }

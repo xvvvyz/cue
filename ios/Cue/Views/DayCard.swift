@@ -13,7 +13,7 @@ extension [CueTask] {
 struct DayCard: View {
     let day: Day
     let open: (CueTask) -> Void
-    /// Nil where it is too late to change anything.
+    /// Or takes that back. Nil where it is too late to change anything.
     let done: ((CueTask) -> Void)?
     @Environment(Store.self) private var store
 
@@ -25,7 +25,7 @@ struct DayCard: View {
                 if day.id <= store.now.day {
                     let done = day.tasks.count { $0.status == .done }
                     Text("\(done) of \(day.tasks.count)")
-                        .font(.subheadline.weight(.regular)).monospacedDigit().foregroundStyle(.quiet).contentTransition(.numericText())
+                        .font(.subheadline.weight(.regular)).monospacedDigit().foregroundStyle(.quiet).rolls(done)
                         .accessibilityLabel("\(done) of \(day.tasks.count) done")
                 }
             }
@@ -33,11 +33,12 @@ struct DayCard: View {
             VStack(spacing: 0) {
                 ForEach(day.tasks) { task in
                     if task.id != day.tasks.first?.id { Divider().padding(.leading, 52).padding(.trailing, 16) }
-                    TaskRow(task: task, open: { open(task) }, toggle: done.map { done in { if task.status == .todo { done(task) } else { store.undo(task) } } })
+                    TaskRow(task: task, open: { open(task) }, toggle: done.map { done in { done(task) } })
                 }
             }
             .card()
         }
+        .geometryGroup()
     }
 }
 
