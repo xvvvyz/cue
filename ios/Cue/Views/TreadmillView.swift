@@ -103,10 +103,12 @@ struct TreadmillView: View {
     }
 
     private func read(_ image: UIImage) {
+        // With how long it was by the phone's clock, which tells a time from a pace.
+        struct Request: Encodable { let images: [Photo], seconds: Double? }
         guard let photo = Photo(image) else { return }
         withAnimation(.smooth) { shot = photo.thumbnail; isReading = true }
         Task {
-            let new: Screen? = await store.fetch("run/read", ["images": [photo]], wait: 90)
+            let new: Screen? = await store.fetch("run/read", Request(images: [photo], seconds: timed.seconds), wait: 90)
             withAnimation(.smooth) {
                 isReading = false
                 guard let new else { shot = nil; return }

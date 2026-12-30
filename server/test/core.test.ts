@@ -2397,7 +2397,7 @@ describe('runs', async () => {
   const { logRun } = await import('../src/watch.ts');
   const zone = 'America/Los_Angeles';
   const at = (minute: number) => Date.parse('2026-12-22T00:00:00-08:00') + minute * 60_000;
-  const screen = { readable: true, distance: 3.1, unit: 'mi' as const, seconds: 1800, speed: null, incline: 1, hr: null, kcal: 320 };
+  const screen = { readable: true, distance: 3.1, unit: 'mi' as const, seconds: 1800, pace: null, speed: null, incline: 1, hr: null, kcal: 320 };
   const mill = (end = 1000) => ({ startedAt: at(end - 30), endedAt: at(end), meters: 4989, seconds: 1800, points: [], treadmill: true, kcal: 320 });
   beforeEach(() => {
     db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM workouts; DELETE FROM applied; DELETE FROM weights; DELETE FROM health; DELETE FROM pantry');
@@ -2413,6 +2413,12 @@ describe('runs', async () => {
     expect(fromScreen(screen, 'metric')).toMatchObject({ meters: 4989, seconds: 1800, incline: 1, kcal: 320 });
     expect(fromScreen({ ...screen, distance: null, unit: null, speed: 10 }, 'metric').meters).toBe(5000);
     expect(fromScreen({ ...screen, seconds: null, distance: 5, unit: 'km', speed: 10 }, 'metric').seconds).toBe(1800);
+    // 12:16 a mile is not a mile and a half in 12:16.
+    const slow = { ...screen, distance: 1.51, seconds: 736 };
+    expect(fromScreen({ ...slow, pace: 736 }, 'imperial').seconds).toBe(1111);
+    expect(fromScreen(slow, 'imperial', 1116).seconds).toBe(1111);
+    expect(fromScreen({ ...slow, seconds: null, pace: 736 }, 'imperial').seconds).toBe(1111);
+    expect([fromScreen(slow, 'imperial').seconds, fromScreen(slow, 'imperial', 760).seconds]).toEqual([736, 736]);
     expect(() => fromScreen({ ...screen, readable: false }, 'metric')).toThrow('couldn’t read');
     expect(() => fromScreen({ ...screen, distance: null, seconds: null }, 'metric')).toThrow('couldn’t read');
   });
@@ -2800,16 +2806,13 @@ describe('a treadmill', async () => {
     expect(belt(first, 'steady')).toEqual({ of: 'easy', speed: 10, incline: 1 });
     expect(first.treadmill).toBeUndefined();
     expect(beltNote(first, 'metric')).toBeNull();
-    // Read off the screen of one. Nobody had told them how fast, so easy is slower than that.
+    // Read off the screen of one, so that is how fast they run.
     act({ id: 'a', at: noon('2026-12-20'), op: 'run', run: { startedAt: noon('2026-12-20'), endedAt: noon('2026-12-20') + 1_600_000, meters: 5000, seconds: 1500, points: [], treadmill: true } });
     const next = plan(easy());
     expect(next.treadmill).toBe(true);
-    expect(belt(next, 'steady').speed).toBe(10.6);
-    expect(beltNote(next, 'metric')).toBe('10.6 km/h');
-    expect(beltNote(beltFor({ ...p, units: 'imperial' }, workoutsSince(''), 360, TODAY)(easy(), null), 'imperial')).toBe('6.6 mph');
-    // Once the plan says how fast, what they run is taken as it is.
-    run('2026-12-21', next, undefined, { laps: undefined, meters: 5300, seconds: 1800 });
-    expect(belt(plan(easy()), 'steady').speed).toBe(10.6);
+    expect(belt(next, 'steady').speed).toBe(12);
+    expect(beltNote(next, 'metric')).toBe('12 km/h');
+    expect(beltNote(beltFor({ ...p, units: 'imperial' }, workoutsSince(''), 360, TODAY)(easy(), null), 'imperial')).toBe('7.5 mph');
   });
   test('easy running goes up after three as planned, unless the heart says it was not easy', () => {
     const go = (more = {}) => { for (const day of ['2026-12-16', '2026-12-18']) run(day, plan(easy())); expect(belt(plan(easy()), 'steady').speed).toBe(10); run('2026-12-20', plan(easy()), undefined, more); return belt(plan(easy()), 'steady').speed; };

@@ -72,9 +72,7 @@ export function saveRun(id: string, raw: RunResult, task: Task | null) {
     }
   }
   const type: RunType = planned?.detail.type === 'run' ? planned.detail.run : 'easy';
-  // They had a speed to go by, so what they ran is what suits them.
-  const told = planned?.detail.type === 'run' && planned.detail.treadmill;
-  putWorkout({ id, day, kind: 'run', name: planned?.title ?? nameOf(run), startedAt: run.startedAt, endedAt: run.endedAt, data: { ...run, run: type, ...(told && { told }), ...(run.laps && { made: wasMade(run.laps, planned?.detail.type === 'run' ? planned.detail : null) }) } });
+  putWorkout({ id, day, kind: 'run', name: planned?.title ?? nameOf(run), startedAt: run.startedAt, endedAt: run.endedAt, data: { ...run, run: type, ...(run.laps && { made: wasMade(run.laps, planned?.detail.type === 'run' ? planned.detail : null) }) } });
 }
 
 /** The task a run completed, if any. */
@@ -132,29 +130,41 @@ const TREADMILL = obj({
   readable: { ...bool, description: 'False when there is no treadmill, watch or running app summary in the photos, or neither the distance nor the time can be read.' },
   distance: maybe(num),
   unit: { type: ['string', 'null'], enum: ['mi', 'km', null], description: 'As the screen says, or as the speed and time imply. Null when nothing tells.' },
-  seconds: { ...maybe(num), description: 'Time spent, in seconds. "32:10" is 1930. Elapsed, not remaining, and without a cool-down that is counted separately.' },
+  seconds: { ...maybe(num), description: 'Time spent, in seconds. "32:10" is 1930. Elapsed, not remaining, and without a cool-down that is counted separately. Never the pace, which looks the same.' },
+  pace: { ...maybe(num), description: 'Seconds for each mile or kilometre, where it shows that. "12:16 /mi" is 736.' },
   speed: { ...maybe(num), description: 'Average speed in the same unit an hour, only if it says average or the screen shows a summary.' },
   incline: { ...maybe(num), description: 'Average or constant incline in percent. Null when it only shows the incline of that moment.' },
   hr: { ...maybe(num), description: 'Average heart rate. Not the one of that moment.' },
   kcal: maybe(num),
 });
-type Screen = { readable: boolean; distance: number | null; unit: 'mi' | 'km' | null; seconds: number | null; speed: number | null; incline: number | null; hr: number | null; kcal: number | null };
+type Screen = { readable: boolean; distance: number | null; unit: 'mi' | 'km' | null; seconds: number | null; pace: number | null; speed: number | null; incline: number | null; hr: number | null; kcal: number | null };
 
-export async function readTreadmill(images: Image[]) {
+/** `clock` is how long the phone was running along, in seconds. */
+export async function readTreadmill(images: Image[], clock: number) {
   const units = get('profile')?.units ?? 'imperial';
   const { value } = await ask<Screen>({
     system: 'You read the numbers off a treadmill’s screen after a run. Several photos may show the same run on different pages of the display. Mind the labels: speed, incline, pace, laps and calories sit next to time and distance. Segment displays drop their dot easily, so check that distance, time and speed fit each other. Never guess a number that is not there.',
     prompt: `Read the run. This person thinks in ${units === 'imperial' ? 'miles' : 'kilometers'}.`,
     schema: TREADMILL, images, effort: 'low', timeoutMs: 50_000,
   });
-  return fromScreen(value, units);
+  return fromScreen(value, units, clock);
+}
+
+/** The time a screen shows, or what follows from the rest. A pace is easily taken for it: it is one when that is the pace as well, or when it only fits the clock as one. */
+function timeOn({ distance, seconds, pace, speed }: Screen, clock: number) {
+  if (!distance) return seconds;
+  const fits = (time: number) => Math.abs(time - clock) < 0.1 * clock;
+  const isPace = !!seconds && (seconds === pace || (!fits(seconds) && fits(seconds * distance)));
+  if (seconds && !isPace) return seconds;
+  const each = seconds || pace || (speed && 3600 / speed);
+  return each ? each * distance : null;
 }
 
 /** The run a screen shows. What it leaves out follows from the rest where it can. */
-export function fromScreen(s: Screen, units: 'imperial' | 'metric') {
+export function fromScreen(s: Screen, units: 'imperial' | 'metric', clock = 0) {
   const unit = distanceUnit(s.unit ? (s.unit === 'mi' ? 'imperial' : 'metric') : units).meters;
   const distance = s.distance ?? (s.speed && s.seconds ? (s.speed * s.seconds) / 3600 : null);
-  const seconds = s.seconds ?? (s.speed && s.distance ? (s.distance / s.speed) * 3600 : null);
+  const seconds = timeOn(s, clock);
   if (!s.readable || (!distance && !seconds)) throw new Bad(words().run.unread);
   return { meters: distance ? Math.round(distance * unit) : null, seconds: seconds ? Math.round(seconds) : null, incline: s.incline, hr: s.hr, kcal: s.kcal };
 }

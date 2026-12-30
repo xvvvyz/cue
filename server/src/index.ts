@@ -149,9 +149,9 @@ async function api(req: Request, url: URL): Promise<Response> {
       return run ? json(run) : json({ error: words().run.gone }, 404);
     }
     case 'POST /api/run/read': {
-      const { images = [] } = await body<{ images?: Image[] }>();
+      const { images = [], seconds } = await body<{ images?: Image[]; seconds?: number }>();
       if (!images.length) throw new Bad(words().no.photo);
-      return json(await readTreadmill(images.slice(0, 4)));
+      return json(await readTreadmill(images.slice(0, 4), Number(seconds) || 0));
     }
     case 'POST /api/program': {
       const { deload, deloadEvery, bar, gear } = await body<{ deload?: boolean; deloadEvery?: number; bar?: number; gear?: Partial<Gear> }>();

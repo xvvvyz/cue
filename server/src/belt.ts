@@ -25,8 +25,6 @@ const NEAR = 0.05;
 const WALK = 5.4, SLOW_WALK = 4.6;
 /** Easy runs at one speed before it goes up. */
 const EASY_TIMES = 3;
-/** With no speed to go by, people run faster than is easy. */
-const UNTOLD = 0.88;
 const HILL = { from: 4, step: 0.5, most: 8 };
 
 const speedOf = (meters: number, seconds: number) => (meters / seconds) * 3.6;
@@ -39,7 +37,7 @@ function done(w: Workout, of: Belt['of']) {
   if (last) return { speed: last.speed, incline: last.incline, made: w.data.made !== false, isSet: true };
   // Read off its screen or told, so there is only what it came to.
   if (of !== 'easy' || w.data.laps || w.data.run === 'quality' || !(w.data.meters > 0 && w.data.seconds > 0)) return null;
-  return { speed: speedOf(w.data.meters, w.data.seconds) * (w.data.told ? 1 : UNTOLD), incline: (w.data.incline as number | undefined) ?? null, made: true, isSet: false };
+  return { speed: speedOf(w.data.meters, w.data.seconds), incline: (w.data.incline as number | undefined) ?? null, made: true, isSet: false };
 }
 
 /** Whether a run went as it was planned: long enough, and never turned down. */
