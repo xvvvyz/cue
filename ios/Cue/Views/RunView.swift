@@ -9,8 +9,6 @@ struct RunView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var tracker = RunTracker()
-    /// Where it will be, until it is started.
-    @State private var onTreadmill = false
     @State private var finished: RunResult?
     @State private var honors: RunHonors?
     @State private var throwingAway = false
@@ -27,14 +25,11 @@ struct RunView: View {
             } else if let recorder = tracker.recorder {
                 running(recorder).transition(.blurReplace)
             } else {
-                ready.transition(.blurReplace)
+                blocked.transition(.blurReplace)
             }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: tracker.haptic)
-        .onAppear {
-            if tracker.recorder == nil { onTreadmill = detail?.treadmill == true }
-            tracker.warmUp(imperial: imperial)
-        }
+        .onAppear { tracker.open(task: task, detail: detail, imperial: imperial) }
         // It is looked at from a stride away, and is not in a pocket.
         .staysOn(tracker.isOnTreadmill)
         .over($timed) { timed in TreadmillView(task: planned, timed: timed) { tracker.stop(); dismiss() } }
@@ -60,55 +55,28 @@ struct RunView: View {
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0.05), .init(color: .black, location: 0.2), .init(color: .black, location: 0.68), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
         }
         .ignoresSafeArea()
-        .opacity(signal == .good ? 1 : 0)
-        .animation(.smooth(duration: 0.8), value: signal == .good)
+        .opacity(tracker.signal == .good ? 1 : 0)
+        .animation(.smooth(duration: 0.8), value: tracker.signal == .good)
         .accessibilityHidden(true)
     }
 
     // MARK: Before
 
-    private var ready: some View {
+    /// Only when the phone may not say where it is, or is asking whether it may.
+    private var blocked: some View {
         VStack(alignment: .leading, spacing: 0) {
             RoundButton(symbol: "xmark", label: "Close", size: 44) { tracker.stop(); dismiss() }
             Spacer()
-            Prose(task?.title ?? String(localized: "Run")).display()
-            if let detail {
-                if detail.steps.count > 1 || (onTreadmill && detail.hasBelt) {
-                    if !detail.cue.isEmpty { Prose(detail.cue).underTitle() }
-                    ItemList(items: detail.lines(imperial: imperial, onBelt: onTreadmill), isRuled: true).padding(.horizontal, 16).padding(.vertical, 2).card().padding(.top, 20)
-                } else {
-                    // The title has said what it is, so this is only how far and how.
-                    Prose(Format.sentences([detail.length(imperial: imperial), detail.cue])).underTitle()
-                }
+            if tracker.signal == .denied || tracker.signal == .vague {
+                let isVague = tracker.signal == .vague
+                Prose(task?.title ?? tracker.name).display()
+                Prose(isVague ? "Cue needs your precise location to measure a run." : "Cue needs your location to measure a run.").underTitle()
+                LocationButton { Text(isVague ? "Turn on precise location" : "Turn on location") }.buttonStyle(.primary).padding(.top, 28)
             }
-            Switcher(options: [(false, "Outside"), (true, "Treadmill")], value: $onTreadmill).padding(.top, 28)
-            Prose(advice).overButton().padding(.top, 28)
-            Group {
-                switch signal {
-                case .denied: LocationButton { Text("Turn on location") }
-                case .vague: LocationButton { Text("Turn on precise location") }
-                default: Button("Start") { withAnimation(.smooth) { tracker.begin(task: task, detail: detail, onTreadmill: onTreadmill, imperial: imperial) } }
-                }
-            }
-            .buttonStyle(.primary)
         }
         .padding(.horizontal, .margin)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Nothing on a treadmill, where it does not matter.
-    private var signal: RunTracker.Signal? { onTreadmill ? nil : tracker.signal }
-
-    private var advice: LocalizedStringResource {
-        switch signal {
-        case nil where detail?.hasBelt == true: "If you run at another speed, set it here too."
-        case nil: "Add the treadmill’s numbers when you finish."
-        case .denied: "Cue needs your location to measure a run."
-        case .vague: "Cue needs your precise location to measure a run."
-        case .waiting: "Finding you"
-        case .good: "GPS ready"
-        }
     }
 
     // MARK: During
@@ -132,7 +100,7 @@ struct RunView: View {
                 // The space a figure this big has on its left, so it starts where the ones below do.
                 .padding(.leading, -5)
                 HStack(alignment: .top, spacing: 0) {
-                    figure(Format.timer(r.seconds(at: now)), r.state == .still ? "Waiting for you" : "Time")
+                    figure(Format.timer(r.seconds(at: now)), r.state == .still ? "Waiting for you" : r.points.isEmpty ? "Finding you" : "Time")
                     figure(Format.pace(r.currentPace ?? r.averagePace(at: now), imperial: imperial), "Pace")
                     figure(Format.pace(r.averagePace(at: now), imperial: imperial), "Average")
                 }

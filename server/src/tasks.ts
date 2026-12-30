@@ -3,7 +3,7 @@ import { age, bedtime, keepsSabbath, readiness, SHARE, targetsOn, type Readiness
 import { AHEAD, dayShape, LONG, isAtWork, lastLift, nextDeload, trainingWeek } from './day.ts';
 import { addMacros, amount, capThawed, dished, eatFrom, feeds, gramsOf, isChilled, isFish, isFrozen, isNeverFrozen, isRaw, isSoldFrozen, itemsOf, keepsFor, listed, lotsOf, macrosOf, mass, portionKey, portionsOf, recipeOfPortion, shopList, shopping, some, usedBy, usedIn, type Need } from './kitchen.ts';
 import { momentOf, now, today as dayNow } from './now.ts';
-import { beltFor, beltNote, beltSeconds } from './belt.ts';
+import { beltFor, beltSeconds } from './belt.ts';
 import { SLOTS } from './plan.ts';
 import { clamp } from './numbers.ts';
 import { ahead as racesAhead, around, buildRun, raceDetail, raceOn, weekFor } from './races.ts';
@@ -12,7 +12,7 @@ import { addDays, clock, closesEarly, daysBetween, duration, isHoliday, range, w
 import {
   afterBreak, assume, defaultProgram, distance, easeBack, easyPace, firstRun, firstRuns, liftMinutes, nextLift, runDetail, runMinutes, walk, walksFirst, weeklyKm, type Ease,
 } from './training.ts';
-import { tweakedLift, tweakedStretch } from './tweaks.ts';
+import { tweakedLift, tweakedRun, tweakedStretch } from './tweaks.ts';
 import { awayLift, easing, homeAt, isAway, isHomeLate, personOn, shiftEnd, tripOn, trips } from './trips.ts';
 import { plans, type DayHealth, type LiftDetail, type Macros, type Plan, type PlannedMeal, type Prep, type Profile, type Race, type Recipe, type RunDetail, type RunType, type ShopItem, type Task } from './types.ts';
 import { words } from './words.ts';
@@ -174,7 +174,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, took, missed }: 
     const eased = !!tired && session.run === 'quality';
     const run = eased ? 'easy' : session.run;
     const race = run === 'race' ? raceOn(day) : null;
-    const detail = run && !did(day, 'run') ? onBelt(runOn(day, run, race), toward(day)?.race ?? null) : null;
+    const detail = run && !did(day, 'run') ? tweakedRun(`${day}:run`, onBelt(runOn(day, run, race), toward(day)?.race ?? null)) : null;
     // The day keeps its shape once they have trained.
     const liftTime = lifting ? liftMinutes(lifting.lift) : took(`${day}:lift`);
     const runTime = detail ? runMinutes(detail, pace, detail.treadmill ? beltSeconds(detail) : undefined) : took(`${day}:run`);
@@ -204,7 +204,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, took, missed }: 
       drafts.get(day)!.push({
         id: `${day}:run`, minute: shape.train + (runsFirst ? 0 : liftTime), until: bed - 60, minutes: runTime, kind: 'run', title: race?.name ?? runName(detail),
         detail,
-        note: eased ? sayRun.eased(tired!) : [distance(detail.meters, p.units, race ? 2 : 1), race ? sayRun.startsAt(clock(race.start)) : say.aboutToo(duration(runTime)), beltNote(detail, p.units), p.limits?.eatFirst && sayRun.sugar, (!lifting || runsFirst) && snack, weeks && sayRun.togo(weeks)].filter(Boolean).join(' · '),
+        note: eased ? sayRun.eased(tired!) : [distance(detail.meters, p.units, race ? 2 : 1), race ? sayRun.startsAt(clock(race.start)) : say.aboutToo(duration(runTime)), p.limits?.eatFirst && sayRun.sugar, (!lifting || runsFirst) && snack, weeks && sayRun.togo(weeks)].filter(Boolean).join(' · '),
       });
     }
   }

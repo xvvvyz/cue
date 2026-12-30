@@ -84,16 +84,14 @@ extension CueTask {
         }
     }
 
-    /// Lines worth seeing without opening it: what goes in the bowl, how the run goes. A workout and a stretch show their own.
-    func glance(imperial: Bool) -> [Item] {
+    /// Lines worth seeing without opening it: what goes in the bowl, how to do it. What is started shows its own.
+    var glance: [Item] {
         func plain(_ steps: [String]) -> [Item] { steps.map { Item(name: $0, amount: "") } }
         return switch detail {
         case .meal(let d): d.items.count > 1 || d.steps.isEmpty ? d.items : plain(d.steps)
         case .prep(let d): d.items.isEmpty ? plain(d.steps) : d.items
-        // All in one go there are no parts to it, only how to go about it.
-        case .run(let d): (d.steps.count > 1 || (d.treadmill == true && d.hasBelt) ? d.lines(imperial: imperial) : []) + plain([d.cue].filter { !$0.isEmpty })
         case .simple(let steps): plain(steps)
-        case .lift, .stretch, .shop, .weigh: []
+        case .lift, .run, .stretch, .shop, .weigh: []
         }
     }
 

@@ -7,23 +7,32 @@ extension RunDetail {
     /// What to keep in mind, when it is the same all the way.
     var cue: String { steps.count == 1 ? steps[0].cue : "" }
 
-    /// How it reads as lines: each part with how long it is, and repeats folded into one. On a treadmill also what to set it to.
-    func lines(imperial: Bool, onBelt: Bool? = nil) -> [Item] {
-        let onBelt = (onBelt ?? (treadmill == true)) && hasBelt
-        func amount(_ s: Step) -> String { [long(s), onBelt ? s.belt.map { Format.belt($0, imperial: imperial) } : nil].compactMap(\.self).joined(separator: " · ") }
-        func long(_ s: Step) -> String {
-            guard let seconds = s.seconds else { return Format.planned(s.meters ?? 0, imperial: imperial) }
-            return seconds < 90 && Int(seconds) % 60 != 0 ? "\(Int(seconds))s" : Format.amount(seconds / 60, "min")
-        }
-        let hard = steps.filter { $0.kind == "hard" }
-        var out = steps.filter { ["warm", "steady"].contains($0.kind) }.map { Item(name: $0.label, amount: amount($0)) }
-        if let first = hard.first {
+    /// One kind of part, and the first of them where it comes back.
+    struct Part: Equatable {
+        var kind: String
+        var name: String
+        var count: Int
+        var step: Step
+    }
+
+    /// What it is made of, with repeats folded into one.
+    var parts: [Part] {
+        ["warm", "steady", "hard", "easy", "cool"].compactMap { kind in
+            let all = steps.filter { $0.kind == kind }
+            guard let first = all.first else { return nil }
             // "Hard 1 of 4" is four times hard, and so is "Fuerte 1 de 4".
             let name = first.label.replacing(#/ \d+ \p{L}+ \d+$/#, with: "")
-            out.append(Item(name: hard.count > 1 ? "\(hard.count) × \(name.lowercased())" : name, amount: amount(first)))
-            if let rest = steps.first(where: { $0.kind == "easy" }) { out.append(Item(name: String(localized: "Easy between"), amount: amount(rest))) }
+            return Part(kind: kind, name: kind == "easy" ? String(localized: "Easy between") : all.count > 1 ? "\(all.count) × \(name.lowercased())" : name, count: all.count, step: first)
         }
-        if let cool = steps.last(where: { $0.kind == "cool" }) { out.append(Item(name: cool.label, amount: amount(cool))) }
-        return out
+    }
+
+    /// Whether it says what to set a treadmill to.
+    var isOnBelt: Bool { treadmill == true && hasBelt }
+
+    /// How long a part is, and on a treadmill also what to set it to.
+    func amount(_ part: Part, imperial: Bool) -> String {
+        let s = part.step
+        let long = s.seconds.map { $0 < 90 && Int($0) % 60 != 0 ? "\(Int($0))s" : Format.amount($0 / 60, "min") } ?? Format.planned(s.meters ?? 0, imperial: imperial)
+        return isOnBelt ? long + (s.belt.map { " · " + Format.belt($0, imperial: imperial) } ?? "") : long
     }
 }

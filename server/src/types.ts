@@ -273,8 +273,8 @@ export type RunStep = {
   belt?: Belt;
 };
 
-/** `treadmill`: they run on one these days, so it is planned for that. */
-export type RunDetail = { type: 'run'; run: RunType; meters: number; steps: RunStep[]; treadmill?: boolean };
+/** `treadmill`: they run on one these days, so it is planned for that. `planned`: as it was, where they changed it for the day. */
+export type RunDetail = { type: 'run'; run: RunType; meters: number; steps: RunStep[]; treadmill?: boolean; planned?: RunStep[] };
 
 type MealDetail = {
   type: 'meal';
@@ -318,8 +318,8 @@ type Hold = { name: string; cue: string; seconds: number; sides: boolean };
 
 export type StretchDetail = { type: 'stretch'; holds: Hold[]; /** As it was, where they changed it for the day. */ planned?: Hold[] };
 
-/** A change to one exercise or hold, for one day. `reps` are seconds for what is held. */
-export type Tweak = { gone?: boolean; sets?: LiftSet[]; seconds?: number };
+/** A change to one exercise, hold or kind of part of a run, for one day. `reps` are seconds for what is held. */
+export type Tweak = { gone?: boolean; sets?: LiftSet[]; seconds?: number; meters?: number; speed?: number; incline?: number };
 
 type SimpleDetail = { type: 'simple'; steps: string[]; /** Grams of each food that this takes out of the freezer. */ thaw?: Record<string, number>; /** Cooked portions that this puts in it. */ ice?: Record<string, number>; /** Cooked portions that this takes out of it. */ melt?: Record<string, number> };
 

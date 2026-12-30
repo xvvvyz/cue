@@ -870,5 +870,20 @@ private struct Almanac { let day: String, latitude: Double, longitude: Double, z
     #expect(Format.belt(b, imperial: true) == "7.4mph · 1%" && Format.belt(b.faster(1, imperial: true), imperial: true) == "7.5mph · 1%")
     #expect(Format.belt(b.steeper(1), imperial: true) == "7.4mph · 1.5%" && b.steeper(-9).incline == 0)
     let d = RunDetail(run: "easy", meters: 4023, steps: [.init(kind: "steady", label: "Easy", seconds: nil, meters: 4023, cue: "", belt: b)], treadmill: true)
-    #expect(d.lines(imperial: true).map(\.amount) == ["2.5mi · 7.4mph · 1%"] && d.lines(imperial: true, onBelt: false).map(\.amount) == ["2.5mi"])
+    var out = d
+    out.treadmill = false
+    #expect(d.amount(d.parts[0], imperial: true) == "2.5mi · 7.4mph · 1%" && out.amount(d.parts[0], imperial: true) == "2.5mi")
+}
+
+@Test func runsCanBeChangedForTheDay() throws {
+    func step(_ kind: String, _ label: String, _ seconds: Double, _ speed: Double) -> RunDetail.Step { .init(kind: kind, label: label, seconds: seconds, meters: nil, cue: "", belt: Belt(of: kind, speed: speed, incline: 1)) }
+    let d = RunDetail(run: "quality", meters: 3000, steps: [step("warm", "Warm up", 600, 7.2), step("hard", "Hard 1 of 2", 180, 10.8), step("easy", "Recover", 90, 3.6), step("hard", "Hard 2 of 2", 180, 10.8)], treadmill: true)
+    #expect(d.parts.map(\.name) == ["Warm up", "2 × hard", "Easy between"] && d.parts.map(\.count) == [1, 2, 1])
+    let hard = d.parts[1]
+    #expect(hard.change(seconds: 180, meters: nil, speed: nil, incline: nil) == nil && hard.change(seconds: 0, meters: nil, speed: nil, incline: nil) == nil && hard.change(seconds: 180, meters: nil, speed: 40, incline: nil) == nil)
+    let new = d.tweaked("hard", try #require(hard.change(seconds: 240, meters: nil, speed: 14.4, incline: nil)))
+    #expect(new.steps.map(\.seconds) == [600, 240, 90, 240] && new.steps[3].belt == Belt(of: "hard", speed: 14.4, incline: 1))
+    // Twice 960m instead of twice 540m.
+    #expect(abs(new.meters - 3840) < 0.01 && new.isTweaked && new.untweaked.steps == d.steps && !new.untweaked.isTweaked)
+    #expect(!new.tweaked("hard", Tweak(seconds: 180, speed: 10.8, incline: 1)).isTweaked)
 }

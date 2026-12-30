@@ -538,6 +538,8 @@ struct RunDetail: Codable, Equatable {
     var steps: [Step]
     /// They run on one these days.
     var treadmill: Bool?
+    /// As it was, where they changed it for the day.
+    var planned: [Step]?
 
     /// Every part says what to set a treadmill to.
     var hasBelt: Bool { !steps.isEmpty && steps.allSatisfy { ($0.belt?.speed ?? 0) > 0 } }

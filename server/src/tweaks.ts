@@ -1,12 +1,14 @@
+import { beltMeters } from './belt.ts';
 import { get, set } from './db.ts';
 import { isWeight } from './lifts.ts';
 import { today } from './now.ts';
+import { within } from './numbers.ts';
 import { leadUp, setsOf } from './training.ts';
-import { Bad, type LiftDetail, type LiftEntry, type LiftSet, type Program, type StretchDetail, type Tweak, type WorkSet } from './types.ts';
+import { Bad, type LiftDetail, type LiftEntry, type LiftSet, type Program, type RunDetail, type RunStep, type StretchDetail, type Tweak, type WorkSet } from './types.ts';
 import { words } from './words.ts';
 
-// What they changed about one workout or one stretch before starting it. It is kept by name and laid over whatever
-// is planned, so planning again keeps it, and neither the program nor any other day learns of it.
+// What they changed about one workout, stretch or run before starting it. It is kept by name, or for a run by the kind
+// of part, and laid over whatever is planned, so planning again keeps it, and neither the program nor any other day learns of it.
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 7200;
 
@@ -14,14 +16,15 @@ const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number
 const areSets = (all: unknown): all is LiftSet[] =>
   Array.isArray(all) && all.length > 0 && all.length <= 50 && all.every((s) => isCount(s?.reps) && isWeight(s.weight) && s.weight > 0 === all[0].weight > 0);
 
-function checked({ gone, sets, seconds }: Tweak): Tweak {
+function checked({ gone, sets, seconds, meters, speed, incline }: Tweak): Tweak {
   if (gone) return { gone };
   if (areSets(sets)) return { sets: sets.map(({ weight, reps }) => ({ weight, reps })) };
-  if (isCount(seconds)) return { seconds };
+  const fine = { seconds: isCount(seconds) ? seconds : undefined, meters: within(meters, 50, 100_000), speed: within(speed, 0.5, 25), incline: within(incline, 0, 15) };
+  if (Object.values(fine).some((n) => n !== undefined)) return fine;
   throw new Bad(words().lift.check);
 }
 
-/** Changes one exercise or hold of a task. Without a name the task goes back to how it was planned. */
+/** Changes one exercise, hold or kind of part of a task. Without a name the task goes back to how it was planned. */
 export function tweak(task: string, name?: string, change?: Tweak) {
   const all = Object.fromEntries(Object.entries(get('tweaks') ?? {}).filter(([id]) => id.slice(0, 10) >= today()));
   if (name && change) all[task] = { ...all[task], [name]: checked(change) };
@@ -62,4 +65,18 @@ export function tweakedLift(task: string, d: LiftDetail, program: Program): Lift
 export function tweakedStretch(task: string, d: StretchDetail): StretchDetail {
   const holds = tweaked(task, d.holds, (h, { seconds = h.seconds }) => ({ ...h, seconds }));
   return holds ? { ...d, planned: d.holds, holds } : d;
+}
+
+/** Each part goes on for as far or as long as it did, whichever it is measured in, unless they said otherwise. */
+export function tweakedRun(task: string, d: RunDetail): RunDetail {
+  const tweaks = get('tweaks')?.[task];
+  if (!tweaks) return d;
+  const steps = d.steps.map((s): RunStep => {
+    const to = tweaks[s.kind];
+    if (!to) return s;
+    const long = s.seconds !== null ? { seconds: to.seconds ?? s.seconds } : { meters: to.meters ?? s.meters };
+    return { ...s, ...long, ...(s.belt && { belt: { ...s.belt, speed: to.speed ?? s.belt.speed, incline: to.incline ?? s.belt.incline } }) };
+  });
+  if (Bun.deepEquals(steps, d.steps)) return d;
+  return { ...d, planned: d.steps, steps, meters: d.meters + beltMeters(steps) - beltMeters(d.steps) };
 }

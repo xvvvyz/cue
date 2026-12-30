@@ -148,7 +148,7 @@ struct FoodStart: View {
     }
 
     var body: some View {
-        SheetForm(title: String(localized: "Plan my food"), canSave: form.isReady, save: save) {
+        SheetForm(title: String(localized: "Plan my food"), canSave: form.isReady, isLong: true, save: save) {
             Section {
                 TextField("", text: $form.food, axis: .vertical).lineLimit(3...8).accessibilityLabel("What do you eat?").example(SetupForm.foodExample, in: form.food)
             } header: { Heading("What do you eat?").inList() }

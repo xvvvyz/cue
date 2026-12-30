@@ -89,7 +89,7 @@ private struct RunsOut: ViewModifier {
                         LinearGradient(stops: Self.fade, startPoint: .top, endPoint: .bottom).frame(height: 40)
                     }
                     Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.26)).frame(height: edges.bottom + 34)
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.26)).frame(height: edges.bottom + 24)
                 }
                 .ignoresSafeArea()
             }
@@ -492,6 +492,27 @@ private struct Opening: ViewModifier {
     }
 }
 
+/// A page in a sheet no higher than it is long, so what can be tapped is near the thumb. What there is no room for scrolls.
+struct SheetPage<Content: View, Footer: View>: View {
+    @ViewBuilder let content: Content
+    @ViewBuilder let footer: Footer
+    @State private var length: CGFloat = 400
+    @State private var foot: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) { content }
+                .sheetMargins(bottom: 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { length = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .runsOut()
+        .safeAreaBar(edge: .bottom) { footer.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 } }
+        .presentationDetents([.height(length + foot)])
+    }
+}
+
 private struct Asking: ViewModifier {
     let title: LocalizedStringResource
     let line: LocalizedStringResource?
@@ -553,6 +574,8 @@ struct Switch: ToggleStyle {
 struct SheetForm<Content: View>: View {
     let title: String
     let canSave: Bool
+    /// More than half a page of it.
+    var isLong = false
     let save: () -> Void
     @ViewBuilder let content: Content
     @Environment(Store.self) private var store
@@ -570,6 +593,7 @@ struct SheetForm<Content: View>: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark", action: save).tint(store.fill).disabled(!canSave) }
                 }
         }
+        .presentationDetents(isLong ? [.large] : [.medium, .large])
     }
 }
 

@@ -1,10 +1,14 @@
 import Foundation
 
-/// A change to one exercise or hold, for one day.
+/// A change to one exercise, hold or kind of part of a run, for one day.
 struct Tweak: Codable, Equatable {
     var gone: Bool?
     var sets: [LiftSet]?
     var seconds: Int?
+    var meters: Double?
+    /// What to set a treadmill to, in km/h and percent.
+    var speed: Double?
+    var incline: Double?
 }
 
 // The same as the server makes of it, to show at once. Something is always left.
@@ -80,12 +84,52 @@ extension StretchDetail {
     var untweaked: StretchDetail { StretchDetail(holds: planned ?? holds) }
 }
 
+extension RunDetail.Part {
+    /// What was typed, where it can be run and is not what there is already. The treadmill is left as it is when there is none.
+    func change(seconds: Double?, meters: Double?, speed: Double?, incline: Double?) -> Tweak? {
+        var new = Tweak(speed: speed ?? step.belt?.speed, incline: incline ?? step.belt?.incline)
+        if let was = step.seconds { new.seconds = Int(seconds ?? was) } else { new.meters = meters ?? step.meters }
+        guard (1...7200).contains(new.seconds ?? 1), (50...100_000).contains(new.meters ?? 50), (0.5...25).contains(new.speed ?? 1), (0...15).contains(new.incline ?? 0) else { return nil }
+        return step.with(new) == step ? nil : new
+    }
+}
+
+private extension RunDetail.Step {
+    func with(_ to: Tweak) -> Self {
+        var new = self
+        if seconds != nil { new.seconds = to.seconds.map(Double.init) ?? seconds } else { new.meters = to.meters ?? meters }
+        if let belt { new.belt = Belt(of: belt.of, speed: to.speed ?? belt.speed, incline: to.incline ?? belt.incline) }
+        return new
+    }
+
+    var length: Double { meters ?? (seconds ?? 0) * (belt?.pace ?? 0) }
+}
+
+extension RunDetail {
+    func tweaked(_ kind: String, _ to: Tweak) -> RunDetail {
+        with((planned ?? steps).indices.map { i in steps[i].kind == kind ? (planned ?? steps)[i].with(to) : steps[i] }, planned: planned ?? steps)
+    }
+
+    var isTweaked: Bool { planned.map { $0 != steps } ?? false }
+
+    var untweaked: RunDetail { with(planned ?? steps, planned: nil) }
+
+    private func with(_ new: [Step], planned: [Step]?) -> RunDetail {
+        var run = self
+        run.meters += zip(new, steps).reduce(0) { $0 + $1.0.length - $1.1.length }
+        run.steps = new
+        run.planned = planned
+        return run
+    }
+}
+
 extension Detail {
     /// With one thing changed for the day, or without a name as it was planned.
     func tweaked(_ name: String?, _ to: Tweak?, rack: Rack?) -> Detail {
         switch self {
         case .lift(let d): if let name, let to { .lift(d.tweaked(name, to, rack: rack)) } else { .lift(d.untweaked) }
         case .stretch(let d): if let name, let to { .stretch(d.tweaked(name, to)) } else { .stretch(d.untweaked) }
+        case .run(let d): if let name, let to { .run(d.tweaked(name, to)) } else { .run(d.untweaked) }
         default: self
         }
     }

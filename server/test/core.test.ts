@@ -33,7 +33,7 @@ const { addDays, isHoliday, moment, range } = await import('../src/time.ts');
 const { langOf, words } = await import('../src/words.ts');
 const { advance, afterBreak, assume, deloadWeek, defaultProgram, easeBack, nextLift, planTraining, warmups, runDetail } = await import('../src/training.ts');
 import { history } from '../src/state.ts';
-import { tweakedLift } from '../src/tweaks.ts';
+import { tweakedLift, tweakedRun } from '../src/tweaks.ts';
 import type { Food, LiftDetail, Plan, Profile } from '../src/types.ts';
 
 const person: Profile = {
@@ -2780,7 +2780,7 @@ describe('spanish', () => {
 });
 
 describe('a treadmill', async () => {
-  const { askBelt, beltFor, beltNote, wasMade } = await import('../src/belt.ts');
+  const { askBelt, beltFor, wasMade } = await import('../src/belt.ts');
   const { easyRun, intervals } = await import('../src/races.ts');
   type D = ReturnType<typeof easyRun>;
   const zone = 'America/Los_Angeles', noon = (day: string) => Date.parse(`${day}T12:00:00-08:00`);
@@ -2805,14 +2805,11 @@ describe('a treadmill', async () => {
     const first = plan(easy());
     expect(belt(first, 'steady')).toEqual({ of: 'easy', speed: 10, incline: 1 });
     expect(first.treadmill).toBeUndefined();
-    expect(beltNote(first, 'metric')).toBeNull();
     // Read off the screen of one, so that is how fast they run.
     act({ id: 'a', at: noon('2026-12-20'), op: 'run', run: { startedAt: noon('2026-12-20'), endedAt: noon('2026-12-20') + 1_600_000, meters: 5000, seconds: 1500, points: [], treadmill: true } });
     const next = plan(easy());
     expect(next.treadmill).toBe(true);
     expect(belt(next, 'steady').speed).toBe(12);
-    expect(beltNote(next, 'metric')).toBe('12 km/h');
-    expect(beltNote(beltFor({ ...p, units: 'imperial' }, workoutsSince(''), 360, TODAY)(easy(), null), 'imperial')).toBe('7.5 mph');
   });
   test('easy running goes up after three as planned, unless the heart says it was not easy', () => {
     const go = (more = {}) => { for (const day of ['2026-12-16', '2026-12-18']) run(day, plan(easy())); expect(belt(plan(easy()), 'steady').speed).toBe(10); run('2026-12-20', plan(easy()), undefined, more); return belt(plan(easy()), 'steady').speed; };
@@ -2830,7 +2827,6 @@ describe('a treadmill', async () => {
     const hills = plan(hard());
     expect(belt(hills, 'hard')).toEqual({ of: 'hill', speed: 10, incline: 4 });
     expect(hills.steps[1]).toMatchObject({ label: 'Hill 1 of 4', seconds: 180 });
-    expect(beltNote(hills, 'metric')).toBe('4% incline');
     run('2026-12-17', hills);
     const fast = plan(hard());
     // 11.8 was done, so a little more.
@@ -2872,11 +2868,28 @@ describe('a treadmill', async () => {
     expect(wasMade([], plan(easy()))).toBe(false);
     expect(wasMade([], null)).toBe(true);
   });
-  test('the day says how fast', () => {
+  test('a run can be changed for the day', () => {
     set('profile', { ...p, liftsPerWeek: 0, runsPerWeek: 7 }); set('program', defaultProgram('kg'));
     act({ id: 'a', at: noon('2026-12-21'), op: 'run', run: { startedAt: noon('2026-12-21'), endedAt: noon('2026-12-21') + 1_600_000, meters: 5000, seconds: 1500, points: [], treadmill: true } });
     const runs = tasksBetween(TODAY, '2026-12-28').filter((t) => t.kind === 'run');
     expect(runs.length).toBeGreaterThan(3);
-    for (const t of runs) { expect(t.note).toMatch(/ · about .* · [\d.]+( km\/h|% incline)/); expect(t.detail).toMatchObject({ treadmill: true }); }
+    for (const t of runs) expect(t.detail).toMatchObject({ treadmill: true });
+    const id = runs.find((t) => t.detail.type === 'run' && t.detail.steps.length === 1)!.id;
+    const now = () => { const { detail, note } = taskById(id)!.task; if (detail.type !== 'run') throw new Error(); return { ...detail, note }; };
+    const tweak = (key?: string, to?: object) => act({ id: crypto.randomUUID(), at: Date.now(), op: 'tweak', task: id, key, tweak: to } as never);
+    const was = now();
+    tweak('steady', { meters: 3000, speed: 9, incline: 2 });
+    layOut();
+    expect(now()).toMatchObject({ meters: 3000, planned: was.steps, steps: [{ meters: 3000, belt: { of: 'easy', speed: 9, incline: 2 } }], note: expect.stringMatching(/^3 km · about 20 min/) });
+    expect(() => tweak('steady', { speed: 90 })).toThrow();
+    tweak();
+    expect(now()).toEqual(was);
+    // In parts, all of a kind change together, and the whole gets as much longer.
+    set('tweaks', { x: { hard: { seconds: 240, speed: 12 } } });
+    const d = plan(hard()), more = tweakedRun('x', d);
+    expect(more.steps.filter((s) => s.kind === 'hard').map((s) => [s.seconds, s.belt!.speed])).toEqual(Array(4).fill([240, 12]));
+    expect(more.steps.filter((s) => s.kind !== 'hard')).toEqual(d.steps.filter((s) => s.kind !== 'hard'));
+    expect(more.meters - d.meters).toBeCloseTo((4 * (240 * 12 - 180 * belt(d, 'hard').speed)) / 3.6);
+    expect(tweakedRun('y', d)).toBe(d);
   });
 });

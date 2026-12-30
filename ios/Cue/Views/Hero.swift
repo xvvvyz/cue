@@ -34,7 +34,7 @@ struct Hero: View {
 
     private func content(_ focus: Focus) -> some View {
         let task = focus.task
-        let lines = task.isSession ? [] : task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance(imperial: store.isImperial)
+        let lines = task.isSession ? [] : task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance
         // One more line is shown rather than saying there is one more.
         let count = lines.count > 5 ? 4 : lines.count
         return VStack(alignment: .leading, spacing: 0) {

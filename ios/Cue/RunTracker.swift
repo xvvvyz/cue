@@ -35,6 +35,9 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var savedAt = Date.distantPast
     @ObservationIgnored private var shownAt = Date.distantPast
     @ObservationIgnored private var imperial = true
+    /// What begins as soon as the phone may say where it is.
+    @ObservationIgnored private var coming: (task: CueTask, detail: RunDetail)?
+    @ObservationIgnored private var isOpen = false
     /// Only roughly where the phone is, to within kilometers, which makes no run.
     private var isVague: Bool { manager.accuracyAuthorization == .reducedAccuracy }
 
@@ -53,9 +56,15 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    /// Looks for satellites while the start screen is up, so the run begins with a good fix.
-    func warmUp(imperial: Bool) {
+    /// Begins the run, at once on a treadmill and otherwise when there is leave to follow it. One that was on goes on.
+    func open(task: CueTask?, detail: RunDetail?, imperial: Bool) {
+        guard !isOpen else { return }
+        isOpen = true
         self.imperial = imperial
+        if recorder == nil, let task, let detail {
+            if detail.treadmill == true { return begin(task, detail) }
+            coming = (task, detail)
+        }
         // The belt went on without the app, and so did the clock.
         if isOnTreadmill {
             if Voice.isOn { voice.stayAwake() }
@@ -77,17 +86,17 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     private func look() {
         signal = isVague ? .vague : .waiting
         manager.startUpdatingLocation()
+        if !isVague, let coming { begin(coming.task, coming.detail) }
     }
 
-    func begin(task: CueTask?, detail: RunDetail?, onTreadmill: Bool = false, imperial: Bool) {
-        self.imperial = imperial
-        isOnTreadmill = onTreadmill
-        self.task = task?.id
-        name = task?.title ?? String(localized: "Run")
-        let steps = detail?.steps ?? []
-        recorder = RunRecorder(steps: steps, splitMeters: Format.unitMeters(imperial), half: detail.flatMap { .init(of: $0, minutes: task?.minutes, onTreadmill: onTreadmill) }, onBelt: onTreadmill && detail?.hasBelt == true)
-        if onTreadmill, Voice.isOn { voice.stayAwake() }
-        if steps.count > 1 || recorder?.belt != nil { handle([.step(0)]) } else { haptic += 1 }
+    private func begin(_ task: CueTask, _ detail: RunDetail) {
+        coming = nil
+        isOnTreadmill = detail.treadmill == true
+        self.task = task.id
+        name = task.title
+        recorder = RunRecorder(steps: detail.steps, splitMeters: Format.unitMeters(imperial), half: .init(of: detail, minutes: task.minutes, onTreadmill: isOnTreadmill), onBelt: isOnTreadmill && detail.hasBelt)
+        if isOnTreadmill, Voice.isOn { voice.stayAwake() }
+        if detail.steps.count > 1 || recorder?.belt != nil { handle([.step(0)]) } else { haptic += 1 }
         keepGoing()
         alert()
     }

@@ -80,7 +80,6 @@ private struct ExerciseForm: View {
             if !warmups.isEmpty { Section { list($warmups) } header: { Heading("Warm-up").inList() } }
             Section { list($sets, least: 1) } header: { if !warmups.isEmpty { Heading("Work sets").inList() } }
         }
-        .presentationDetents([.medium, .large])
     }
 
     /// The reps are what was done, so those of one set say nothing about the next.

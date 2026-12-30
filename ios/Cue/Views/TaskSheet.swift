@@ -9,6 +9,8 @@ struct TaskSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var topic: Topic?
+    /// Where they are about to run, if not where the plan has it.
+    @State private var onTreadmill: Bool?
 
     var body: some View {
         page
@@ -24,38 +26,46 @@ struct TaskSheet: View {
             switch task.detail {
             case .shop(let d): ShopView(task: task, detail: d)
             case .weigh(let last): WeighView(task: task, last: last)
-            default: general(task)
+            default: general(placed(task))
             }
         } else if let past {
             if case .shop(let d) = past.detail { ShopView(task: past, detail: d, isPast: true) } else { general(past, isOver: true) }
         }
     }
 
+    /// A run with where they chose to do it, which is how it is started too.
+    private func placed(_ task: CueTask) -> CueTask {
+        guard case .run(var d) = task.detail, let onTreadmill else { return task }
+        var task = task
+        d.treadmill = onTreadmill
+        task.detail = .run(d)
+        return task
+    }
+
     private func general(_ task: CueTask, isOver: Bool = false) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                SheetTitle(task: task)
-                switch task.detail {
-                case .meal(let d):
-                    let grams = [(d.macros.protein, "Protein"), (d.macros.carbs, "Carbs"), (d.macros.fat, "Fat")] as [(Double, LocalizedStringResource)]
-                    Figures([("\(Int(d.macros.kcal.rounded()))", "Calories")] + grams.map { (Format.grams($0), $1) }).padding(16).card()
-                    parts(d.out == true ? "What to order" : "Ingredients", items: d.items, steps: d.steps)
-                case .prep(let d):
-                    parts(items: d.items, steps: d.steps)
-                    if !d.storage.isEmpty { SheetSection("Storing it") { Prose(d.storage).padding(.vertical, 14) } }
-                case .run(let d) where task.status == .done: TaskRun(task: task, detail: d)
-                case .lift, .run, .stretch: SessionParts(task: task).padding(.horizontal, 16).padding(.vertical, 11).card()
-                case .simple(let steps):
-                    parts(items: [], steps: steps)
-                default: EmptyView()
+        SheetPage {
+            SheetTitle(task: task)
+            switch task.detail {
+            case .meal(let d):
+                let grams = [(d.macros.protein, "Protein"), (d.macros.carbs, "Carbs"), (d.macros.fat, "Fat")] as [(Double, LocalizedStringResource)]
+                Figures([("\(Int(d.macros.kcal.rounded()))", "Calories")] + grams.map { (Format.grams($0), $1) }).padding(16).card()
+                parts(d.out == true ? "What to order" : "Ingredients", items: d.items, steps: d.steps)
+            case .prep(let d):
+                parts(items: d.items, steps: d.steps)
+                if !d.storage.isEmpty { SheetSection("Storing it") { Prose(d.storage).padding(.vertical, 14) } }
+            case .run(let d) where task.status == .done: TaskRun(task: task, detail: d)
+            case .lift, .run, .stretch:
+                SessionParts(task: task).padding(.horizontal, 16).padding(.vertical, 11).card()
+                if case .run(let d) = task.detail, task.status == .todo, !isOver {
+                    Switcher(options: [(false, "Outside"), (true, "Treadmill")], value: Binding { d.treadmill == true } set: { onTreadmill = $0 })
                 }
+            case .simple(let steps):
+                parts(items: [], steps: steps)
+            default: EmptyView()
             }
-            .sheetMargins(bottom: 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            if !isOver { footer(task) }
         }
-        .runsOut()
-        .safeAreaBar(edge: .bottom) { if !isOver { footer(task) } }
-        .presentationDetents([.large])
     }
 
     @ViewBuilder
@@ -118,11 +128,16 @@ struct SheetTitle: View {
     let task: CueTask
     @Environment(Store.self) private var store
 
+    /// The note without what it begins with.
+    private var rest: String { task.note.components(separatedBy: " · ").dropFirst().joined(separator: " · ") }
+
     /// What the sheet does not go on to say itself.
     private var line: String {
         switch task.detail {
         case .meal: ""
-        case .shop: task.note.components(separatedBy: " · ").dropFirst().joined(separator: " · ")
+        case .shop: rest
+        // All in one go, how far is with what else can be changed.
+        case .run(let d) where d.parts.count == 1 && task.status != .done && !rest.isEmpty: rest.prefix(1).uppercased() + rest.dropFirst()
         default: task.note
         }
     }

@@ -1,6 +1,6 @@
 import { age, hasHeart } from './body.ts';
 import { get, set, type Workout } from './db.ts';
-import { clamp, distanceUnit } from './numbers.ts';
+import { clamp, distanceUnit, within } from './numbers.ts';
 import { easyRun, step, tidy } from './races.ts';
 import { afterBreak } from './training.ts';
 import type { Belt, Lap, Profile, Race, RunDetail, RunResult, RunStep } from './types.ts';
@@ -129,24 +129,17 @@ export function beltFor(p: Profile, workouts: Workout[], pace: number, today: st
     }
     if (!isOn) return { ...d, steps };
     const isTimed = d.steps.every((s) => s.seconds);
-    return { ...d, steps, treadmill: true, ...(isTimed && { meters: tidy(steps.reduce((sum, s) => sum + (s.seconds! * s.belt.speed) / 3.6, 0), units) }) };
+    return { ...d, steps, treadmill: true, ...(isTimed && { meters: tidy(beltMeters(steps), units) }) };
   };
 }
 
-/** How long a run takes on the belt, in seconds. */
+/** How long a run takes on the belt, in seconds, and how far it goes. */
 export const beltSeconds = (d: RunDetail) => d.steps.reduce((sum, s) => sum + secondsOf(s), 0);
-
-/** "7.4 mph", or "5%" for hills: what there is to a run on a treadmill besides how far. */
-export function beltNote(d: RunDetail, units: Profile['units']) {
-  const main = d.treadmill && (d.steps.find((s) => s.kind === 'hard') ?? d.steps.find((s) => s.kind === 'steady'))?.belt;
-  if (!main) return null;
-  const { run: say } = words();
-  return main.of === 'hill' ? say.incline(main.incline) : `${Number((main.speed / (distanceUnit(units).meters / 1000)).toFixed(1))} ${units === 'imperial' ? 'mph' : 'km/h'}`;
-}
+export const beltMeters = (steps: RunStep[]) => steps.reduce((sum, s) => sum + (s.meters ?? ((s.seconds ?? 0) * (s.belt?.speed ?? 0)) / 3.6), 0);
 
 /** Changes what the belt is set to from now on, or whether they use one. Speeds in km/h. */
 export function askBelt({ on, easy, hard, hill }: Omit<BeltAsk, 'at'>) {
-  const old = get('belt'), fine = (n: unknown, low: number, high: number) => (typeof n === 'number' && n >= low && n <= high ? n : undefined);
-  const speeds = { easy: fine(easy, 2, 25), hard: fine(hard, 2, 25), hill: fine(hill, 0, 15) };
+  const old = get('belt');
+  const speeds = { easy: within(easy, 2, 25), hard: within(hard, 2, 25), hill: within(hill, 0, 15) };
   set('belt', { ...old, ...Object.fromEntries(Object.entries(speeds).filter(([, v]) => v !== undefined)), ...(typeof on === 'boolean' && { on }), at: Date.now() });
 }

@@ -40,7 +40,7 @@ struct TreadmillView: View {
     private var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     var body: some View {
-        SheetForm(title: String(localized: "Treadmill run"), canSave: meters >= 50 && (screen.seconds ?? 0) >= 30 && !isReading, save: save) {
+        SheetForm(title: String(localized: "Treadmill run"), canSave: meters >= 50 && (screen.seconds ?? 0) >= 30 && !isReading, isLong: true, save: save) {
             Group {
                 if timed.laps.isEmpty { Section { photo } }
                 Section {

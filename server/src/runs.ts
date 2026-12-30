@@ -2,15 +2,13 @@ import { ask, type Image } from './ai.ts';
 import { cleanLaps, wasMade } from './belt.ts';
 import { db, dropWorkout, get, putTask, putWorkout, setUndo, taskById, tasksBetween, tz, workoutById, workoutsSince, type Workout } from './db.ts';
 import { dayOf, today as dayNow } from './now.ts';
-import { distanceUnit } from './numbers.ts';
+import { distanceUnit, within } from './numbers.ts';
 import { bool, maybe, num, obj } from './schema.ts';
 import { addDays, civil, monday, weeksTo } from './time.ts';
 import { Bad, type RunResult, type RunType, type Task } from './types.ts';
 import { words } from './words.ts';
 
 // Runs, wherever they come from: recorded by the phone, read off a treadmill, or from a watch.
-
-const within = (n: unknown, low: number, high: number) => (typeof n === 'number' && n >= low && n <= high ? n : undefined);
 
 /** Only what makes sense, so one bad number does not follow someone around. */
 function clean(r: RunResult): RunResult {

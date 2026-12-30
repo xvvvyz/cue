@@ -24,7 +24,7 @@ export type Action = {
   | { op: 'skip' | 'undo'; task: string }
   /** To another time, and for training also to another day. */
   | { op: 'move'; task: string; minute: number; day?: string | null }
-  /** Changes one exercise or hold for the day, or without a `key` takes all of that back. */
+  /** Changes one exercise, hold or kind of part of a run for the day, or without a `key` takes all of that back. */
   | { op: 'tweak'; task: string; key?: string; tweak?: Tweak }
   | { op: 'run'; run: RunResult }
   /** Deletes a run. */

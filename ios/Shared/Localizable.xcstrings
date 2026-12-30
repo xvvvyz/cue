@@ -1089,16 +1089,6 @@
         }
       }
     },
-    "Add the treadmill’s numbers when you finish." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anota lo que marque la caminadora al terminar."
-          }
-        }
-      }
-    },
     "After ovulation" : {
       "localizations" : {
         "es" : {
@@ -2209,6 +2199,26 @@
         }
       }
     },
+    "Distance and time change only this run. The incline you run carries over to the next." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La distancia y el tiempo solo cambian esta carrera. La inclinación que uses sigue en la próxima."
+          }
+        }
+      }
+    },
+    "Distance and time change only this run. The speed you run carries over to the next." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La distancia y el tiempo solo cambian esta carrera. La velocidad a la que corras sigue en la próxima."
+          }
+        }
+      }
+    },
     "Do it once to see how near you are" : {
       "localizations" : {
         "es" : {
@@ -2879,16 +2889,6 @@
         }
       }
     },
-    "GPS ready" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GPS listo"
-          }
-        }
-      }
-    },
     "Gain muscle" : {
       "localizations" : {
         "es" : {
@@ -3325,16 +3325,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si estaba en tu plan, vuelve a tu lista."
-          }
-        }
-      }
-    },
-    "If you run at another speed, set it here too." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si corres a otra velocidad, ponla aquí también."
           }
         }
       }
@@ -5766,6 +5756,16 @@
         }
       }
     },
+    "Speed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidad"
+          }
+        }
+      }
+    },
     "Spices" : {
       "localizations" : {
         "es" : {
@@ -6512,6 +6512,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiempo"
+          }
+        }
+      }
+    },
+    "Time for each" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de cada una"
           }
         }
       }

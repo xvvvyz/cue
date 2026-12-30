@@ -22,7 +22,21 @@ struct SessionParts: View {
             } form: { hold, save in
                 HoldForm(hold: hold, isLast: d.holds.count == 1, save: save)
             }
-        default: ItemList(items: task.glance(imperial: store.isImperial))
+        case .run(let d):
+            let imperial = store.isImperial
+            VStack(alignment: .leading, spacing: 0) {
+                // All in one go outside, the line above has said how far.
+                if !isGlance || d.parts.count > 1 || d.isOnBelt {
+                    // A race is as long as it is.
+                    TweakList(task: task, isGlance: isGlance || d.run == "race", isChanged: d.isTweaked, parts: d.parts, name: \.kind) { part in
+                        ItemRow(item: Item(name: part.name, amount: d.amount(part, imperial: imperial)))
+                    } form: { part, save in
+                        PartForm(part: part, isOnBelt: d.isOnBelt, imperial: imperial, save: save)
+                    }
+                }
+                if !d.cue.isEmpty { Prose(d.cue).padding(.vertical, 5) }
+            }
+        default: EmptyView()
         }
     }
 }
@@ -109,22 +123,78 @@ private struct HoldForm: View {
     }
 }
 
+/// How long one part of a run is, and what to set a treadmill to for it.
+private struct PartForm: View {
+    let part: RunDetail.Part
+    let isOnBelt: Bool
+    let imperial: Bool
+    let save: (Tweak) -> Void
+    @State private var seconds: Double?
+    @State private var distance: String
+    @State private var speed: String
+    @State private var incline: String
+    /// As it says to begin with. What is left alone keeps what is behind it to the last digit.
+    private let was: (distance: String, speed: String, incline: String)
+
+    init(part: RunDetail.Part, isOnBelt: Bool, imperial: Bool, save: @escaping (Tweak) -> Void) {
+        (self.part, self.isOnBelt, self.imperial, self.save) = (part, isOnBelt, imperial, save)
+        let step = part.step
+        was = (Format.number((step.meters ?? 0) / Format.unitMeters(imperial)), Format.belt(step.belt?.speed ?? 0, imperial: imperial), Format.number(step.belt?.incline ?? 0))
+        _seconds = State(initialValue: step.seconds)
+        _distance = State(initialValue: was.distance)
+        _speed = State(initialValue: was.speed)
+        _incline = State(initialValue: was.incline)
+    }
+
+    /// What later runs go on from. The rest of it follows from that.
+    private var carried: LocalizedStringResource? {
+        switch part.step.belt?.of {
+        case "easy", "hard", "walk": "Distance and time change only this run. The speed you run carries over to the next."
+        case "hill": "Distance and time change only this run. The incline you run carries over to the next."
+        default: nil
+        }
+    }
+
+    private var tweak: Tweak? {
+        let unit = Format.unitMeters(imperial)
+        return part.change(
+            seconds: seconds ?? 0, meters: distance == was.distance ? nil : Format.typed(distance) * unit,
+            speed: speed == was.speed ? nil : Format.typed(speed) * unit / 1000, incline: incline == was.incline ? nil : Format.typed(incline)
+        )
+    }
+
+    var body: some View {
+        TweakForm(name: part.name, isLast: true, tweak: tweak, note: isOnBelt ? carried : nil, save: save) {
+            if part.step.seconds != nil {
+                LabeledContent { ClockField(prompt: "0:00", seconds: $seconds) } label: { Text(part.count > 1 ? "Time for each" : "Time") }
+            } else {
+                NumberField("Distance", $distance, Format.unit(imperial))
+            }
+            if isOnBelt {
+                NumberField("Speed", $speed, Format.beltUnit(imperial))
+                NumberField("Incline", $incline, "%")
+            }
+        }
+    }
+}
+
 private struct TweakForm<Fields: View>: View {
     let name: String
     /// Without it nothing would be left.
     let isLast: Bool
     /// What was typed, once it is a change.
     let tweak: Tweak?
+    /// How far the change reaches, if not for this one alone.
+    var note: LocalizedStringResource?
     let save: (Tweak) -> Void
     @ViewBuilder let fields: Fields
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         SheetForm(title: name, canSave: tweak != nil, save: { if let tweak { finish(tweak) } }) {
-            Section { fields } footer: { Footnote("Only for this time. Your plan stays as it is.") }
+            Section { fields } footer: { Footnote(note ?? "Only for this time. Your plan stays as it is.") }
             if !isLast { Section { Button("Leave it out this time", role: .destructive) { finish(Tweak(gone: true)) }.foregroundStyle(.red) } }
         }
-        .presentationDetents([.medium, .large])
     }
 
     private func finish(_ tweak: Tweak) {

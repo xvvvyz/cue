@@ -204,7 +204,8 @@ struct NowView: View {
 
     /// The main button. Quick things are done at once; the rest open what they need.
     private func press(_ task: CueTask) {
-        if task.isSession { start(task) } else if task.isQuick { done(task) } else { sheet = .task(task) }
+        // Where to run is chosen on its sheet.
+        if task.isSession, task.kind != "run" { start(task) } else if task.isQuick { done(task) } else { sheet = .task(task) }
     }
 
     private func done(_ task: CueTask) {

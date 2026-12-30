@@ -32,28 +32,24 @@ struct ShopView: View {
     private var missing: [ShopDetail.Entry] { detail.items.filter { !got.contains($0.food) } }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                SheetTitle(task: task)
-                if isOpen { places }
-                ForEach(detail.sections, id: \.name) { section in
-                    VStack(alignment: .leading, spacing: 0) {
-                        Heading(section.name)
-                        VStack(spacing: 0) {
-                            ForEach(section.items) { item in
-                                if item.id != section.items.first?.id { Divider().padding(.leading, isOpen ? 58 : 16).padding(.trailing, 16) }
-                                row(item)
-                            }
+        SheetPage {
+            SheetTitle(task: task)
+            if isOpen { places }
+            ForEach(detail.sections, id: \.name) { section in
+                VStack(alignment: .leading, spacing: 0) {
+                    Heading(section.name)
+                    VStack(spacing: 0) {
+                        ForEach(section.items) { item in
+                            if item.id != section.items.first?.id { Divider().padding(.leading, isOpen ? 58 : 16).padding(.trailing, 16) }
+                            row(item)
                         }
-                        .card()
                     }
+                    .card()
                 }
             }
-            .sheetMargins(bottom: 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            if !isPast { footer }
         }
-        .runsOut()
-        .safeAreaBar(edge: .bottom) { if !isPast { footer } }
         .asking("What about the \(missing.count) you didn’t tick?", isPresented: $asking, Choice("I got them", .plain) { complete(missing: []) }, Choice("They didn’t have them", .plain) { complete(missing: missing.map(\.food)) })
         .fullScreenCover(isPresented: $scanning) { Scanner { read($0) }.ignoresSafeArea() }
         .picksPhotos($choosing, done: read)
