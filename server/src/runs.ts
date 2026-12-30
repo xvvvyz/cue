@@ -1,4 +1,5 @@
 import { ask, type Image } from './ai.ts';
+import { cleanLaps, wasMade } from './belt.ts';
 import { db, dropWorkout, get, putTask, putWorkout, setUndo, taskById, tasksBetween, tz, workoutById, workoutsSince, type Workout } from './db.ts';
 import { dayOf, today as dayNow } from './now.ts';
 import { distanceUnit } from './numbers.ts';
@@ -16,7 +17,7 @@ function clean(r: RunResult): RunResult {
   if (!(r.meters >= 0 && r.meters < 500_000 && r.seconds > 0 && r.endedAt >= r.startedAt)) throw new Bad(words().run.check);
   return {
     startedAt: r.startedAt, endedAt: r.endedAt, meters: r.meters, seconds: r.seconds, points: Array.isArray(r.points) ? r.points : [],
-    ...(r.treadmill && { treadmill: true }), climb: within(r.climb, 0, 20_000), incline: within(r.incline, 0, 40), hr: within(r.hr, 40, 230), kcal: within(r.kcal, 1, 20_000), efforts: r.efforts,
+    ...(r.treadmill && { treadmill: true }), climb: within(r.climb, 0, 20_000), incline: within(r.incline, 0, 40), hr: within(r.hr, 40, 230), kcal: within(r.kcal, 1, 20_000), efforts: r.efforts, ...(r.treadmill && { laps: cleanLaps(r.laps) }),
   };
 }
 
@@ -71,7 +72,7 @@ export function saveRun(id: string, raw: RunResult, task: Task | null) {
     }
   }
   const type: RunType = planned?.detail.type === 'run' ? planned.detail.run : 'easy';
-  putWorkout({ id, day, kind: 'run', name: planned?.title ?? nameOf(run), startedAt: run.startedAt, endedAt: run.endedAt, data: { ...run, run: type } });
+  putWorkout({ id, day, kind: 'run', name: planned?.title ?? nameOf(run), startedAt: run.startedAt, endedAt: run.endedAt, data: { ...run, run: type, ...(run.laps && { made: wasMade(run.laps, planned?.detail.type === 'run' ? planned.detail : null) }) } });
 }
 
 /** The task a run completed, if any. */

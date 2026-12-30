@@ -215,7 +215,8 @@ final class AppleHealth {
         let climb = (run.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())
         return await .init(
             id: run.uuid.uuidString, startedAt: run.startDate.epoch, endedAt: run.endDate.epoch,
-            meters: meters ?? 0, seconds: run.duration.rounded(), hr: effort.hr, kcal: effort.kcal, climb: climb?.rounded()
+            meters: meters ?? 0, seconds: run.duration.rounded(), hr: effort.hr, kcal: effort.kcal, climb: climb?.rounded(),
+            treadmill: run.metadata?[HKMetadataKeyIndoorWorkout] as? Bool == true ? true : nil
         )
     }
 

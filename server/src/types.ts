@@ -258,15 +258,23 @@ export type LiftDetail = {
   planned?: LiftEntry[];
 };
 
+/** What a treadmill is set to, in km/h and percent. `of` is what it is for: the parts with the same one change together. */
+export type Belt = { of: 'warm' | 'walk' | 'easy' | 'hard' | 'hill' | 'race' | 'stride'; speed: number; incline: number };
+/** For how long it was. */
+export type Lap = Belt & { seconds: number };
+
 export type RunStep = {
   kind: 'warm' | 'steady' | 'hard' | 'easy' | 'cool';
   label: string;
   seconds: number | null;
   meters: number | null;
   cue: string;
+  /** For when it is run on a treadmill. */
+  belt?: Belt;
 };
 
-export type RunDetail = { type: 'run'; run: RunType; meters: number; steps: RunStep[] };
+/** `treadmill`: they run on one these days, so it is planned for that. */
+export type RunDetail = { type: 'run'; run: RunType; meters: number; steps: RunStep[]; treadmill?: boolean };
 
 type MealDetail = {
   type: 'meal';
@@ -363,6 +371,8 @@ export type RunResult = {
   treadmill?: boolean;
   /** Metres climbed. */
   climb?: number;
+  /** What it was set to on the way, when Cue ran along. */
+  laps?: Lap[];
   /** Average incline of the treadmill, in percent. */
   incline?: number;
   /** Average heart rate. */

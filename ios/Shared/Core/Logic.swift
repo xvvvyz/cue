@@ -125,6 +125,8 @@ struct RunResult: Codable, Equatable {
     /// No route, and the distance is what the machine said.
     var treadmill: Bool?
     var climb: Double?
+    /// What the treadmill was set to on the way.
+    var laps: [Lap]?
     var incline: Double?
     var hr: Double?
     var kcal: Double?

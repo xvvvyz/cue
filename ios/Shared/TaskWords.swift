@@ -91,7 +91,7 @@ extension CueTask {
         case .meal(let d): d.items.count > 1 || d.steps.isEmpty ? d.items : plain(d.steps)
         case .prep(let d): d.items.isEmpty ? plain(d.steps) : d.items
         // All in one go there are no parts to it, only how to go about it.
-        case .run(let d): d.steps.count > 1 ? d.lines(imperial: imperial) : plain([d.cue].filter { !$0.isEmpty })
+        case .run(let d): (d.steps.count > 1 || (d.treadmill == true && d.hasBelt) ? d.lines(imperial: imperial) : []) + plain([d.cue].filter { !$0.isEmpty })
         case .simple(let steps): plain(steps)
         case .lift, .stretch, .shop, .weigh: []
         }

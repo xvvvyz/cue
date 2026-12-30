@@ -7,9 +7,11 @@ extension RunDetail {
     /// What to keep in mind, when it is the same all the way.
     var cue: String { steps.count == 1 ? steps[0].cue : "" }
 
-    /// How it reads as lines: each part with how long it is, and repeats folded into one.
-    func lines(imperial: Bool) -> [Item] {
-        func amount(_ s: Step) -> String {
+    /// How it reads as lines: each part with how long it is, and repeats folded into one. On a treadmill also what to set it to.
+    func lines(imperial: Bool, onBelt: Bool? = nil) -> [Item] {
+        let onBelt = (onBelt ?? (treadmill == true)) && hasBelt
+        func amount(_ s: Step) -> String { [long(s), onBelt ? s.belt.map { Format.belt($0, imperial: imperial) } : nil].compactMap(\.self).joined(separator: " · ") }
+        func long(_ s: Step) -> String {
             guard let seconds = s.seconds else { return Format.planned(s.meters ?? 0, imperial: imperial) }
             return seconds < 90 && Int(seconds) % 60 != 0 ? "\(Int(seconds))s" : Format.amount(seconds / 60, "min")
         }

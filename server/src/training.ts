@@ -428,8 +428,9 @@ export function runDetail(run: RunType, p: Profile, km: number, pace: number): R
   return intervals(p.units, pace, { reps: clamp(Math.round(work / 300), 3, 6), seconds: 180, between: 120 });
 }
 
-export const runMinutes = (d: RunDetail, pace: number) =>
-  Math.round((d.steps.reduce((s, x) => s + (x.seconds ?? ((x.meters ?? 0) / 1000) * pace), 0) / 60) / 5) * 5 || 5;
+/** To five minutes. `known` is how long it takes, where a treadmill sets the speed. */
+export const runMinutes = (d: RunDetail, pace: number, known = d.steps.reduce((s, x) => s + (x.seconds ?? ((x.meters ?? 0) / 1000) * pace), 0)) =>
+  Math.round(known / 60 / 5) * 5 || 5;
 
 /** Metres as "3.1 mi" or "5 km". */
 export function distance(meters: number, units: Profile['units'], places = 1) {

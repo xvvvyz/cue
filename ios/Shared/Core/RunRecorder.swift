@@ -29,7 +29,7 @@ struct RunRecorder: Codable, Equatable {
     private(set) var points: [[Double]] = []
     private(set) var splits: [Split] = []
     private(set) var stepIndex = 0
-    let steps: [RunDetail.Step]
+    private(set) var steps: [RunDetail.Step]
     let splitMeters: Double
     /// Where half of it is done, until it is. Nil too when nobody knows how long it is.
     private(set) var half: Half?
@@ -45,7 +45,17 @@ struct RunRecorder: Codable, Equatable {
     private var stepStartMeters = 0.0
     private var splitStart = 0.0
 
-    enum Event: Equatable { case split(Int, seconds: Double), step(Int), stepsDone, halfway, still, moving }
+    /// What the treadmill was set to so far. It says how far they are, so there is no need for a position. Nil without one.
+    private(set) var laps: [Lap]?
+    /// The moving time up to which they are counted.
+    private var laid: Double?
+    /// The part whose end was announced.
+    private var warned: Int?
+    /// Seconds before the belt has to change that it is said, to have a hand on it in time.
+    static let notice = 10.0
+
+    /// `soon` is the part that comes next.
+    enum Event: Equatable { case split(Int, seconds: Double), soon(Int), step(Int), stepsDone, halfway, still, moving }
     enum Half: Codable, Equatable {
         case meters(Double), seconds(Double)
 
@@ -53,14 +63,15 @@ struct RunRecorder: Codable, Equatable {
         init?(of detail: RunDetail, minutes: Int?, onTreadmill: Bool) {
             let times = detail.steps.compactMap(\.seconds)
             if !times.isEmpty, times.count == detail.steps.count { self = .seconds(times.reduce(0, +) / 2) }
-            else if !onTreadmill, detail.meters > 0 { self = .meters(detail.meters / 2) }
+            else if !onTreadmill || detail.hasBelt, detail.meters > 0 { self = .meters(detail.meters / 2) }
             else if onTreadmill, let minutes, minutes > 0 { self = .seconds(Double(minutes) * 30) }
             else { return nil }
         }
     }
 
-    init(steps: [RunDetail.Step], splitMeters: Double, half: Half? = nil, now: Date = Date()) {
+    init(steps: [RunDetail.Step], splitMeters: Double, half: Half? = nil, onBelt: Bool = false, now: Date = Date()) {
         self.half = half
+        if onBelt { laps = []; laid = 0 }
         self.steps = steps
         self.splitMeters = splitMeters
         startedAt = now
@@ -101,7 +112,36 @@ struct RunRecorder: Codable, Equatable {
         recent = []
     }
 
+    /// What to set the treadmill to now.
+    var belt: Belt? { laps == nil ? nil : step?.belt }
+
+    /// They set it to something else, and leave it there for all that is still to come of this sort.
+    mutating func set(_ belt: Belt, now: Date = Date()) {
+        lay(to: seconds(at: now))
+        for i in steps.indices.dropFirst(stepIndex) where steps[i].belt?.of == belt.of { steps[i].belt = belt }
+    }
+
+    /// Counts the ground that went by under them up to a moment, all of it in this part of the run.
+    private mutating func lay(to seconds: Double) {
+        guard let belt, let from = laid, seconds > from else { return }
+        laid = seconds
+        meters += (seconds - from) * belt.pace
+        if let last = laps?.last, last.of == belt.of, last.speed == belt.speed, last.incline == belt.incline { laps![laps!.count - 1].seconds += seconds - from }
+        else { laps!.append(Lap(of: belt.of, speed: belt.speed, incline: belt.incline, seconds: seconds - from)) }
+    }
+
+    /// The moving time at which this part ends, as far as that is known.
+    private func end(at now: Double) -> Double? {
+        guard let step else { return nil }
+        if let long = step.seconds { return stepStart + long }
+        guard let long = step.meters else { return nil }
+        let left = max(0, stepStartMeters + long - meters)
+        if let belt, let laid { return laid + left / belt.pace }
+        return left <= 0 ? now : nil
+    }
+
     private mutating func stop(_ next: State, at now: Date) {
+        if state == .running { lay(to: seconds(at: now)) }
         if let since { banked += max(0, now.timeIntervalSince(since)) }
         since = nil
         state = next
@@ -158,19 +198,33 @@ struct RunRecorder: Codable, Equatable {
     /// The phone may have slept through some, and then only where that leads is told.
     mutating func advance(at now: Date) -> [Event] {
         guard state == .running else { return [] }
-        let halfway = passHalf(at: now)
+        let time = seconds(at: now)
         var last: Event?
-        while let step {
-            let left = stepLeft(at: now)
-            if let seconds = step.seconds, left.seconds ?? 1 <= 0 { last = next(from: stepStart + seconds) } else if left.meters ?? 1 <= 0 { last = next(from: seconds(at: now)) } else { break }
+        while let end = end(at: time), end <= time {
+            lay(to: end)
+            last = next(from: end)
         }
-        return halfway + (last.map { [$0] } ?? [])
+        lay(to: time)
+        return passHalf(at: now) + (last.map { [$0] } ?? []) + warn(at: time)
+    }
+
+    /// Says that the belt has to change soon. Not in a part so short that it was only just set.
+    private mutating func warn(at time: Double) -> [Event] {
+        guard changesBelt(after: stepIndex), warned != stepIndex, let end = end(at: time), end - time <= Self.notice, end - stepStart >= 3 * Self.notice else { return [] }
+        warned = stepIndex
+        return end - time > 3 ? [.soon(stepIndex + 1)] : []
+    }
+
+    private func changesBelt(after i: Int) -> Bool {
+        laps != nil && steps.indices.contains(i + 1) && steps[i + 1].belt?.isSet(like: steps[i].belt) == false
     }
 
     private mutating func passHalf(at now: Date) -> [Event] {
         let seconds = seconds(at: now)
         switch half {
-        case .meters(let there) where meters >= there: half = nil
+        case .meters(let there) where meters >= there:
+            half = nil
+            if laps != nil, meters > there + 100 { return [] }
         case .seconds(let there) where seconds >= there:
             half = nil
             // Long past it, it is no longer true.
@@ -186,17 +240,25 @@ struct RunRecorder: Codable, Equatable {
         let seconds = seconds(at: now)
         var all: [(event: Event, at: Date)] = []
         if case .seconds(let there) = half { all.append((.halfway, now + (there - seconds))) }
-        var end = stepStart
-        for i in stepIndex..<max(stepIndex, steps.count) {
-            guard let long = steps[i].seconds else { break }
-            end += long
-            all.append((i + 1 < steps.count ? .step(i + 1) : .stepsDone, now + (end - seconds)))
+        // Played through to the end.
+        var run = self
+        if laps != nil { run.lay(to: seconds) }
+        while let step = run.step, let end = run.end(at: seconds), step.seconds != nil || laps != nil {
+            if case .meters(let there) = half, let belt = run.belt, let from = run.laid, run.meters < there, run.meters + (end - from) * belt.pace >= there {
+                all.append((.halfway, now + (from + (there - run.meters) / belt.pace - seconds)))
+            }
+            run.lay(to: end)
+            all.append((run.next(from: end), now + (end - seconds)))
         }
         return all.filter { $0.at > now }.sorted { $0.at < $1.at }
     }
 
     /// On to the next step because they say so: on a treadmill only they know how far they are.
-    mutating func skip(now: Date = Date()) -> [Event] { step == nil ? [] : [next(from: seconds(at: now))] }
+    mutating func skip(now: Date = Date()) -> [Event] {
+        guard step != nil else { return [] }
+        lay(to: seconds(at: now))
+        return [next(from: seconds(at: now))]
+    }
 
     private mutating func next(from seconds: Double) -> Event {
         stepIndex += 1

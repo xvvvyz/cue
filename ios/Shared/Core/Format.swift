@@ -94,6 +94,15 @@ enum Format {
     /// "8:42/mi"
     static func rate(_ secondsPerMeter: Double?, imperial: Bool) -> String { amount(pace(secondsPerMeter, imperial: imperial), "/\(unit(imperial))") }
 
+    /// "7.4", as a treadmill says it.
+    static func belt(_ kmh: Double, imperial: Bool) -> String { String(format: "%.1f", kmh * 1000 / unitMeters(imperial)) }
+    static func beltUnit(_ imperial: Bool) -> String { imperial ? "mph" : "km/h" }
+
+    /// "7.4mph · 1%"
+    static func belt(_ belt: Belt, imperial: Bool) -> String {
+        "\(amount(self.belt(belt.speed, imperial: imperial), beltUnit(imperial))) · \(number(belt.incline))%"
+    }
+
     /// How many of the unit there are in a kilogram.
     static func perKilo(_ imperial: Bool) -> Double { imperial ? 2.2046226 : 1 }
 

@@ -27,6 +27,8 @@ struct HealthLog: Codable, Equatable {
         var hr: Double?
         var kcal: Double?
         var climb: Double?
+        /// It was indoors.
+        var treadmill: Bool?
     }
     /// Anything but a run. What was lifted in it Health does not know.
     struct Workout: Codable, Equatable {

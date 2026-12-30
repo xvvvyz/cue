@@ -493,6 +493,33 @@ struct LiftDetail: Codable, Equatable {
     }
 }
 
+/// What a treadmill is set to, in km/h and percent.
+struct Belt: Codable, Equatable {
+    /// What it is for. The parts of a run with the same one change together.
+    var of: String
+    var speed: Double
+    var incline: Double
+
+    /// Metres a second.
+    var pace: Double { speed / 3.6 }
+    func isSet(like other: Belt?) -> Bool { other?.speed == speed && other?.incline == incline }
+
+    /// One press of the button, which is a tenth in the unit it counts in, or half a percent.
+    func faster(_ by: Double, imperial: Bool) -> Belt {
+        let unit = Format.unitMeters(imperial) / 1000
+        return Belt(of: of, speed: min(25, max(0.5, ((speed / unit * 10).rounded() + by) / 10)) * unit, incline: incline)
+    }
+    func steeper(_ by: Double) -> Belt { Belt(of: of, speed: speed, incline: min(15, max(0, incline + by / 2))) }
+}
+
+/// For how long it was set to that.
+struct Lap: Codable, Equatable {
+    var of: String
+    var speed: Double
+    var incline: Double
+    var seconds: Double
+}
+
 struct RunDetail: Codable, Equatable {
     struct Step: Codable, Equatable {
         var kind: String
@@ -500,10 +527,20 @@ struct RunDetail: Codable, Equatable {
         var seconds: Double?
         var meters: Double?
         var cue: String
+        /// For when it is run on a treadmill.
+        var belt: Belt?
+
+        /// Seconds it takes, where that is known before.
+        var time: Double? { seconds ?? belt.flatMap { b in meters.map { $0 / b.pace } } }
     }
     var run: String
     var meters: Double
     var steps: [Step]
+    /// They run on one these days.
+    var treadmill: Bool?
+
+    /// Every part says what to set a treadmill to.
+    var hasBelt: Bool { !steps.isEmpty && steps.allSatisfy { ($0.belt?.speed ?? 0) > 0 } }
 }
 
 struct StretchDetail: Codable, Equatable {

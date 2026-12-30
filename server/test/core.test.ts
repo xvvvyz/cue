@@ -2772,3 +2772,105 @@ describe('spanish', () => {
     expect(pantry().find((s) => s.name === 'Chili')?.location).toBe('freezer');
   });
 });
+
+describe('a treadmill', async () => {
+  const { askBelt, beltFor, beltNote, wasMade } = await import('../src/belt.ts');
+  const { easyRun, intervals } = await import('../src/races.ts');
+  type D = ReturnType<typeof easyRun>;
+  const zone = 'America/Los_Angeles', noon = (day: string) => Date.parse(`${day}T12:00:00-08:00`);
+  const TODAY = '2026-12-22', p = { ...person, units: 'metric' as const };
+  const easy = () => easyRun('easy', 'Easy', 5000), hard = () => intervals('metric', 360, { reps: 4, seconds: 180, between: 120 });
+  const plan = (d: D, pace = 360, who = p) => beltFor(who, workoutsSince(''), pace, TODAY)(d, null);
+  const belt = (d: D, kind: string) => d.steps.find((s) => s.kind === kind)!.belt!;
+  /** Runs what is planned, as it is or with something changed on the way. */
+  const run = (day: string, d: D, change: (l: { of: string; speed: number; incline: number; seconds: number }) => object = () => ({}), more = {}) => {
+    const laps = d.steps.map((s) => ({ ...s.belt!, seconds: s.seconds ?? (s.meters! / s.belt!.speed) * 3.6 })).map((l) => ({ ...l, ...change(l) }));
+    putTask({ id: `${day}:run`, day, minute: 700, until: 1300, minutes: 30, kind: 'run', title: 'Run', note: '', detail: d, status: 'todo', doneAt: null, pinned: false });
+    act({ id: `r${day}`, at: noon(day), op: 'done', task: `${day}:run`, run: { startedAt: noon(day), endedAt: noon(day) + 1_800_000, meters: 5000, seconds: 1800, points: [], treadmill: true, laps, ...more } as never });
+  };
+  beforeEach(() => {
+    db.exec('DELETE FROM kv; DELETE FROM tasks; DELETE FROM workouts; DELETE FROM applied');
+    set('tz', zone); set('profile', p);
+    setSystemTime(new Date(noon(TODAY)));
+  });
+  afterEach(() => { clock(); });
+
+  test('it starts from the easy pace, and is only planned for once they run on one', () => {
+    const first = plan(easy());
+    expect(belt(first, 'steady')).toEqual({ of: 'easy', speed: 10, incline: 1 });
+    expect(first.treadmill).toBeUndefined();
+    expect(beltNote(first, 'metric')).toBeNull();
+    // Read off the screen of one, so that is how fast they run.
+    act({ id: 'a', at: noon('2026-12-20'), op: 'run', run: { startedAt: noon('2026-12-20'), endedAt: noon('2026-12-20') + 1_600_000, meters: 5000, seconds: 1500, points: [], treadmill: true } });
+    const next = plan(easy());
+    expect(next.treadmill).toBe(true);
+    expect(belt(next, 'steady').speed).toBe(12);
+    expect(beltNote(next, 'metric')).toBe('12 km/h');
+    expect(beltNote(beltFor({ ...p, units: 'imperial' }, workoutsSince(''), 360, TODAY)(easy(), null), 'imperial')).toBe('7.5 mph');
+  });
+  test('easy running goes up after three as planned, unless the heart says it was not easy', () => {
+    const go = (more = {}) => { for (const day of ['2026-12-16', '2026-12-18']) run(day, plan(easy())); expect(belt(plan(easy()), 'steady').speed).toBe(10); run('2026-12-20', plan(easy()), undefined, more); return belt(plan(easy()), 'steady').speed; };
+    expect(go()).toBe(10.2);
+    db.exec('DELETE FROM workouts; DELETE FROM applied; DELETE FROM tasks');
+    expect(go({ hr: 185 })).toBe(10);
+  });
+  test('turned down on the way, it goes on from there', () => {
+    run('2026-12-20', plan(easy()), () => ({ speed: 9.4 }));
+    expect(workoutsSince('')[0]!.data.made).toBe(false);
+    expect(belt(plan(easy()), 'steady').speed).toBe(9.4);
+  });
+  test('hard runs take turns: faster, then steeper', () => {
+    run('2026-12-14', plan(hard()));
+    const hills = plan(hard());
+    expect(belt(hills, 'hard')).toEqual({ of: 'hill', speed: 10, incline: 4 });
+    expect(hills.steps[1]).toMatchObject({ label: 'Hill 1 of 4', seconds: 180 });
+    expect(beltNote(hills, 'metric')).toBe('4% incline');
+    run('2026-12-17', hills);
+    const fast = plan(hard());
+    // 11.8 was done, so a little more.
+    expect(belt(fast, 'hard')).toEqual({ of: 'hard', speed: 12, incline: 1 });
+    // Cut short: the same again when its turn comes.
+    run('2026-12-20', fast, (l) => (l.of === 'hard' ? { seconds: 90 } : {}));
+    run('2026-12-21', plan(hard()));
+    expect(belt(plan(hard()), 'hard')).toMatchObject({ of: 'hard', speed: 12 });
+  });
+  test('one after the other in the same plan', () => {
+    run('2026-12-20', plan(hard()));
+    const next = beltFor(p, workoutsSince(''), 360, TODAY);
+    expect([1, 2, 3, 4].map(() => belt(next(hard(), null), 'hard')).map((b) => [b.of, b.speed, b.incline])).toEqual([['hill', 10, 4], ['hard', 12, 1], ['hill', 10, 4.5], ['hard', 12.2, 1]]);
+  });
+  test('a deleted run takes its step back', () => {
+    run('2026-12-20', plan(easy()), () => ({ speed: 11 }));
+    expect(belt(plan(easy()), 'steady').speed).toBe(11);
+    act({ id: 'd', at: noon(TODAY), op: 'drop', key: 'r2026-12-20' });
+    expect(belt(plan(easy()), 'steady').speed).toBe(10);
+  });
+  test('weeks off make it slower', () => {
+    run('2026-12-01', plan(easy()));
+    expect(belt(plan(easy()), 'steady').speed).toBe(9);
+  });
+  test('told in words, until a run says otherwise', () => {
+    apply([{ op: 'belt', on: true, easy: 9, hard: null, hill: 400 } as never]);
+    const d = plan(easy());
+    expect([d.treadmill, belt(d, 'steady').speed]).toEqual([true, 9]);
+    setSystemTime(new Date(noon(TODAY) + 7_200_000));
+    run(TODAY, d, () => ({ speed: 9.6 }));
+    expect(belt(plan(easy()), 'steady').speed).toBe(9.6);
+    setSystemTime(new Date(noon(TODAY) + 9_200_000));
+    askBelt({ on: false });
+    expect(plan(easy()).treadmill).toBeUndefined();
+  });
+  test('nonsense from a phone is left out', () => {
+    run('2026-12-20', plan(easy()), () => ({ speed: 400 }));
+    expect(workoutsSince('')[0]!.data.laps).toBeUndefined();
+    expect(wasMade([], plan(easy()))).toBe(false);
+    expect(wasMade([], null)).toBe(true);
+  });
+  test('the day says how fast', () => {
+    set('profile', { ...p, liftsPerWeek: 0, runsPerWeek: 7 }); set('program', defaultProgram('kg'));
+    act({ id: 'a', at: noon('2026-12-21'), op: 'run', run: { startedAt: noon('2026-12-21'), endedAt: noon('2026-12-21') + 1_600_000, meters: 5000, seconds: 1500, points: [], treadmill: true } });
+    const runs = tasksBetween(TODAY, '2026-12-28').filter((t) => t.kind === 'run');
+    expect(runs.length).toBeGreaterThan(3);
+    for (const t of runs) { expect(t.note).toMatch(/ · about .* · [\d.]+( km\/h|% incline)/); expect(t.detail).toMatchObject({ treadmill: true }); }
+  });
+});

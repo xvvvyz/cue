@@ -838,3 +838,37 @@ private struct Almanac { let day: String, latitude: Double, longitude: Double, z
     let slept = [list[0], task("sleep", "sleep", "2026-12-22", 1415, .done), list[2]]
     #expect(slept.focus(at: late)?.task.id == "up" && slept.open.map(\.id) == ["up"])
 }
+
+@Test func followsATreadmill() {
+    let easy = Belt(of: "easy", speed: 9, incline: 1), hard = Belt(of: "hard", speed: 12.6, incline: 1), walk = Belt(of: "walk", speed: 5.4, incline: 1)
+    func step(_ kind: String, _ s: Double?, _ m: Double? = nil, _ belt: Belt) -> RunDetail.Step { .init(kind: kind, label: kind, seconds: s, meters: m, cue: "", belt: belt) }
+    let start = Date(timeIntervalSince1970: 1_000_000)
+    let parts = [step("warm", 60, nil, easy), step("hard", 40, nil, hard), step("easy", 40, nil, walk), step("hard", 40, nil, hard)]
+    var r = RunRecorder(steps: parts, splitMeters: 1000, onBelt: true, now: start)
+    #expect(r.ahead(from: start).map(\.at) == [start + 60, start + 100, start + 140, start + 180])
+    #expect(r.advance(at: start + 49).isEmpty && r.advance(at: start + 50.5) == [.soon(1)] && r.advance(at: start + 52).isEmpty)
+    #expect(r.advance(at: start + 60) == [.step(1)] && r.meters == 150)
+    // A little slower than planned, and so is the next one of the sort.
+    r.set(Belt(of: "hard", speed: 10.8, incline: 1), now: start + 80)
+    #expect(r.steps[3].belt?.speed == 10.8 && r.steps[2].belt == walk)
+    // Asleep through all of the rest.
+    #expect(r.advance(at: start + 300) == [.stepsDone])
+    #expect(r.laps?.map(\.seconds) == [60, 20, 20, 40, 40])
+    #expect(abs(r.meters - (150 + 70 + 60 + 60 + 120)) < 0.01)
+
+    // By the distance: a kilometre at 9 km/h, with a break that does not count.
+    r = RunRecorder(steps: [step("steady", nil, 1000, easy)], splitMeters: 1000, half: .meters(500), onBelt: true, now: start)
+    #expect(r.ahead(from: start).map(\.event) == [.halfway, .stepsDone] && r.ahead(from: start).map(\.at) == [start + 200, start + 400])
+    #expect(r.advance(at: start + 100).isEmpty)
+    r.pause(now: start + 100); r.resume(now: start + 160)
+    #expect(r.advance(at: start + 260) == [.halfway] && r.advance(at: start + 459).isEmpty && r.advance(at: start + 460) == [.stepsDone])
+    #expect(r.meters == 1000)
+}
+
+@Test func treadmillsCountInTenths() {
+    let b = Belt(of: "easy", speed: 7.4 * 1.609344, incline: 1)
+    #expect(Format.belt(b, imperial: true) == "7.4mph · 1%" && Format.belt(b.faster(1, imperial: true), imperial: true) == "7.5mph · 1%")
+    #expect(Format.belt(b.steeper(1), imperial: true) == "7.4mph · 1.5%" && b.steeper(-9).incline == 0)
+    let d = RunDetail(run: "easy", meters: 4023, steps: [.init(kind: "steady", label: "Easy", seconds: nil, meters: 4023, cue: "", belt: b)], treadmill: true)
+    #expect(d.lines(imperial: true).map(\.amount) == ["2.5mi · 7.4mph · 1%"] && d.lines(imperial: true, onBelt: false).map(\.amount) == ["2.5mi"])
+}

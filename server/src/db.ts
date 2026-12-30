@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { BeltAsk } from './belt.ts';
 import type { Cycle } from './cycle.ts';
 import type { DayHealth, Detail, Food, LiftGoal, Location, Plan, Profile, Program, Race, RunType, Task, Trip, Tweak } from './types.ts';
 import type { Lang } from './words.ts';
@@ -85,6 +86,8 @@ type KV = {
   home: string;
   /** Minutes the body was behind the clock on the day the time zone changed. */
   lag: { minutes: number; day: string };
+  /** What they said about running on a treadmill. */
+  belt: BeltAsk;
   /** Their periods, for those who track them. */
   cycle: Cycle;
   /** How long planning took last time, in seconds. */

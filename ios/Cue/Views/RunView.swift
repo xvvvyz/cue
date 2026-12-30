@@ -31,7 +31,10 @@ struct RunView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: tracker.haptic)
-        .onAppear { tracker.warmUp(imperial: imperial) }
+        .onAppear {
+            if tracker.recorder == nil { onTreadmill = detail?.treadmill == true }
+            tracker.warmUp(imperial: imperial)
+        }
         // It is looked at from a stride away, and is not in a pocket.
         .staysOn(tracker.isOnTreadmill)
         .over($timed) { timed in TreadmillView(task: planned, timed: timed) { tracker.stop(); dismiss() } }
@@ -70,8 +73,9 @@ struct RunView: View {
             Spacer()
             Prose(task?.title ?? String(localized: "Run")).display()
             if let detail {
-                if detail.steps.count > 1 {
-                    ItemList(items: detail.lines(imperial: imperial), isRuled: true).padding(.horizontal, 16).padding(.vertical, 2).card().padding(.top, 20)
+                if detail.steps.count > 1 || (onTreadmill && detail.hasBelt) {
+                    if !detail.cue.isEmpty { Prose(detail.cue).underTitle() }
+                    ItemList(items: detail.lines(imperial: imperial, onBelt: onTreadmill), isRuled: true).padding(.horizontal, 16).padding(.vertical, 2).card().padding(.top, 20)
                 } else {
                     // The title has said what it is, so this is only how far and how.
                     Prose(Format.sentences([detail.length(imperial: imperial), detail.cue])).underTitle()
@@ -98,6 +102,7 @@ struct RunView: View {
 
     private var advice: LocalizedStringResource {
         switch signal {
+        case nil where detail?.hasBelt == true: "If you run at another speed, set it here too."
         case nil: "Add the treadmill’s numbers when you finish."
         case .denied: "Cue needs your location to measure a run."
         case .vague: "Cue needs your precise location to measure a run."
@@ -113,7 +118,7 @@ struct RunView: View {
         let isPaused = r.state == .paused
         return VStack(alignment: .leading, spacing: 0) {
             if tracker.isOnTreadmill {
-                BeltView(recorder: r, now: now, title: tracker.name, expected: planned.map { Double($0.minutes * 60) }, imperial: imperial)
+                BeltView(recorder: r, now: now, title: tracker.name, expected: planned.map { Double($0.minutes * 60) }, imperial: imperial) { tracker.set($0) }
             } else {
                 if r.steps.count > 1 { coach(r, now) }
                 Spacer()
@@ -190,8 +195,10 @@ struct RunView: View {
     private func finish() {
         if tracker.isOnTreadmill, let recorder = tracker.recorder {
             // Its screen has the last word, also about a run that was over before this was started.
-            let seconds = recorder.seconds(at: .now).rounded()
-            timed = Timed(from: recorder.startedAt, to: .now, seconds: seconds < 30 ? nil : seconds)
+            let laps = recorder.laps ?? []
+            // Without the time that they took to come here after it was over.
+            let seconds = (recorder.step == nil && !laps.isEmpty ? laps.reduce(0) { $0 + $1.seconds } : recorder.seconds(at: .now)).rounded()
+            timed = Timed(from: recorder.startedAt, to: .now, seconds: seconds < 30 ? nil : seconds, meters: recorder.meters, laps: laps)
             return
         }
         // Too short to be one, which they should know before it is gone.

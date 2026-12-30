@@ -3,6 +3,7 @@ import { age, bedtime, keepsSabbath, readiness, SHARE, targetsOn, type Readiness
 import { AHEAD, dayShape, LONG, isAtWork, lastLift, nextDeload, trainingWeek } from './day.ts';
 import { addMacros, amount, capThawed, dished, eatFrom, feeds, gramsOf, isChilled, isFish, isFrozen, isNeverFrozen, isRaw, isSoldFrozen, itemsOf, keepsFor, listed, lotsOf, macrosOf, mass, portionKey, portionsOf, recipeOfPortion, shopList, shopping, some, usedBy, usedIn, type Need } from './kitchen.ts';
 import { momentOf, now, today as dayNow } from './now.ts';
+import { beltFor, beltNote, beltSeconds } from './belt.ts';
 import { SLOTS } from './plan.ts';
 import { clamp } from './numbers.ts';
 import { ahead as racesAhead, around, buildRun, raceDetail, raceOn, weekFor } from './races.ts';
@@ -25,6 +26,7 @@ function runName(d: Pick<RunDetail, 'run' | 'steps'>) {
   if (d.steps[1]?.label === step.brisk) return run.walk;
   if (d.steps[0]?.label === step.walk) return run.first;
   if (d.run !== 'quality') return run[d.run];
+  if (d.steps.some((s) => s.belt?.of === 'hill')) return run.hills;
   return d.steps[0]?.kind === 'steady' ? run.strides : d.steps.some((s) => s.label.startsWith(step.racePace)) ? run.atRacePace : run.intervals;
 }
 
@@ -149,6 +151,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, took, missed }: 
     return { lift, why };
   };
   let begun = firstRuns(p, workouts);
+  const onBelt = beltFor(p, workouts, pace, today, begun !== null);
   /** Told at the start to whoever has to take it easy. */
   const careful = (d: RunDetail): RunDetail => (p.limits?.gentle ? { ...d, steps: d.steps.map((s, i) => (i ? s : { ...s, cue: sayRun.careful })) } : d);
   const runOn = (day: string, run: RunType, race: Race | null): RunDetail => {
@@ -171,10 +174,10 @@ function addTraining({ p, today, last, drafts, shapes, settled, took, missed }: 
     const eased = !!tired && session.run === 'quality';
     const run = eased ? 'easy' : session.run;
     const race = run === 'race' ? raceOn(day) : null;
-    const detail = run && !did(day, 'run') ? runOn(day, run, race) : null;
+    const detail = run && !did(day, 'run') ? onBelt(runOn(day, run, race), toward(day)?.race ?? null) : null;
     // The day keeps its shape once they have trained.
     const liftTime = lifting ? liftMinutes(lifting.lift) : took(`${day}:lift`);
-    const runTime = detail ? runMinutes(detail, pace) : took(`${day}:run`);
+    const runTime = detail ? runMinutes(detail, pace, detail.treadmill ? beltSeconds(detail) : undefined) : took(`${day}:run`);
     // Tonight is set by when tomorrow starts.
     const next = personOn(p, addDays(day, 1));
     const bed = day === today ? bedtime(next, health, today) : bedtime(next);
@@ -201,7 +204,7 @@ function addTraining({ p, today, last, drafts, shapes, settled, took, missed }: 
       drafts.get(day)!.push({
         id: `${day}:run`, minute: shape.train + (runsFirst ? 0 : liftTime), until: bed - 60, minutes: runTime, kind: 'run', title: race?.name ?? runName(detail),
         detail,
-        note: eased ? sayRun.eased(tired!) : [distance(detail.meters, p.units, race ? 2 : 1), race ? sayRun.startsAt(clock(race.start)) : say.aboutToo(duration(runTime)), p.limits?.eatFirst && sayRun.sugar, (!lifting || runsFirst) && snack, weeks && sayRun.togo(weeks)].filter(Boolean).join(' · '),
+        note: eased ? sayRun.eased(tired!) : [distance(detail.meters, p.units, race ? 2 : 1), race ? sayRun.startsAt(clock(race.start)) : say.aboutToo(duration(runTime)), beltNote(detail, p.units), p.limits?.eatFirst && sayRun.sugar, (!lifting || runsFirst) && snack, weeks && sayRun.togo(weeks)].filter(Boolean).join(' · '),
       });
     }
   }

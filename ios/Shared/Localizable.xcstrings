@@ -929,6 +929,46 @@
         }
       }
     },
+    "%@ miles an hour" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ millas por hora"
+          }
+        }
+      }
+    },
+    "%@ kilometers an hour" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kilómetros por hora"
+          }
+        }
+      }
+    },
+    "%@, incline %@%%" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, inclinación %2$@%%"
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de %2$@"
+          }
+        }
+      }
+    },
     "A day counts when you train, or do most of your plan. One miss a week is fine, and so are sick days and trips." : {
       "localizations" : {
         "es" : {
@@ -2459,6 +2499,16 @@
         }
       }
     },
+    "Faster" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más rápido"
+          }
+        }
+      }
+    },
     "Fastest 10K yet" : {
       "localizations" : {
         "es" : {
@@ -2675,6 +2725,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Primer lado"
+          }
+        }
+      }
+    },
+    "Flatter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos inclinación"
           }
         }
       }
@@ -3269,6 +3329,16 @@
         }
       }
     },
+    "If you run at another speed, set it here too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si corres a otra velocidad, ponla aquí también."
+          }
+        }
+      }
+    },
     "If your watch has some, let Cue read them. Tap your picture in Health, then Apps, then Cue." : {
       "localizations" : {
         "es" : {
@@ -3305,6 +3375,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En %@"
+          }
+        }
+      }
+    },
+    "In %lld seconds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En %lld segundos"
           }
         }
       }
@@ -3365,6 +3445,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inclinación"
+          }
+        }
+      }
+    },
+    "incline" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inclinación"
           }
         }
       }
@@ -5606,6 +5696,16 @@
         }
       }
     },
+    "Slower" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más lento"
+          }
+        }
+      }
+    },
     "Snack" : {
       "localizations" : {
         "es" : {
@@ -5842,6 +5942,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantenerme igual"
+          }
+        }
+      }
+    },
+    "Steeper" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más inclinación"
           }
         }
       }

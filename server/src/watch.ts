@@ -17,10 +17,10 @@ function logSleep(day: string, bedAt: number, wokeAt: number) {
   }
 }
 
-type WatchRun = { id: string; startedAt: number; endedAt: number; meters: number; seconds: number; hr?: number; kcal?: number; climb?: number };
+type WatchRun = { id: string; startedAt: number; endedAt: number; meters: number; seconds: number; hr?: number; kcal?: number; climb?: number; /** Indoors. */ treadmill?: boolean };
 
 /** A run recorded on the watch completes the day's run. Once: taken back, it stays back. */
-export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, climb }: WatchRun) {
+export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, climb, treadmill }: WatchRun) {
   if (!(endedAt > startedAt + 5 * 60_000)) return;
   const day = dayOf(startedAt);
   // Recorded by Cue too, or by two apps.
@@ -28,7 +28,7 @@ export function logRun({ id, startedAt, endedAt, meters, seconds, hr, kcal, clim
   if (knownRun(day, { startedAt, endedAt, seconds, hr, kcal }) || !isNew) return;
   const task = taskById(`${day}:run`)?.task;
   const type = task?.detail.type === 'run' ? task.detail.run : 'easy';
-  putWorkout({ id, day, kind: 'run', name: task?.title ?? words().run.any, startedAt, endedAt, data: { startedAt, endedAt, meters, seconds, points: [], run: type, hr, kcal, climb } });
+  putWorkout({ id, day, kind: 'run', name: task?.title ?? words().run.any, startedAt, endedAt, data: { startedAt, endedAt, meters, seconds, points: [], run: type, hr, kcal, climb, ...(treadmill && { treadmill }) } });
   if (task?.status === 'todo') { putTask({ ...task, status: 'done', doneAt: endedAt }); setUndo(task.id, { workout: id }); }
 }
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { act, weigh } from './actions.ts';
 import { ask, type Image } from './ai.ts';
 import { targetsOn } from './body.ts';
+import { askBelt } from './belt.ts';
 import { describeCycle, hear } from './cycle.ts';
 import { db, get, pantry, putTask, reply, set, setUndo, taskById, tasksBetween } from './db.ts';
 import { describeKitchen, describePerson } from './describe.ts';
@@ -55,6 +56,7 @@ const OP = {
     obj({ op: { const: 'cancelRace' }, race: { ...str, description: 'Its id.' } }),
     obj({ op: { const: 'liftGoal' }, ...LIFT_GOAL, weight: { ...num, description: 'In the unit of the program. 0 drops the goal.' } }),
     obj({ op: { const: 'run' }, meters: num, seconds: num, day: { ...str, description: 'YYYY-MM-DD' }, treadmill: bool, incline: maybe(num), hr: { ...maybe(num), description: 'Average heart rate.' }, kcal: maybe(num) }),
+    obj({ op: { const: 'belt' }, on: { ...maybe(bool), description: 'Whether they run on a treadmill from now on.' }, easy: { ...maybe(num), description: 'Speed of easy running, in km/h.' }, hard: { ...maybe(num), description: 'Speed of hard intervals, in km/h.' }, hill: { ...maybe(num), description: 'Incline of hill repeats, in percent.' } }),
     obj({ op: { const: 'rest' }, until: { ...maybe(str), description: 'Last day without training, YYYY-MM-DD, or null to start again.' } }),
     obj({ op: { const: 'period' }, what: { ...pick('started', 'ended', 'rough'), description: 'rough is cramps, or feeling bad with it, today.' }, day: { ...str, description: 'YYYY-MM-DD. For ended, the first day without bleeding.' } }),
     obj({ op: { const: 'remember' }, note: str }),
@@ -76,6 +78,7 @@ type Op =
   | ({ op: 'race'; race: string | null } & Omit<Race, 'id'>) | { op: 'cancelRace'; race: string }
   | { op: 'liftGoal'; name: string; weight: number; reps: number }
   | { op: 'run'; meters: number; seconds: number; day: string; treadmill: boolean; incline: number | null; hr: number | null; kcal: number | null }
+  | ({ op: 'belt' } & Parameters<typeof askBelt>[0])
   | { op: 'period'; what: 'started' | 'ended' | 'rough'; day: string }
   | { op: 'rest'; until: string | null } | { op: 'remember' | 'forget'; note: string } | { op: 'replan'; why: string } | { op: 'receipt' };
 
@@ -96,6 +99,7 @@ const SYSTEM = `You run someone's health app. The app already plans their meals,
 - Going away, or already there: "trip". It moves their meals to things they can order there, fits lifting to the gym there and holds the shopping until they are back, so no "replan" and no "rest". If they do not say when they are back, assume three nights and say so. Changed dates: "trip" again with the new ones; home early means back is today. Called off: "cancelTrip". Moved for good: the profile's zip.
 - A race to train for, or a change to one: "race", with everything about it. It builds their running up to that day and eases off before it. Called off: "cancelRace". A weight they want to lift one day: "liftGoal", and leave the program as it is. What they want from training or for their body: the profile's goal and aim.
 - They ran, or show the screen of a treadmill: "run", with what it says. Work out what is missing from the pace or speed. It takes the place of the run planned that day, so no "done".
+- They run on a treadmill now, or outside again, or want it faster, slower or steeper: "belt", with null for what stays. It goes up by itself after runs that went as planned.
 - Training on another day than planned: "move", with the day. The days around it follow by themselves. Workouts keep the program's order: the first one still to do is always the next, so say that one's name.
 - Their period started or ended, or a rough day with it: "period". A rough day makes today’s training lighter by itself. Several periods they list: one "period" for each.
 - They want a lighter week, or feel run down but not ill: "deload".
@@ -249,6 +253,7 @@ function carryOut(o: Op): string | null {
     case 'cancelRace': dropRace(o.race); break;
     case 'liftGoal': putLiftGoal(o); break;
     case 'run': ran(o); break;
+    case 'belt': askBelt(o); break;
     case 'period': hear(o.what, o.day); break;
     case 'rest': rest(o.until); break;
     case 'remember': change({ notes: [...p.notes.filter((n) => n !== o.note), o.note].slice(-40) }); break;
