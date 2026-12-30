@@ -2800,13 +2800,16 @@ describe('a treadmill', async () => {
     expect(belt(first, 'steady')).toEqual({ of: 'easy', speed: 10, incline: 1 });
     expect(first.treadmill).toBeUndefined();
     expect(beltNote(first, 'metric')).toBeNull();
-    // Read off the screen of one, so that is how fast they run.
+    // Read off the screen of one. Nobody had told them how fast, so easy is slower than that.
     act({ id: 'a', at: noon('2026-12-20'), op: 'run', run: { startedAt: noon('2026-12-20'), endedAt: noon('2026-12-20') + 1_600_000, meters: 5000, seconds: 1500, points: [], treadmill: true } });
     const next = plan(easy());
     expect(next.treadmill).toBe(true);
-    expect(belt(next, 'steady').speed).toBe(12);
-    expect(beltNote(next, 'metric')).toBe('12 km/h');
-    expect(beltNote(beltFor({ ...p, units: 'imperial' }, workoutsSince(''), 360, TODAY)(easy(), null), 'imperial')).toBe('7.5 mph');
+    expect(belt(next, 'steady').speed).toBe(10.6);
+    expect(beltNote(next, 'metric')).toBe('10.6 km/h');
+    expect(beltNote(beltFor({ ...p, units: 'imperial' }, workoutsSince(''), 360, TODAY)(easy(), null), 'imperial')).toBe('6.6 mph');
+    // Once the plan says how fast, what they run is taken as it is.
+    run('2026-12-21', next, undefined, { laps: undefined, meters: 5300, seconds: 1800 });
+    expect(belt(plan(easy()), 'steady').speed).toBe(10.6);
   });
   test('easy running goes up after three as planned, unless the heart says it was not easy', () => {
     const go = (more = {}) => { for (const day of ['2026-12-16', '2026-12-18']) run(day, plan(easy())); expect(belt(plan(easy()), 'steady').speed).toBe(10); run('2026-12-20', plan(easy()), undefined, more); return belt(plan(easy()), 'steady').speed; };

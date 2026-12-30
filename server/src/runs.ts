@@ -72,7 +72,9 @@ export function saveRun(id: string, raw: RunResult, task: Task | null) {
     }
   }
   const type: RunType = planned?.detail.type === 'run' ? planned.detail.run : 'easy';
-  putWorkout({ id, day, kind: 'run', name: planned?.title ?? nameOf(run), startedAt: run.startedAt, endedAt: run.endedAt, data: { ...run, run: type, ...(run.laps && { made: wasMade(run.laps, planned?.detail.type === 'run' ? planned.detail : null) }) } });
+  // They had a speed to go by, so what they ran is what suits them.
+  const told = planned?.detail.type === 'run' && planned.detail.treadmill;
+  putWorkout({ id, day, kind: 'run', name: planned?.title ?? nameOf(run), startedAt: run.startedAt, endedAt: run.endedAt, data: { ...run, run: type, ...(told && { told }), ...(run.laps && { made: wasMade(run.laps, planned?.detail.type === 'run' ? planned.detail : null) }) } });
 }
 
 /** The task a run completed, if any. */
