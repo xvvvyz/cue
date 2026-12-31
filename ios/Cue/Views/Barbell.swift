@@ -43,13 +43,19 @@ struct Barbell: View {
             // Narrower when there are many. The bar shows on both sides of them.
             let width = min(plateWidth, 52, (geo.size.width - 92) / CGFloat(max(1, plates.count)) - 3)
             ZStack {
-                bar
-                HStack(spacing: 3) {
-                    // The collar the first plate rests against.
-                    Capsule().fill(steel).frame(width: 8, height: 32)
-                    ForEach(Array(plates.enumerated()), id: \.offset) { _, p in
-                        plate(Plate(weight: p, unit: unit), width).transition(.move(edge: .trailing).combined(with: .opacity))
+                // Nothing to draw with nothing on it. It keeps its room, for the weight over it to stay where it is.
+                if plates.isEmpty { Text("Empty bar").foregroundStyle(.quiet).frame(maxHeight: .infinity, alignment: .top).transition(.opacity) } else {
+                    ZStack {
+                        bar
+                        HStack(spacing: 3) {
+                            // The collar the first plate rests against.
+                            Capsule().fill(steel).frame(width: 8, height: 32)
+                            ForEach(Array(plates.enumerated()), id: \.offset) { _, p in
+                                plate(Plate(weight: p, unit: unit), width).transition(.move(edge: .trailing).combined(with: .opacity))
+                            }
+                        }
                     }
+                    .transition(.opacity)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)

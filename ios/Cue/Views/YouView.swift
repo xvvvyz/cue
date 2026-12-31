@@ -70,14 +70,15 @@ struct YouView: View {
                 bar("Carbs", eaten.carbs, targets.carbs)
                 bar("Fat", eaten.fat, targets.fat)
             }
-            if let line = recovery(store.snapshot?.health) { Prose(line).foregroundStyle(.quiet) }
+            if let line = recovery { Prose(line).foregroundStyle(.quiet) }
         }
         .padding(.vertical, 6)
     }
 
-    /// "Slept 7h 21m · 5,210 steps · Well recovered."
-    private func recovery(_ health: Health?) -> String? {
-        let parts = [health?.sleepMinutes.map { String(localized: "Slept \(Format.duration($0))") }, health?.steps.map { String(localized: "\(Int($0).formatted()) steps") }, health?.readiness?.line].compactMap(\.self)
+    /// "5,210 steps · Well recovered.", with how long they slept only while there is no row for that yet.
+    private var recovery: String? {
+        let health = store.snapshot?.health, hasSleep = (store.snapshot?.trends?.sleep.count ?? 0) > 1
+        let parts = [hasSleep ? nil : health?.sleepMinutes.map { String(localized: "Slept \(Format.duration($0))") }, health?.steps.map { String(localized: "\(Int($0).formatted()) steps") }, health?.readiness?.line].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -121,12 +122,32 @@ struct YouView: View {
                     NavigationLink { RunningView() } label: { TrendRow(name: String(localized: "Running this week"), value: Format.length(t.run.last?.value ?? 0, imperial: imperial, places: 1), points: t.run, isBars: true) }
                 }
                 let unit = store.snapshot?.program?.unit ?? "lb"
-                ForEach(lifts) { lift in
-                    NavigationLink { TrendView(name: lift.name, points: lift.points) { Format.amount($0, unit) } } label: {
-                        TrendRow(name: lift.name, value: Format.amount(lift.points.last!.value, unit), points: lift.points)
-                    }
-                }
+                if lifts.count > 1 {
+                    let all = lifts.together
+                    NavigationLink { LiftsView(lifts: lifts, unit: unit) } label: { TrendRow(name: String(localized: "All lifts"), value: Format.amount(all.last!.value, unit), points: all) }
+                } else { ForEach(lifts) { LiftTrend(lift: $0, unit: unit) } }
             }
+        }
+    }
+}
+
+/// Each lift by itself.
+private struct LiftsView: View {
+    let lifts: [Trends.Lift]
+    let unit: String
+
+    var body: some View {
+        CardList { Section { ForEach(lifts) { LiftTrend(lift: $0, unit: unit) } } }.navigationTitle("Lifting")
+    }
+}
+
+private struct LiftTrend: View {
+    let lift: Trends.Lift
+    let unit: String
+
+    var body: some View {
+        NavigationLink { TrendView(name: lift.name, points: lift.points) { Format.amount($0, unit) } } label: {
+            TrendRow(name: lift.name, value: Format.amount(lift.points.last!.value, unit), points: lift.points)
         }
     }
 }

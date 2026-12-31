@@ -67,7 +67,7 @@ struct NowView: View {
                         if isScrolled, old.ticked != new.ticked { position.scrollTo(y: max(0, scrolled.y + new.height - old.height)) }
                     }
                 VStack(alignment: .leading, spacing: 30) {
-                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: { sheet = .task($0) }, done: done) }
+                    ForEach(store.tasks.filter { $0.day >= store.now.day }.byDay) { DayCard(day: $0, open: { sheet = .task($0) }, done: done, folds: $0.id == store.now.day, above: store.focus?.task.id) }
                 }
                 .padding(.horizontal, .margin)
                 .padding(.bottom, 24)
@@ -143,10 +143,7 @@ struct NowView: View {
                 .accessibilityLabel(Format.count(days, "1 day on plan", "\(days) days on plan"))
             }
             Button { sheet = .you } label: {
-                ring
-                    .frame(width: 24, height: 24)
-                    .padding(10)
-                    .contentShape(.circle)
+                Image(systemName: "person.fill").font(.system(size: 17)).frame(width: 44, height: 44).contentShape(.circle)
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .circle)
@@ -154,13 +151,6 @@ struct NowView: View {
         }
         .padding(.horizontal, .margin)
         .padding(.top, 4)
-    }
-
-    /// Today's calories, or how much of the day is done for someone who has no food in it.
-    private var ring: DayRing {
-        if let target = store.snapshot?.targets?.kcal { return DayRing(share: target > 0 ? store.eaten.kcal / target : 0) }
-        let today = store.tasks.filter { $0.day == store.now.day }
-        return DayRing(share: today.isEmpty ? 0 : Double(today.count { $0.status == .done }) / Double(today.count))
     }
 
     private func bar(_ shown: Focus?) -> some View {

@@ -11,6 +11,7 @@ struct TaskSheet: View {
     @State private var topic: Topic?
     /// Where they are about to run, if not where the plan has it.
     @State private var onTreadmill: Bool?
+    @AppStorage(Item.byWeightKey) private var byWeight = true
 
     var body: some View {
         page
@@ -69,7 +70,11 @@ struct TaskSheet: View {
 
     @ViewBuilder
     private func parts(_ title: LocalizedStringResource = "Ingredients", items: [Item], steps: [String]) -> some View {
-        if !items.isEmpty { SheetSection(title) { ItemList(items: items, isRuled: true).padding(.vertical, 2) } }
+        if !items.isEmpty {
+            SheetSection(title, turn: items.contains(where: \.hasBoth) ? (byWeight ? "Show cups" : "Show grams", { withAnimation(.smooth) { byWeight.toggle() } }) : nil) {
+                ItemList(items: items.map { $0.shown(byWeight: byWeight) }, isRuled: true).padding(.vertical, 2)
+            }
+        }
         if !steps.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 if !items.isEmpty { Heading("Steps") }

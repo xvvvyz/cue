@@ -887,3 +887,17 @@ private struct Almanac { let day: String, latitude: Double, longitude: Double, z
     #expect(abs(new.meters - 3840) < 0.01 && new.isTweaked && new.untweaked.steps == d.steps && !new.untweaked.isTweaked)
     #expect(!new.tweaked("hard", Tweak(seconds: 180, speed: 10.8, incline: 1)).isTweaked)
 }
+
+@Test func amountsAreOneOfTheTwo() {
+    let rice = Item(name: "Rice", amount: "1⅔ cups · 235 g"), oil = Item(name: "Oil", amount: "1¼ tsp")
+    #expect(rice.hasBoth && rice.shown(byWeight: true).amount == "235 g" && rice.shown(byWeight: false).amount == "1⅔ cups")
+    #expect(!oil.hasBoth && oil.shown(byWeight: true) == oil)
+}
+
+@Test func liftsAddUp() {
+    func lift(_ name: String, _ points: [(String, Double)]) -> Trends.Lift { .init(name: name, weight: 0, points: points.map { Point(day: $0.0, value: $0.1) }) }
+    let lifts = [lift("Squat", [("2026-01-01", 100), ("2026-01-05", 110)]), lift("Row", [("2026-01-03", 60), ("2026-01-05", 65)])]
+    // Not before there is something of both.
+    #expect(lifts.together == [Point(day: "2026-01-03", value: 160), Point(day: "2026-01-05", value: 175)])
+    #expect([Trends.Lift]().together.isEmpty)
+}

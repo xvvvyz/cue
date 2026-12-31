@@ -98,8 +98,6 @@ struct LiftView: View {
                         look = .init(entry: i, isWarmup: isWarmup, set: set)
                     } showRecord: {
                         opened = record(i)
-                    } showForm: {
-                        form = $0
                     }
                     .tag(i)
                 }
@@ -133,6 +131,7 @@ struct LiftView: View {
     private var menu: some View {
         let e = session.entries[session.current]
         return Menu {
+            if let shown = Shown(e.plan.name, equipment: e.plan.equipment) { Button("Check form", systemImage: "figure.strengthtraining.traditional") { form = shown } }
             if e.isWarming { Button("Skip the warm-up", systemImage: "forward.end") { change { $0.skipWarmup() } } }
             if e.weight > 0, !e.isDone, !e.plan.timed {
                 Button("10% lighter", systemImage: "minus.circle") { change { $0.ease($0.current) } }
@@ -261,7 +260,6 @@ private struct ExercisePage: View {
     let skipWarmup: () -> Void
     let lookAt: (Bool, Int) -> Void
     let showRecord: () -> Void
-    let showForm: (Shown) -> Void
 
     private var isBarbell: Bool { entry.plan.equipment == "barbell" }
     private var unit: String { rack.unit }
@@ -285,7 +283,7 @@ private struct ExercisePage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MoveTitle(name: entry.plan.name, symbol: "figure.strengthtraining.traditional", shown: Shown(entry.plan.name, equipment: entry.plan.equipment), show: showForm).padding(.top, 22)
+            Prose(entry.plan.name).display().padding(.top, 22)
             Prose(line).underTitle().contentTransition(.opacity)
             Spacer(minLength: 12)
             if entry.weight > 0 || entry.plan.hasWeight {

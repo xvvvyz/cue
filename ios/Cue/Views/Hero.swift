@@ -7,6 +7,7 @@ struct Hero: View {
     let isLooking: Bool
     let open: (CueTask) -> Void
     @Environment(Store.self) private var store
+    @AppStorage(Item.byWeightKey) private var byWeight = true
 
     var body: some View {
         Group {
@@ -38,7 +39,7 @@ struct Hero: View {
 
     private func content(_ focus: Focus) -> some View {
         let task = focus.task
-        let lines = task.isSession ? [] : task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance
+        let lines = task.isSession ? [] : task.kind == "sleep" && task.day == store.now.day ? store.recap : task.glance.map { $0.shown(byWeight: byWeight) }
         // One more line is shown rather than saying there is one more.
         let count = lines.count > 5 ? 4 : lines.count
         let figures = task.isSession ? [] : task.figures(imperial: store.isImperial)

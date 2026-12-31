@@ -939,6 +939,16 @@
         }
       }
     },
+    "%lld done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld listos"
+          }
+        }
+      }
+    },
     "A day counts when you train, or do most of your plan. One miss a week is fine, and so are sick days and trips." : {
       "localizations" : {
         "es" : {
@@ -1105,6 +1115,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todo listo"
+          }
+        }
+      }
+    },
+    "All lifts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las pesas"
           }
         }
       }
@@ -5582,6 +5602,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Día de compras"
+          }
+        }
+      }
+    },
+    "Show cups" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver en tazas"
+          }
+        }
+      }
+    },
+    "Show grams" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver en gramos"
+          }
+        }
+      }
+    },
+    "Shows all of the day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra todo el día"
+          }
+        }
+      }
+    },
+    "Shows only what is left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra solo lo que falta"
           }
         }
       }

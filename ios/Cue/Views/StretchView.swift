@@ -43,7 +43,7 @@ struct StretchView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             VStack(alignment: .leading, spacing: 0) {
-                MoveTitle(name: holds[part.hold].name, symbol: "figure.flexibility", shown: Shown(holds[part.hold].name, isMirrored: part.side == 1)) { form = $0 }
+                MoveTitle(name: holds[part.hold].name, shown: Shown(holds[part.hold].name, isMirrored: part.side == 1)) { form = $0 }
                 Prose(holds[part.hold].cue).underTitle()
             }
             .padding(.top, 22)

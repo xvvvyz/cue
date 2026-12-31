@@ -23,14 +23,13 @@ struct Shown: Identifiable {
 /// The name of what is being done, with a way to see how beside it.
 struct MoveTitle: View {
     let name: String
-    let symbol: String
     let shown: Shown?
     let show: (Shown) -> Void
 
     var body: some View {
         HStack(alignment: .firstLine, spacing: 14) {
             Prose(name).display().isFirstLine(28, .title).frame(maxWidth: .infinity, alignment: .leading)
-            if let shown { RoundButton(symbol: symbol, label: "Check form", size: 44, symbolSize: 20) { show(shown) }.padding(.vertical, -8) }
+            if let shown { RoundButton(symbol: "figure.flexibility", label: "Check form", size: 44, symbolSize: 20) { show(shown) }.padding(.vertical, -8) }
         }
     }
 }

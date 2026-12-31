@@ -141,19 +141,3 @@ private struct NewsCard: View {
         } completion: { dismiss() }
     }
 }
-
-/// How far along the day is, as a ring that closes.
-struct DayRing: View {
-    let share: Double
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(.primary.opacity(0.14), lineWidth: 4.5)
-            Circle()
-                .trim(from: 0, to: min(1, share))
-                .stroke(.tint, style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.smooth(duration: 0.8), value: share)
-        }
-    }
-}

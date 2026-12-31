@@ -15,29 +15,64 @@ struct DayCard: View {
     let open: (CueTask) -> Void
     /// Or takes that back. Nil where it is too late to change anything.
     let done: ((CueTask) -> Void)?
+    /// Begins with what is left: what is done, and what is on the card over it, show when asked for.
+    var folds = false
+    /// What is on that card.
+    var above: String?
     @Environment(Store.self) private var store
+    @State private var isOpen = false
+    /// Ticked here a moment ago. They stay until no more are, so that nothing moves under the finger.
+    @State private var lingering: Set<String> = []
+
+    private var shown: [CueTask] {
+        guard folds, !isOpen else { return day.tasks }
+        return day.tasks.filter { $0.status == .todo && $0.id != above || lingering.contains($0.id) }
+    }
 
     var body: some View {
+        let shown = shown
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(Format.day(day.id, today: store.now.day)).font(.strong)
                 Spacer()
-                if day.id <= store.now.day {
-                    let done = day.tasks.count { $0.status == .done }
-                    Text("\(done) of \(day.tasks.count)")
-                        .monospacedDigit().foregroundStyle(.quiet).rolls(done)
-                        .accessibilityLabel("\(done) of \(day.tasks.count) done")
-                }
+                if day.id <= store.now.day { count }
             }
             .padding(.horizontal, 8)
-            VStack(spacing: 0) {
-                ForEach(day.tasks) { task in
-                    TaskRow(task: task, isFirst: task.id == day.tasks.first?.id, open: { open(task) }, toggle: done.map { done in { done(task) } })
+            if !shown.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(shown) { task in
+                        TaskRow(task: task, isFirst: task.id == shown.first?.id, open: { open(task) }, toggle: done.map { done in { if folds { lingering.insert(task.id) }; done(task) } })
+                    }
                 }
+                .card()
             }
-            .card()
         }
         .geometryGroup()
+        .task(id: lingering) {
+            guard !lingering.isEmpty, (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
+            withAnimation(.smooth) { lingering = [] }
+        }
+    }
+
+    @ViewBuilder
+    private var count: some View {
+        let done = day.tasks.count { $0.status == .done }
+        Group {
+            if folds {
+                Button { withAnimation(.smooth) { isOpen.toggle() } } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(done) done").rolls(done)
+                        Image(systemName: "chevron.down").font(.footnote.weight(.medium)).rotationEffect(.degrees(isOpen ? 180 : 0))
+                    }
+                    .padding(12).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(-12)
+                .accessibilityHint(isOpen ? "Shows only what is left" : "Shows all of the day")
+            } else { Text("\(done) of \(day.tasks.count)").rolls(done) }
+        }
+        .monospacedDigit().foregroundStyle(.quiet)
+        .accessibilityLabel("\(done) of \(day.tasks.count) done")
     }
 }
 

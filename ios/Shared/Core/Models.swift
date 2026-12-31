@@ -210,6 +210,16 @@ struct Trends: Codable, Equatable {
     var lifts: [Lift]
 }
 
+extension [Trends.Lift] {
+    /// All of them added up, as each was by then, from the day there is something of every one.
+    var together: [Point] {
+        let from = compactMap { $0.points.first?.day }.max() ?? ""
+        return Set(flatMap { $0.points.map(\.day) }).filter { $0 >= from }.sorted().map { day in
+            Point(day: day, value: reduce(0) { $0 + ($1.points.last { $0.day <= day }?.value ?? 0) })
+        }
+    }
+}
+
 struct PlanInfo: Codable, Equatable {
     struct Store: Codable, Equatable {
         var name: String
@@ -385,6 +395,15 @@ struct Program: Codable, Equatable {
 struct Item: Codable, Equatable, Hashable {
     var name: String
     var amount: String
+
+    /// Where it is kept which of the two they want.
+    static let byWeightKey = "byWeight"
+    /// "1⅔ cups · 235 g" as one of the two: as it is measured in a kitchen, or what that weighs.
+    func shown(byWeight: Bool) -> Item {
+        guard let gap = amount.range(of: " · ", options: .backwards) else { return self }
+        return Item(name: name, amount: String(byWeight ? amount[gap.upperBound...] : amount[..<gap.lowerBound]))
+    }
+    var hasBoth: Bool { shown(byWeight: true) != shown(byWeight: false) }
 }
 
 struct MealDetail: Codable, Equatable {

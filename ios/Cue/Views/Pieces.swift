@@ -5,18 +5,30 @@ import SwiftUI
 
 /// A heading with its rows on a card.
 struct SheetSection<Content: View>: View {
+    /// Another way to see what is on it, across from the heading.
+    typealias Turn = (name: LocalizedStringResource, action: () -> Void)
+
     let title: String
+    let turn: Turn?
     @ViewBuilder let content: Content
 
-    init(_ title: LocalizedStringResource, @ViewBuilder content: () -> Content) { self.init(String(localized: title), content: content) }
-    @_disfavoredOverload init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringResource, turn: Turn? = nil, @ViewBuilder content: () -> Content) { self.init(String(localized: title), turn: turn, content: content) }
+    @_disfavoredOverload init(_ title: String, turn: Turn? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.turn = turn
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Heading(title)
+            HStack(alignment: .firstTextBaseline) {
+                Heading(title)
+                if let turn {
+                    Spacer()
+                    Button(action: turn.action) { Text(turn.name).contentTransition(.opacity).padding(12).contentShape(.rect) }
+                        .buttonStyle(.plain).foregroundStyle(.tint).padding(-12).padding(.horizontal, 8)
+                }
+            }
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,7 +140,7 @@ struct ItemRow: View {
 
     @ViewBuilder
     private func amount(_ isLarge: Bool) -> some View {
-        // "5×5  225lb", "2 slices · 70g": the second is what it comes to, in line with those of the other rows.
+        // "5×5  225lb", "3mi · 9:30/mi": the second is what it comes to, in line with those of the other rows.
         if let gap = item.amount.range(of: "  ") ?? item.amount.range(of: " · ", options: .backwards) {
             HStack(alignment: .firstTextBaseline, spacing: isLarge ? 14 : 10) {
                 Text(glued(item.amount[..<gap.lowerBound])).monospacedDigit().foregroundStyle(.quiet)
