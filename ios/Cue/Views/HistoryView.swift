@@ -108,12 +108,12 @@ struct HistoryView: View {
 
     private func row(_ w: Workouts.Entry, _ lift: LiftItem?) -> some View {
         // The most telling number, besides how long it took.
-        let much = lift.flatMap { $0.moved > 0 ? Format.amount($0.amount.value, $0.unit) : nil } ?? w.meters.flatMap { $0 > 0 ? Format.length($0, imperial: store.isImperial, places: 1) : nil }
+        let much = lift.flatMap { $0.moved > 0 ? $0.amount.value : nil } ?? w.meters.flatMap { $0 > 0 ? Format.length($0, imperial: store.isImperial, places: 1) : nil }
         let line = [Format.day(w.day, today: store.now.day), much, lift?.deload == true ? String(localized: "Deload") : nil].compactMap(\.self)
         return HStack(spacing: 14) {
             Label { Named(w.name, line.joined(separator: " · ")) } icon: { Image(systemName: w.symbol).foregroundStyle(.quiet) }
             Spacer()
-            Text(Format.duration(w.seconds / 60)).figure()
+            Text(measured: Format.duration(w.seconds / 60)).figure()
         }
         .accessibilityElement(children: .combine)
     }

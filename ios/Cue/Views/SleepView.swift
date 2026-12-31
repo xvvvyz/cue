@@ -67,7 +67,7 @@ struct SleepView: View {
         .chartXSelection(value: $picked)
         .chartXScale(domain: span)
         .chartXAxis { daysAxis }
-        .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(); AxisValueLabel { if let h = v.as(Double.self) { Text("\(Format.number(h))h").font(.subheadline).monospacedDigit() } } } }
+        .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(); AxisValueLabel { if let h = v.as(Double.self) { Text("\(Format.number(h))h").font(.footnote).monospacedDigit() } } } }
         .accessibilityLabel("Sleep each night")
     }
 
@@ -88,7 +88,7 @@ struct SleepView: View {
         .chartYAxis {
             AxisMarks(values: Array(stride(from: (first / step).rounded(.up) * step, through: last, by: step)).map { -$0 }) { v in
                 AxisGridLine()
-                AxisValueLabel { if let m = v.as(Double.self) { Text(clock(-m)).font(.subheadline).monospacedDigit() } }
+                AxisValueLabel { if let m = v.as(Double.self) { Text(clock(-m)).font(.footnote).monospacedDigit() } }
             }
         }
         .accessibilityLabel("When you slept")
@@ -97,10 +97,10 @@ struct SleepView: View {
     @AxisContentBuilder
     private var daysAxis: some AxisContent {
         if days == 7 {
-            AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true).font(.subheadline) }
+            AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true).font(.footnote) }
         } else {
             // None so near the end that there is no room for it.
-            AxisMarks(values: (0..<4).compactMap { Calendar.current.date(byAdding: .day, value: $0 * (days == 30 ? 7 : 21), to: span.lowerBound) }) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.subheadline) }
+            AxisMarks(values: (0..<4).compactMap { Calendar.current.date(byAdding: .day, value: $0 * (days == 30 ? 7 : 21), to: span.lowerBound) }) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.footnote) }
         }
     }
 

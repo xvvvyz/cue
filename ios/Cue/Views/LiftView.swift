@@ -167,7 +167,7 @@ struct LiftView: View {
                 if let ends = session.hold?.ends ?? session.restEnds, ends > context.date {
                     HStack(spacing: 14) {
                         Image(systemName: "timer").foregroundStyle(.tint)
-                        Text(Format.timer(ends.timeIntervalSince(context.date).rounded(.up))).numeral(34, .semibold).contentTransition(.numericText(countsDown: true))
+                        Text(Format.timer(ends.timeIntervalSince(context.date).rounded(.up))).numeral(.semibold).contentTransition(.numericText(countsDown: true))
                         Spacer()
                         if session.hold != nil {
                             Text("Hold")
@@ -292,8 +292,8 @@ private struct ExercisePage: View {
                 HStack(spacing: 8) {
                     if canAdjust { RoundButton(symbol: "minus", label: "Less weight", size: 50) { withAnimation(.snappy) { adjust(false) } } }
                     HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: unit, 5)) {
-                        Text(Format.number(loaded)).numeral(92, .semibold).contentTransition(.numericText(value: loaded))
-                        Text(unit).font(.system(.body, design: .rounded, weight: .medium))
+                        Text(Format.number(loaded)).far().contentTransition(.numericText(value: loaded))
+                        Text(unit).numeral()
                     }
                     .frame(maxWidth: .infinity)
                     if canAdjust { RoundButton(symbol: "plus", label: "More weight", size: 50) { withAnimation(.snappy) { adjust(true) } } }
@@ -461,7 +461,8 @@ private struct LiftSummary: View {
     var body: some View {
         Summary(title: report.title, done: done) {
             VStack(alignment: .leading, spacing: 0) {
-                Amount(Int(!isCounted ? 0 : report.moved > 0 ? report.moved : Double(report.reps)).formatted(), report.moved > 0 ? "\(report.unit) lifted" : "reps")
+                let count = Int(!isCounted ? 0 : report.moved > 0 ? report.moved : Double(report.reps)).formatted()
+                Amount(report.moved > 0 ? Format.amount(count, report.unit) : count, report.moved > 0 ? "lifted" : "reps")
                 Divider().padding(.vertical, 14)
                 Figures([(Format.duration(report.seconds / 60), "Time"), ("\(report.sets)", "Sets"), ("\(report.reps)", "Reps")])
             }
@@ -475,7 +476,7 @@ private struct LiftSummary: View {
                         Named(row.name, [row.sets, row.gain ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
                         if row.gain != nil { RecordMark() }
                         Spacer()
-                        if row.weight > 0 { Text(Format.amount(row.weight, report.unit)).figure() }
+                        if row.weight > 0 { Text(measured: Format.amount(row.weight, report.unit)).figure() }
                     }
                     .padding(.vertical, 12)
                     .accessibilityElement(children: .combine)

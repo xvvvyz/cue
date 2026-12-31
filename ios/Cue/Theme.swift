@@ -18,14 +18,12 @@ extension Store {
 /// What a group of rows sits on: lighter than what is behind it, by day and by night.
 struct CardFill: View {
     @Environment(\.colorScheme) private var scheme
-    var body: some View { scheme == .dark ? Color.white.opacity(0.11) : Color.white.opacity(0.84) }
+    var body: some View { Color.white.opacity(scheme == .dark ? 0.11 : 1) }
 }
 
 extension View {
     /// What is on it moves along with it, all at once.
-    func card(_ radius: CGFloat = 26) -> some View {
-        background { CardFill().clipShape(.rect(cornerRadius: radius)) }.geometryGroup()
-    }
+    func card() -> some View { background { CardFill().clipShape(.rect(cornerRadius: .cardRadius)) }.geometryGroup() }
 
     /// Around what a sheet holds, clear of its grabber.
     func sheetMargins(bottom: CGFloat = 0) -> some View { padding(EdgeInsets(top: 34, leading: .margin, bottom: bottom, trailing: .margin)) }
@@ -34,10 +32,13 @@ extension View {
     func opens(at height: CGFloat) -> some View { modifier(Opening(height: height)) }
 
     /// The buttons along the bottom, level with each other on every page.
-    func atFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, 8) }
+    func atFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, .foot) }
+
+    /// Clear of those buttons, on any page.
+    func overFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, .foot + .button + 12) }
 
     /// The note over them, about the button it is nearest to: why to press it, or what comes after.
-    func overButton() -> some View { font(.subheadline).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.bottom, 12) }
+    func overButton() -> some View { multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.bottom, 12) }
 
     /// What every sheet has: a handle to pull it down by, and the same light as the page beneath, so
     /// it is part of the app and not a grey panel over it. Only a form has buttons to close it too.
@@ -99,16 +100,16 @@ private struct RunsOut: ViewModifier {
 
 // MARK: - Type
 
-// Three sizes: 34 for the one thing a page is about, 17 to read, 15 for what supports it.
-// A page with a number to read from arm's length has that instead of the 15.
+// Four sizes: 28 for the one thing a page is about, 17 to read, 13 for a caption over or under something, and 76 for a number
+// to read from arm's length. What is on one line is of one size: weight and colour tell its parts apart.
 
 /// The large one. It follows the text size the phone is set to, up to where a title would stop fitting.
 private struct Display: ViewModifier {
-    @ScaledMetric(relativeTo: .largeTitle) private var scaled: CGFloat = 34
+    @ScaledMetric(relativeTo: .title) private var scaled: CGFloat = 28
 
     func body(content: Content) -> some View {
-        let size = min(scaled, 48)
-        content.font(.system(size: size, weight: .semibold)).tracking(-size * 0.014).lineHeight(.multiple(factor: 1.06)).textRenderer(Tails(room: size * 0.3))
+        let size = min(scaled, 42)
+        content.font(.system(size: size, weight: .semibold)).tracking(-size * 0.018).lineHeight(.multiple(factor: 1.06)).textRenderer(Tails(room: size * 0.3))
     }
 }
 
@@ -122,30 +123,33 @@ private struct Tails: TextRenderer {
     }
 }
 
-/// Numbers read from arm's length: weights, clocks, distance.
+/// Numbers by themselves.
 private struct Numeral: ViewModifier {
     @ScaledMetric private var size: CGFloat
     let weight: Font.Weight
+    let isClock: Bool
 
-    init(_ size: CGFloat, _ weight: Font.Weight) {
+    init(_ size: CGFloat, _ weight: Font.Weight, _ isClock: Bool) {
         _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
         self.weight = weight
+        self.isClock = isClock
     }
 
     func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: weight, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
+        content.font(isClock ? .system(size: size, weight: weight).monospacedDigit() : .system(size: size, weight: weight)).tracking(-size * 0.02).lineLimit(1).minimumScaleFactor(0.4)
     }
 }
 
 extension View {
     func display() -> some View { modifier(Display()) }
     /// The line below a title. Further from it than the title's own lines are from each other.
-    func underTitle() -> some View { padding(.top, 9) }
-    /// The small line above one, as far from its letters as the line below.
-    func overTitle() -> some View { font(.subheadline.weight(.medium)).padding(.bottom, 2) }
-    func numeral(_ size: CGFloat, _ weight: Font.Weight = .medium) -> some View { modifier(Numeral(size, weight)) }
+    func underTitle() -> some View { padding(.top, 5) }
+    /// A number as large as a title. `isClock` where it runs, so that it stays as wide as it is.
+    func numeral(_ weight: Font.Weight = .medium, isClock: Bool = true) -> some View { modifier(Numeral(28, weight, isClock)) }
+    /// One read from arm's length: a weight, a clock, how far it is.
+    func far() -> some View { modifier(Numeral(76, .semibold, true)) }
     /// A number among words: what a row or a column comes to.
-    func figure() -> some View { font(.system(.body, design: .rounded, weight: .semibold)).monospacedDigit() }
+    func figure() -> some View { font(.body.weight(.semibold)).monospacedDigit() }
 
     /// A number that rolls over to the next one, along with whatever else is moving or by itself.
     func rolls(_ value: some Equatable, countsDown: Bool = false) -> some View {
@@ -153,7 +157,28 @@ extension View {
     }
 }
 
+extension Text {
+    /// An amount as it is on a card: its numbers stand out, and what they count is as large but quiet. One without numbers is as it is.
+    init(measured text: String) {
+        var all = AttributedString(), isUnit = false, hasNumber = false, isAside = false
+        for c in text {
+            // What is said in brackets only supports the rest.
+            if c == "(" { isAside = true }
+            if c.isNumber { (isUnit, hasNumber) = (false, true) } else if hasNumber, c.isLetter || c == "%" || c == "/" { isUnit = true }
+            var part = AttributedString(String(c))
+            if isAside || isUnit { part.swiftUI.font = .body; part.swiftUI.foregroundColor = .quiet }
+            all += part
+        }
+        self.init(all)
+    }
+}
+
 extension CGFloat {
+    static let cardRadius: CGFloat = 24
+    /// How high a button at the foot of a page is, and how far it is from the edge.
+    static let button: CGFloat = 56
+    static let foot: CGFloat = 8
+
     /// From the side of the screen to the cards, titles and buttons of every page and sheet: that of a list, which is wider on a large phone.
     @MainActor static let margin: CGFloat = {
         let screen = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first?.screen
@@ -166,18 +191,21 @@ extension CGFloat {
 extension ShapeStyle where Self == Color {
     /// What supports the main line, on a card. Straight on the sky, everything is `primary`: there, size and weight tell lines apart.
     /// More of it at night, when what is behind it is never as dark as paper is light.
-    static var quiet: Color { .ink(day: 0.64, night: 0.76) }
+    static var quiet: Color { .ink(day: 0.62, night: 0.7) }
 }
 
 extension Color {
+    static let navy = Color(red: 0.06, green: 0.10, blue: 0.19)
+    /// What words are written in.
+    static let ink = ink(day: 1, night: 1)
     static func ink(day: Double, night: Double) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: night) : UIColor(white: 0, alpha: day) })
+        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: night) : UIColor(.navy.opacity(day)) })
     }
 }
 
 extension View {
     /// What `primary`, `secondary` and `tertiary` are on this page: one colour, let through less each time.
-    func inked() -> some View { foregroundStyle(Color.primary, Color.quiet, Color.ink(day: 0.32, night: 0.45)) }
+    func inked() -> some View { foregroundStyle(Color.ink, Color.quiet, Color.ink(day: 0.32, night: 0.45)) }
 }
 
 // The pieces below take words as `Text` does: written in the code they are looked up in the catalog,
@@ -201,7 +229,7 @@ struct Footnote: View {
 
     init(_ text: LocalizedStringResource) { self.text = text }
 
-    var body: some View { Prose(text).font(.subheadline).foregroundStyle(.primary) }
+    var body: some View { Prose(text).font(.footnote).foregroundStyle(.primary) }
 }
 
 extension View {
@@ -260,7 +288,7 @@ struct StepNumber: View {
     init(_ number: Int) { self.number = number }
 
     var body: some View {
-        Text("\(number)").font(.system(.subheadline, design: .rounded, weight: .semibold)).monospacedDigit().foregroundStyle(.tint)
+        Text("\(number)").font(.strong).monospacedDigit().foregroundStyle(.tint)
             .frame(width: 28, height: 28).background(.tint.opacity(0.13), in: .circle)
     }
 }
@@ -312,7 +340,7 @@ struct BarSymbol: View {
 
     init(_ name: String) { self.name = name }
 
-    var body: some View { Image(systemName: name).foregroundStyle(store.sky.isDark ? .white : .black) }
+    var body: some View { Image(systemName: name).foregroundStyle(store.sky.isDark ? .white : .navy) }
 }
 
 // MARK: - Rows
@@ -369,7 +397,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .minimumScaleFactor(0.8)
             .foregroundStyle(isSolid ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: .infinity, minHeight: .button)
             .contentShape(.capsule)
             .modifier(Solid(isSolid: isSolid, isDestructive: isDestructive))
             .opacity(isEnabled ? 1 : 0.4)
@@ -409,20 +437,30 @@ struct CardButtonStyle: ButtonStyle {
 struct RoundButton: View {
     let symbol: String
     let label: LocalizedStringResource
-    var size: CGFloat = 56
+    var size: CGFloat = .button
     var symbolSize: CGFloat?
+    var isBusy = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: symbolSize ?? size * 0.34, weight: .regular))
+                .turning(isBusy)
                 .frame(width: size, height: size)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
         .accessibilityLabel(Text(label))
+    }
+}
+
+extension View {
+    /// A wheel in place of a symbol, in the room it had, so that nothing beside it moves.
+    func turning(_ isBusy: Bool) -> some View {
+        opacity(isBusy ? 0 : 1).scaleEffect(isBusy ? 0.6 : 1)
+            .overlay { if isBusy { ProgressView().controlSize(.small).tint(Color.ink).transition(.scale(scale: 0.6).combined(with: .opacity)) } }
     }
 }
 

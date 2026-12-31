@@ -81,7 +81,7 @@ struct RewardsView: View {
                 Button { opened = medal } label: {
                     VStack(spacing: 8) {
                         MedalView(medal: medal, size: 84)
-                        Text(medal.label ?? medal.name).font(.subheadline.weight(.regular)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(medal.day == nil ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
+                        Text(medal.label ?? medal.name).font(.footnote).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(medal.day == nil ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
                     }
                     .frame(maxWidth: .infinity).contentShape(.rect)
                 }
@@ -129,7 +129,7 @@ private struct DayDot: View {
                 }
             }
             .frame(width: 32, height: 32)
-            Text(date, format: .dateTime.weekday(.narrow)).font(.subheadline.weight(day.day == store.now.day ? .semibold : .regular)).foregroundStyle(day.day == store.now.day ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
+            Text(date, format: .dateTime.weekday(.narrow)).font(.footnote.weight(day.day == store.now.day ? .semibold : .regular)).foregroundStyle(day.day == store.now.day ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
         }
         .accessibilityElement()
         .accessibilityLabel(date.formatted(.dateTime.weekday(.wide)))

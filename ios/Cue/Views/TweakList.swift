@@ -20,14 +20,15 @@ struct SessionParts: View {
         case .stretch(let d):
             if isGlance { rule }
             TweakList(task: task, isGlance: isGlance, isChanged: d.isTweaked, parts: d.holds, name: \.name) { hold in
-                ItemRow(item: Item(name: hold.name, amount: hold.sides ? String(localized: "\(hold.seconds)s each side") : "\(hold.seconds)s"))
+                ItemRow(item: Item(name: hold.name, amount: (hold.sides ? String(localized: "each side") + "  " : "") + "\(hold.seconds)s"))
             } form: { hold, save in
                 HoldForm(hold: hold, isLast: d.holds.count == 1, save: save)
             }
         case .run(let d):
             let imperial = store.isImperial, figures = task.figures(imperial: imperial), isWhole = d.parts.count == 1 && !figures.isEmpty
             VStack(alignment: .leading, spacing: 0) {
-                if !isWhole, !figures.isEmpty { Figures(figures).padding(.vertical, 5) }
+                if isGlance, !figures.isEmpty { rule }
+                if !isWhole, !figures.isEmpty { Figures(figures).padding(.top, 5).padding(.bottom, isGlance ? 0 : 5) }
                 if !isWhole, isGlance || !figures.isEmpty { rule }
                 // A race is as long as it is.
                 TweakList(task: task, isGlance: isGlance || d.run == "race", isChanged: d.isTweaked, parts: d.parts, name: \.kind) { part in
@@ -36,9 +37,8 @@ struct SessionParts: View {
                 } form: { part, save in
                     PartForm(part: part, isOnBelt: d.isOnBelt, imperial: imperial, save: save)
                 }
-                if !d.cue.isEmpty { Prose(d.cue).foregroundStyle(.quiet).padding(.vertical, 5) }
+                if !d.cue.isEmpty { Prose(d.cue).foregroundStyle(.quiet).padding(.top, 10).padding(.bottom, 5) }
             }
-            .padding(.top, isGlance && !figures.isEmpty ? 13 : 0)
         default: EmptyView()
         }
     }
@@ -77,7 +77,7 @@ private struct TweakList<Part, Row: View, Form: View>: View {
                 }
             }
             if isOpen, isChanged {
-                Button { tweak(nil, nil) } label: { Text("Undo changes").font(.subheadline.weight(.medium)).foregroundStyle(.tint).padding(.vertical, 8).contentShape(.rect) }
+                Button { tweak(nil, nil) } label: { Text("Undo changes").font(.strong).foregroundStyle(.tint).padding(.vertical, 8).contentShape(.rect) }
                     .buttonStyle(.plain)
             }
         }

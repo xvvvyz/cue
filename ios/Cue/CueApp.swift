@@ -8,8 +8,8 @@ struct CueApp: App {
 
     init() {
         // The titles of pages, as the app sets its own.
-        UINavigationBar.appearance().titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .medium))]
-        UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 34, weight: .semibold), maximumPointSize: 48)]
+        UINavigationBar.appearance().titleTextAttributes = [.foregroundColor: UIColor(Color.ink), .font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .medium))]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.foregroundColor: UIColor(Color.ink), .font: UIFontMetrics(forTextStyle: .title1).scaledFont(for: .systemFont(ofSize: 28, weight: .semibold), maximumPointSize: 42)]
         Notifications.shared.setUp()
         AppleHealth.shared.watch()
         DoneIntent.collect = { await Store.shared.collect() }

@@ -40,6 +40,11 @@ final class Store {
     var isAsking = false
     /// A task to open, from a widget, or "say" for the box to say something in.
     var opening: String?
+    /// What was being said to Cue and not sent, by what it is about. The words also outlive the app.
+    var drafts = (Files.read([String: String].self, draftsFile) ?? [:]).mapValues { Draft(text: $0) } {
+        didSet { Files.write(drafts.mapValues(\.text), Self.draftsFile) }
+    }
+    private static let draftsFile = "drafts.json"
     /// The kitchen, as photographed during setup. Kept here so a failed try does not lose them.
     var kitchen = Attachments()
     /// Their lifting program, as photos or files, likewise.
@@ -50,8 +55,6 @@ final class Store {
     private var outbox: [Action] = []
     @ObservationIgnored private var board: Board?
     @ObservationIgnored private var flushing: Task<Void, Never>?
-    /// News that is not to be shown again, until the server has forgotten it as well.
-    private var dismissed: String?
     @ObservationIgnored private var justDidTimer: Task<Void, Never>?
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var lingering: (Task<Void, Never>, UIBackgroundTaskIdentifier)?
@@ -64,6 +67,7 @@ final class Store {
         self.demo = demo
         if !isPaired { Self.forget() }
         snapshot = Files.read(Snapshot.self, "snapshot.json")
+        answer = snapshot?.news.map { Answer(news: $0) }
         outbox = Files.read([Action].self, "outbox.json") ?? []
         rebuild()
         lookForMedals()
@@ -231,8 +235,9 @@ final class Store {
     private func adopt(_ new: Snapshot?, isHistory: Bool = false) {
         guard let new else { return }
         isOffline = false
-        if new.news?.id != dismissed { dismissed = nil }
         withAnimation(.smooth) {
+            // Once only, so that what was swiped away stays away. Where they are now is where they asked, or the nearest to it.
+            if new.news?.id != snapshot?.news?.id { answer = new.news.map { Answer(news: $0, sheet: hearing.last) } }
             snapshot = new
             rebuild()
         }
@@ -284,14 +289,29 @@ final class Store {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    /// What Claude has to say, until it is swiped away.
-    var news: News? { snapshot?.news.flatMap { $0.id == dismissed ? nil : $0 } }
+    /// What Claude has to say, in one place only: the sheet it was asked in, or the page of the day.
+    struct Answer {
+        let news: News
+        var sheet: UUID?
+    }
+
+    /// The last one, until it is swiped away.
+    private(set) var answer: Answer?
+    /// The open sheets that show answers, the one in front last.
+    @ObservationIgnored private var hearing: [UUID] = []
 
     /// Gone here at once, whatever the connection is like.
-    func dismissNews() {
-        guard let id = news?.id else { return }
-        dismissed = id
+    func dismissAnswer() {
+        answer = nil
         Task { _ = await send("dismiss", [String: String]()) }
+    }
+
+    func hear(_ sheet: UUID) { hearing.append(sheet) }
+
+    /// What it said has been read by the time it is closed.
+    func stopHearing(_ sheet: UUID) {
+        hearing.removeAll { $0 == sheet }
+        if answer?.sheet == sheet { dismissAnswer() }
     }
 
     // MARK: Asking the server for something
@@ -420,11 +440,13 @@ final class Store {
         isPaired = false
         isOffline = false
         snapshot = nil
+        answer = nil
         outbox = []
         newMedals = []
         justDid = nil
         kitchen = Attachments()
         program = Attachments()
+        drafts = [:]
         Self.forget()
         underWay = nil
         rebuild()
@@ -432,7 +454,7 @@ final class Store {
 
     /// Nothing from one server belongs on the next.
     private static func forget() {
-        for file in ["snapshot.json", "outbox.json", Lifting.file, seenFile, demoFile] + Kept.allCases.map(\.file) { Files.delete(file) }
+        for file in ["snapshot.json", "outbox.json", Lifting.file, seenFile, demoFile, draftsFile] + Kept.allCases.map(\.file) { Files.delete(file) }
         for key in ["setup", Voice.key, SetupView.agreed, AppleHealth.filled, AppleHealth.cycle] { UserDefaults.standard.removeObject(forKey: key) }
         Notifications.schedule([])
     }

@@ -105,7 +105,7 @@ struct AttachmentStrip: View {
                     Text(file.name).font(.body.weight(.regular)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
                     Button { withAnimation(.smooth) { attached.files.removeAll { $0.id == file.id } } } label: {
-                        Image(systemName: "xmark").font(.subheadline.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect)
+                        Image(systemName: "xmark").font(.footnote.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Remove \(file.name)")

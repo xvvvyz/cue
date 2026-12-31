@@ -31,9 +31,9 @@ struct Hero: View {
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
-            .card(30)
-            .clipShape(.rect(cornerRadius: 30))
-            .contentShape(.rect(cornerRadius: 30))
+            .clipShape(.rect(cornerRadius: .cardRadius))
+            .card()
+            .contentShape(.rect(cornerRadius: .cardRadius))
     }
 
     private func content(_ focus: Focus) -> some View {
@@ -43,24 +43,14 @@ struct Hero: View {
         let count = lines.count > 5 ? 4 : lines.count
         let figures = task.isSession ? [] : task.figures(imperial: store.isImperial)
         return VStack(alignment: .leading, spacing: 0) {
-            if let when = when(focus) {
-                HStack(spacing: 7) {
-                    if task.status == .done { Image(systemName: "checkmark.circle.fill").foregroundStyle(store.accent) }
-                    Text(when).foregroundStyle(.quiet).rolls(when)
-                }
-                .overTitle()
-            }
-            HStack(alignment: .firstLine, spacing: 10) {
-                TaskTitle(task: task).isFirstLine(34, .largeTitle).frame(maxWidth: .infinity, alignment: .leading)
-                Chevron()
-            }
+            TaskTitle(task: task, when: when(focus))
             if !task.summary.isEmpty {
                 Prose(task.summary).foregroundStyle(.quiet).underTitle()
             }
-            if !figures.isEmpty { Figures(figures).padding(.top, 18) }
+            if !figures.isEmpty { Divider().padding(.vertical, 16); Figures(figures) }
             // What is started from here is here in full.
             if task.isSession { SessionParts(task: task, isGlance: true) } else if !lines.isEmpty {
-                Divider().padding(.top, 16).padding(.bottom, 11)
+                Divider().padding(.top, 16).padding(.bottom, 10)
                 ItemList(items: Array(lines.prefix(count)))
             }
             if lines.count > count { Text("\(lines.count - count) more").foregroundStyle(.quiet).padding(.top, 5) }

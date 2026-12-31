@@ -83,7 +83,7 @@ private struct AddPhoneView: View {
                             .frame(maxWidth: 240)
                             .padding(14).background(.white, in: .rect(cornerRadius: 18)) // Cameras want it dark on light, at night too.
                             .accessibilityElement().accessibilityLabel("Code to scan with the new phone")
-                        Text("\(code.prefix(3)) \(code.suffix(3))").font(.title2.weight(.medium)).monospacedDigit().textSelection(.enabled)
+                        Text("\(code.prefix(3)) \(code.suffix(3))").numeral().textSelection(.enabled)
                             .accessibilityLabel("Code \(code.map(String.init).joined(separator: " "))")
                     } else {
                         Waiting("Looking")

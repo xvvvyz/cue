@@ -53,35 +53,26 @@ struct DayEntry: TimelineEntry {
 
 // MARK: - Pieces
 
-// A small piece of the app's page: its sky, its ink and its rounded numbers. Straight on the sky there is no grey: size and weight tell lines apart. What it is in 15, the number that matters
-// in 34 close under it, and when it is and what else there is to know in 13 at the foot.
+// A small piece of the app's page: its sky, its ink and its numbers. Straight on the sky there is no grey: size and weight tell lines apart. What it is in 17, the number that matters
+// in 28 close under it, and when it is and what else there is to know in 13 at the foot.
 
 /// What a widget is about, on its first line.
 private struct Head: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.system(size: 15, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true).widgetAccentable().contentTransition(.opacity) }
+    var body: some View { Text(text).font(.system(size: 17, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true).widgetAccentable().contentTransition(.opacity) }
 }
 
-/// "18:30", "6:30 PM", "1h 10m" or "12 days": the numbers large, and what they count small.
+/// "18:30", "6:30 PM", "1h 10m" or "12 days".
 private struct Big: View {
     let text: String
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        let parts = text.matches(of: #/([\p{N}.,:]+)\s*([^\p{N}]*)/#).map { (number: String($0.1), unit: $0.2.trimmingCharacters(in: .whitespaces)) }
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            ForEach(parts.indices, id: \.self) { i in
-                HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: parts[i].unit)) {
-                    Text(parts[i].number).font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
-                    if !parts[i].unit.isEmpty { Text(parts[i].unit).font(.system(size: 15, weight: .medium)) }
-                }
-            }
-        }
-        .lineLimit(1).minimumScaleFactor(0.6)
-        // Up to the line above it, past the room a font leaves over its digits.
-        .padding(.vertical, -2)
-        .accessibilityElement(children: .combine)
+        Text(text).font(.system(size: 28, weight: .semibold)).tracking(-0.56).contentTransition(.numericText())
+            .lineLimit(1).minimumScaleFactor(0.6)
+            // Up to the line above it, past the room a font leaves over its digits.
+            .padding(.vertical, -2)
     }
 }
 
@@ -163,7 +154,7 @@ private struct DoneButton: View {
         Button(intent: DoneIntent(task.id)) {
             HStack(spacing: 5) {
                 Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold))
-                Text("Done").font(.system(size: 15, weight: .medium))
+                Text("Done").font(.system(size: 17, weight: .medium))
             }
             .foregroundStyle(mode == .fullColor && !sky.isDark ? AnyShapeStyle(Color(sky.fill)) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity).frame(height: 34)
@@ -191,7 +182,7 @@ struct NowViews: View {
                 if let task = focus?.task {
                     VStack(spacing: 1) {
                         Image(systemName: task.symbol).font(.system(size: 18, weight: .medium)).widgetAccentable()
-                        Text(Format.clock(task.minute).replacing(#/\s*\p{L}.*$/#, with: "")).font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
+                        Text(Format.clock(task.minute).replacing(#/\s*\p{L}.*$/#, with: "")).font(.system(size: 13, weight: .medium)).monospacedDigit()
                     }
                 } else { Image(systemName: "checkmark").font(.title2.weight(.medium)) }
             }
@@ -258,7 +249,7 @@ struct NowViews: View {
                     if task.id != next.first?.id { Spacer(minLength: 4).frame(maxHeight: next.count == 3 ? .infinity : 10) }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(entry.when(task)).font(.system(size: 13, weight: .regular)).monospacedDigit()
-                        Text(task.title).font(.system(size: 15, weight: .medium))
+                        Text(task.title).font(.system(size: 17, weight: .medium))
                     }
                     .lineLimit(1)
                 }
@@ -287,9 +278,9 @@ struct NowViews: View {
                 ForEach(entry.next(4)) { task in
                     Rectangle().fill(.primary.opacity(0.14)).frame(height: 0.5)
                     HStack(spacing: 12) {
-                        Text(task.title).font(.system(size: 15, weight: .medium))
+                        Text(task.title).font(.system(size: 17, weight: .medium))
                         Spacer(minLength: 0)
-                        Text(entry.when(task)).font(.system(size: 15, weight: .regular)).monospacedDigit().layoutPriority(1)
+                        Text(entry.when(task)).font(.system(size: 17, weight: .regular)).monospacedDigit().layoutPriority(1)
                     }
                     .lineLimit(1)
                 }
@@ -312,8 +303,8 @@ struct StreakViews: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    Image(systemName: "flame.fill").font(.system(size: 15, weight: .medium)).widgetAccentable()
-                    Text("\(days)").font(.system(size: 20, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6)
+                    Image(systemName: "flame.fill").font(.system(size: 17, weight: .medium)).widgetAccentable()
+                    Text("\(days)").font(.system(size: 17, weight: .semibold)).minimumScaleFactor(0.6)
                 }
             }
             .containerBackground(.clear, for: .widget)
@@ -367,14 +358,14 @@ struct FoodViews: View {
     var body: some View {
         switch family {
         case .accessoryCircular:
-            Gauge(value: share) { Text("kcal") } currentValueLabel: { Text(left).font(.system(size: 14, weight: .medium, design: .rounded)).minimumScaleFactor(0.6) }
+            Gauge(value: share) { Text("kcal") } currentValueLabel: { Text(left).font(.system(size: 13, weight: .medium)).minimumScaleFactor(0.6) }
                 .gaugeStyle(.accessoryCircularCapacity).widgetAccentable()
                 .containerBackground(.clear, for: .widget)
                 .accessibilityLabel("\(left) calories left")
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(Format.amount(left, "kcal")) left").font(.strong).monospacedDigit().widgetAccentable()
-                Text("\(protein) protein left").font(.subheadline).monospacedDigit()
+                Text("\(protein) protein left").font(.footnote).monospacedDigit()
                 Gauge(value: share) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -394,16 +385,16 @@ struct FoodViews: View {
         VStack(alignment: .leading, spacing: 0) {
             Head(String(localized: "Left today"))
             Big(Format.amount(left, "kcal"))
-            bar(share)
+            bar(share).padding(.top, 8)
             Spacer(minLength: 0)
             Text("\(protein) protein").font(.system(size: 13, weight: .regular)).monospacedDigit().lineLimit(1)
-            bar(target.protein > 0 ? entry.eaten.protein / target.protein : 0).padding(.bottom, 5)
+            bar(target.protein > 0 ? entry.eaten.protein / target.protein : 0).padding(.top, 4).padding(.bottom, 5)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func bar(_ share: Double) -> some View {
         let color = entry.sky.isDark ? Color(entry.sky.accent) : .white
-        return SessionBar(progress: share, color: color, track: color.opacity(0.25)).padding(.top, 4)
+        return SessionBar(progress: share, color: color, track: color.opacity(0.25))
     }
 }

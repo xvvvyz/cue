@@ -21,7 +21,7 @@ struct PlanSteps: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Self.names[i]).font(i == stage ? .body.weight(.medium) : .body).isFirstLine()
                         if i == stage, let note = busy?.note {
-                            Text(note).font(.subheadline).foregroundStyle(.quiet).lineLimit(1).id(note).transition(.blurReplace)
+                            Text(note).font(.footnote).foregroundStyle(.quiet).lineLimit(1).id(note).transition(.blurReplace)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -39,7 +39,7 @@ struct PlanSteps: View {
                         Spacer()
                         Text(Format.timer(took)).monospacedDigit()
                     }
-                    .font(.subheadline.weight(.regular)).foregroundStyle(.quiet)
+                    .font(.footnote).foregroundStyle(.quiet)
                 }
                 .padding(.bottom, 9)
             }
@@ -81,6 +81,11 @@ struct WaitingView: View {
         .atFoot()
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+extension Busy {
+    /// The one thing it is doing now, for a line by itself.
+    @MainActor var doing: String { isPlanning ? String(localized: PlanSteps.names[stage]) : title }
 }
 
 /// The same, opened from the page while a new plan is made.

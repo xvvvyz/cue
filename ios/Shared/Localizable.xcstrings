@@ -96,16 +96,6 @@
         }
       }
     },
-    "%@ lifted" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ en total"
-          }
-        }
-      }
-    },
     "%@ mile race" : {
       "localizations" : {
         "es" : {
@@ -436,16 +426,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld carreras"
-          }
-        }
-      }
-    },
-    "%llds each side" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%llds por lado"
           }
         }
       }
@@ -785,16 +765,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De 9 a 5 entre semana, una hora para entrenar…"
-          }
-        }
-      }
-    },
-    "%@ for %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$@"
           }
         }
       }
@@ -2279,6 +2249,16 @@
         }
       }
     },
+    "each side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por lado"
+          }
+        }
+      }
+    },
     "Earned" : {
       "localizations" : {
         "es" : {
@@ -2765,6 +2745,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La comida durante el ciclo"
+          }
+        }
+      }
+    },
+    "for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "para %@"
           }
         }
       }
@@ -3716,6 +3706,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Levantado"
+          }
+        }
+      }
+    },
+    "lifted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en total"
           }
         }
       }
@@ -4980,6 +4980,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Planear mi comida"
+          }
+        }
+      }
+    },
+    "Planning" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planeando"
           }
         }
       }

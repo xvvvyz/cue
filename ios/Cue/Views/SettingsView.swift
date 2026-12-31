@@ -35,7 +35,7 @@ struct SettingsView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .asking("Start over?", store.snapshot?.cycle == nil ? "Your workouts, weight and sleep are kept." : "Your workouts, weight, sleep and cycle are kept.", isPresented: $startingOver, Choice("Erase my plan and setup", .destructive) { Task { await store.ask("reset") }; dismiss() }, .cancel)
         }
-        .overlay(alignment: .top) { Answers() }
+        .answers()
         .over($startingFood) { if let profile = store.snapshot?.profile { FoodStart(profile: profile) } }
     }
 }

@@ -29,10 +29,10 @@ extension RunDetail {
     /// Whether it says what to set a treadmill to.
     var isOnBelt: Bool { treadmill == true && hasBelt }
 
-    /// How long a part is, and on a treadmill also what to set it to.
+    /// "7.4mph · 1%  10m": how long a part is, after what to set a treadmill to for it.
     func amount(_ part: Part, imperial: Bool) -> String {
         let s = part.step
         let long = s.seconds.map { $0 < 90 && Int($0) % 60 != 0 ? "\(Int($0))s" : Format.amount($0 / 60, "min") } ?? Format.planned(s.meters ?? 0, imperial: imperial)
-        return isOnBelt ? long + (s.belt.map { " · " + Format.belt($0, imperial: imperial) } ?? "") : long
+        return isOnBelt ? (s.belt.map { Format.belt($0, imperial: imperial) + "  " } ?? "") + long : long
     }
 }

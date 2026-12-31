@@ -27,7 +27,7 @@ struct TrendView: View {
             }
             Section {
                 ForEach(points.reversed()) { p in
-                    LabeledContent { Text(format(p.value)).figure().foregroundStyle(.primary) } label: { Text(Format.day(p.day, today: store.now.day)) }
+                    LabeledContent { Text(measured: format(p.value)).figure().foregroundStyle(.primary) } label: { Text(Format.day(p.day, today: store.now.day)) }
                 }
             }
         }
@@ -55,8 +55,8 @@ struct TrendView: View {
         }
         .chartXSelection(value: $picked)
         .chartYScale(domain: floor...(high + room))
-        .chartXAxis { AxisMarks(values: quarters) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.subheadline) } }
-        .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(Format.number(n)).font(.subheadline).monospacedDigit() } } } }
+        .chartXAxis { AxisMarks(values: quarters) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.footnote) } }
+        .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(Format.number(n)).font(.footnote).monospacedDigit() } } } }
         .accessibilityLabel("\(name) over time")
     }
 }

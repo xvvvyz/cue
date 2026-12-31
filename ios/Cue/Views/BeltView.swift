@@ -36,7 +36,7 @@ struct BeltView: View {
             // Over minutes it moves too little in a second for that to be seen, so it need not be drawn at every frame.
             Dial(share: share, every: part?.seconds ?? expected ?? 0 > 300 ? 0 : 1, phase: recorder.stepIndex) {
                 Text(number)
-                    .numeral(76, .semibold).lineLimit(1).minimumScaleFactor(0.5)
+                    .far()
                     .rolls(number, countsDown: part?.seconds != nil)
                 if let line { Text(line).font(.strong).foregroundStyle(.quiet).multilineTextAlignment(.center) }
             }
@@ -60,7 +60,7 @@ struct BeltView: View {
         HStack(spacing: 0) {
             press("minus", less) { change(-1) }
             VStack(spacing: 0) {
-                Text(value).numeral(34, .semibold).lineLimit(1).minimumScaleFactor(0.6).rolls(value)
+                Text(value).numeral(.semibold).rolls(value)
                 Text(unit).foregroundStyle(.quiet)
             }
             .frame(maxWidth: .infinity)

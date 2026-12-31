@@ -29,7 +29,7 @@ struct MoveTitle: View {
 
     var body: some View {
         HStack(alignment: .firstLine, spacing: 14) {
-            Prose(name).display().isFirstLine(34, .largeTitle).frame(maxWidth: .infinity, alignment: .leading)
+            Prose(name).display().isFirstLine(28, .title).frame(maxWidth: .infinity, alignment: .leading)
             if let shown { RoundButton(symbol: symbol, label: "Check form", size: 44, symbolSize: 20) { show(shown) }.padding(.vertical, -8) }
         }
     }

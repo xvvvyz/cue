@@ -73,7 +73,7 @@ struct RunningView: View {
         HStack {
             Named(run.name, "\(Format.day(run.day, today: store.now.day)) · \(Format.rate(run.pace, imperial: imperial))")
             Spacer()
-            Text(Format.length(run.meters, imperial: imperial)).figure()
+            Text(measured: Format.length(run.meters, imperial: imperial)).figure()
         }
     }
 }

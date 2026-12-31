@@ -872,7 +872,7 @@ private struct Almanac { let day: String, latitude: Double, longitude: Double, z
     let d = RunDetail(run: "easy", meters: 4023, steps: [.init(kind: "steady", label: "Easy", seconds: nil, meters: 4023, cue: "", belt: b)], treadmill: true)
     var out = d
     out.treadmill = false
-    #expect(d.amount(d.parts[0], imperial: true) == "2.5mi · 7.4mph · 1%" && out.amount(d.parts[0], imperial: true) == "2.5mi")
+    #expect(d.amount(d.parts[0], imperial: true) == "7.4mph · 1%  2.5mi" && out.amount(d.parts[0], imperial: true) == "2.5mi")
 }
 
 @Test func runsCanBeChangedForTheDay() throws {

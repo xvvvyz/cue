@@ -107,7 +107,7 @@ struct ShopView: View {
                 Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(.tint).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Prose(name).isFirstLine()
-                    Prose(line).font(.subheadline).foregroundStyle(.quiet)
+                    Prose(line).font(.footnote).foregroundStyle(.quiet)
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,15 +146,14 @@ struct ShopView: View {
             if isOpen { Tick(isOn: isGot).frame(width: 28) }
             VStack(alignment: .leading, spacing: 2) {
                 Prose(item.name).strikethrough(isGot).isFirstLine()
-                Prose("\(item.product), \(item.packLabel)" + (item.season == true ? " · " + String(localized: "In season") : "")).font(.subheadline).foregroundStyle(.quiet)
+                Prose("\(item.product), \(item.packLabel)" + (item.season == true ? " · " + String(localized: "In season") : "")).font(.footnote).foregroundStyle(.quiet)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if item.packs > 1 { Text("×\(item.packs)").font(.body.weight(.semibold)).foregroundStyle(.tint) }
+                if item.packs > 1 { Text("×\(item.packs)").fontWeight(.semibold).foregroundStyle(.tint) }
                 if let price = item.price { Text("$" + String(format: "%.2f", price * Double(item.packs))).foregroundStyle(.quiet) }
             }
-            .font(.subheadline)
             .monospacedDigit()
             .layoutPriority(1)
         }

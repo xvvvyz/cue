@@ -180,12 +180,12 @@ private struct PaceChart: View {
             .chartYAxis {
                 AxisMarks(values: .automatic(desiredCount: 3)) { v in
                     AxisGridLine()
-                    AxisValueLabel { if let n = v.as(Double.self) { Text(Format.timer(-n)).font(.subheadline).monospacedDigit() } }
+                    AxisValueLabel { if let n = v.as(Double.self) { Text(Format.timer(-n)).font(.footnote).monospacedDigit() } }
                 }
             }
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 5)) { v in
-                    AxisValueLabel { if let n = v.as(Double.self), n > 0 { Text(Format.number(n)).font(.subheadline).monospacedDigit() } }
+                    AxisValueLabel { if let n = v.as(Double.self), n > 0 { Text(Format.number(n)).font(.footnote).monospacedDigit() } }
                 }
             }
             .frame(height: 170)
@@ -198,8 +198,8 @@ private struct PaceChart: View {
         let sample = picked ?? samples.min { $0.pace < $1.pace }!
         let hill = picked != nil && showsHills ? " · " + String(localized: "\(Format.climb(sample.altitude, imperial: imperial)) high") : ""
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(Format.rate(sample.pace, imperial: imperial)).figure()
-            Text((picked == nil ? String(localized: "at its fastest") : String(localized: "at \(Format.length(sample.meters, imperial: imperial))")) + hill).font(.subheadline).monospacedDigit().foregroundStyle(.quiet)
+            Text(measured: Format.rate(sample.pace, imperial: imperial)).figure()
+            Text((picked == nil ? String(localized: "at its fastest") : String(localized: "at \(Format.length(sample.meters, imperial: imperial))")) + hill).monospacedDigit().foregroundStyle(.quiet)
         }
         .accessibilityElement(children: .combine)
     }

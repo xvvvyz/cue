@@ -20,12 +20,12 @@ struct SessionWidget: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(context.state.distance ?? context.state.title).font(.strong).monospacedDigit().lineLimit(1)
-                        Text(context.state.line).font(.subheadline).lineLimit(1)
+                        Text(context.state.line).font(.footnote).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    SessionClock(state: context.state).font(.system(size: 34, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6).foregroundStyle(Self.light).frame(maxWidth: 96, alignment: .trailing).padding(.trailing, 6)
+                    SessionClock(state: context.state).font(.system(size: 28, weight: .semibold)).minimumScaleFactor(0.6).foregroundStyle(Self.light).frame(maxWidth: 96, alignment: .trailing).padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 10) {
@@ -62,10 +62,10 @@ struct SessionCard: View {
                     .frame(width: 44, height: 44).background(.white.opacity(0.12), in: .circle)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.distance ?? state.title).font(.strong).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-                    Text(state.distance == nil ? state.line : "\(state.title), \(state.line)").font(.subheadline).lineLimit(1)
+                    Text(state.distance == nil ? state.line : "\(state.title), \(state.line)").font(.footnote).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SessionClock(state: state).font(.system(size: 34, weight: .semibold, design: .rounded)).frame(maxWidth: 116, alignment: .trailing)
+                SessionClock(state: state).font(.system(size: 28, weight: .semibold)).frame(maxWidth: 116, alignment: .trailing)
             }
             if let progress = state.progress { SessionBar(progress: progress) }
             SessionButtons(state: state, isRun: isRun)

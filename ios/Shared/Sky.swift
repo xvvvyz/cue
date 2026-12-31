@@ -6,7 +6,7 @@ import SwiftUI
 /// takes its colours from it: the light, the surfaces, the accent.
 /// Neighbouring hues only: blue by day, through lilac and pink, to indigo.
 struct Sky: Equatable {
-    /// Deep overhead, bright at the horizon, and paper below it, where the words are.
+    /// Deep overhead, bright at the horizon, and pale below it, where the words are: by day just deep enough for a white card to show.
     let top, horizon, ground: Color.Resolved
     /// The one colour things are pressed, ticked and measured in.
     let accent: Color.Resolved
@@ -22,13 +22,13 @@ struct Sky: Equatable {
         let day = min(1, dusk / 460), night = min(1, (1440 - dusk) / 240)
         typealias Stop = (at: Double, colors: [UInt32])
         let stops: [Stop] = [
-            (0, [0x7F9DEC, 0xFFD5CB, 0xFFF7F3, 0x3560D4]),
-            (30 * day, [0x8AABF2, 0xFFDFCF, 0xFFF9F5, 0x3560D4]),
-            (110 * day, [0x559FEA, 0xCBE4F8, 0xF7FAFD, 0x0A66D6]),
-            (270 * day, [0x3A8FE8, 0xB9DCF8, 0xF5F9FD, 0x0A66D6]),
-            (dusk - 170 * day, [0x4B99E6, 0xCFE3F1, 0xF8FAFC, 0x0F67CC]),
-            (dusk - 80 * day, [0x739FEE, 0xF6DFE4, 0xFDF9F9, 0x2F62D2]),
-            (dusk - 1, [0xA598EE, 0xFFCAD4, 0xFFF5F4, 0x5A50C8]),
+            (0, [0x7F9DEC, 0xFFD5CB, 0xFBECE6, 0x3560D4]),
+            (30 * day, [0x8AABF2, 0xFFDFCF, 0xFBEEE8, 0x3560D4]),
+            (110 * day, [0x559FEA, 0xCBE4F8, 0xE9F2FB, 0x0A66D6]),
+            (270 * day, [0x3A8FE8, 0xB9DCF8, 0xE6F0FA, 0x0A66D6]),
+            (dusk - 170 * day, [0x4B99E6, 0xCFE3F1, 0xEAF1F8, 0x0F67CC]),
+            (dusk - 80 * day, [0x739FEE, 0xF6DFE4, 0xF6EBEE, 0x2F62D2]),
+            (dusk - 1, [0xA598EE, 0xFFCAD4, 0xFBE8E9, 0x5A50C8]),
             (dusk, [0x262A6B, 0x65509A, 0x1C1B40, 0x8E83F4]),
             (dusk + 80 * night, [0x0C1238, 0x34326B, 0x10132B, 0x7C7BF0]),
             (dusk + 170 * night, [0x04060F, 0x131A3C, 0x080B18, 0x6C74EA]),

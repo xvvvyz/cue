@@ -20,8 +20,8 @@ struct PulseChart: View {
         let during = picked.flatMap { Pulse.mark(near: $0.seconds, in: marks, within: max(25, length * 1.2)) }
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(Format.bpm(picked?.bpm ?? pulse.average)).figure()
-                Text(picked.map { p in during?.name ?? (stops.contains { $0.contains(p.seconds) } ? String(localized: "standing still") : String(localized: "at \(Format.timer(p.seconds))")) } ?? String(localized: "on average, \(Int(pulse.highest.rounded())) at its highest")).font(.subheadline).monospacedDigit().foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
+                Text(measured: Format.bpm(picked?.bpm ?? pulse.average)).figure()
+                Text(picked.map { p in during?.name ?? (stops.contains { $0.contains(p.seconds) } ? String(localized: "standing still") : String(localized: "at \(Format.timer(p.seconds))")) } ?? String(localized: "on average, \(Int(pulse.highest.rounded())) at its highest")).monospacedDigit().foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
             }
             .accessibilityElement(children: .combine)
             Chart {
@@ -38,8 +38,8 @@ struct PulseChart: View {
             .sensoryFeedback(.selection, trigger: picked?.id) { _, new in new != nil }
             .chartYScale(domain: floor...(high + room))
             .chartXScale(domain: 0...length)
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(Format.number(n)).font(.subheadline).monospacedDigit() } } } }
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisValueLabel { if let n = v.as(Double.self), n > 0, n < length * 0.83 { Text(Format.amount(n, "min")).font(.subheadline).monospacedDigit() } } } }
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(Format.number(n)).font(.footnote).monospacedDigit() } } } }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisValueLabel { if let n = v.as(Double.self), n > 0, n < length * 0.83 { Text(Format.amount(n, "min")).font(.footnote).monospacedDigit() } } } }
             .frame(height: 170)
             .accessibilityLabel("Heart rate over the workout")
             if peaks.count > 1 {

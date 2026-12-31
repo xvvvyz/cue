@@ -108,8 +108,8 @@ struct StretchView: View {
         Dial(share: isMoving ? 1 - share : share, isFaint: isMoving, every: 0.1, phase: index) {
             // Words do not roll over into a number.
             ZStack {
-                if isMoving { Text("Get set").numeral(34, .semibold).transition(.blurReplace) } else {
-                    Text("\(Int(left.rounded(.up)))").numeral(92, .semibold).rolls(Int(left.rounded(.up)), countsDown: true).transition(.blurReplace)
+                if isMoving { Text("Get set").numeral(.semibold).transition(.blurReplace) } else {
+                    Text("\(Int(left.rounded(.up)))").far().rolls(Int(left.rounded(.up)), countsDown: true).transition(.blurReplace)
                 }
             }
             if let side = part.side {

@@ -69,8 +69,8 @@ struct Amount: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: name, 6)) {
-            Text(value).numeral(34, .semibold).rolls(value)
-            Text(name).font(.strong).foregroundStyle(.quiet).contentTransition(.opacity)
+            Text(value).numeral(.semibold, isClock: false).rolls(value)
+            Text(name).foregroundStyle(.quiet).contentTransition(.opacity)
         }
         .accessibilityElement(children: .combine)
     }
@@ -90,7 +90,7 @@ struct Named: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name)
-            if let line { Text(line).font(.subheadline).monospacedDigit().foregroundStyle(.quiet) }
+            if let line { Text(line).font(.footnote).monospacedDigit().foregroundStyle(.quiet) }
         }
     }
 }
@@ -109,16 +109,39 @@ struct ItemRow: View {
     let item: Item
     /// What there is to say about it, below.
     var line = ""
+    /// Wide enough for any weight, so that what is before it is in line as well.
+    @ScaledMetric private var column: CGFloat = 54
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
+            // The amount goes below when the text is very large.
+            let isLarge = type.isAccessibilitySize
+            let row = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+            row {
                 Prose(item.name).frame(maxWidth: .infinity, alignment: .leading)
-                if !item.amount.isEmpty { Text(Format.glued(item.amount)).foregroundStyle(.quiet).monospacedDigit().rolls(item.amount).layoutPriority(1) }
+                if !item.amount.isEmpty { amount(isLarge).rolls(item.amount).layoutPriority(1) }
             }
-            if !line.isEmpty { Prose(line).font(.subheadline).foregroundStyle(.quiet) }
+            if !line.isEmpty { Prose(line).font(.footnote).foregroundStyle(.quiet) }
         }
     }
+
+    @ViewBuilder
+    private func amount(_ isLarge: Bool) -> some View {
+        // "5×5  225lb", "2 slices · 70g": the second is what it comes to, in line with those of the other rows.
+        if let gap = item.amount.range(of: "  ") ?? item.amount.range(of: " · ", options: .backwards) {
+            HStack(alignment: .firstTextBaseline, spacing: isLarge ? 14 : 10) {
+                Text(glued(item.amount[..<gap.lowerBound])).monospacedDigit().foregroundStyle(.quiet)
+                Text(measured: glued(item.amount[gap.upperBound...])).figure().frame(minWidth: isLarge ? nil : column, alignment: .trailing)
+            }
+        } else if item.amount.contains(where: \.isNumber) {
+            Text(measured: Format.glued(item.amount)).figure()
+        } else {
+            Text(Format.glued(item.amount)).foregroundStyle(.quiet)
+        }
+    }
+
+    private func glued(_ part: Substring) -> String { Format.glued(String(part)) }
 }
 
 /// Several of them.
@@ -138,7 +161,7 @@ struct ItemList: View {
     }
 }
 
-/// Up to three numbers in a row, under the large one of a card.
+/// Up to four numbers in a row, under the large one of a card.
 struct Figures: View {
     let all: [(String, LocalizedStringResource)]
     @Environment(\.dynamicTypeSize) private var type
@@ -149,7 +172,7 @@ struct Figures: View {
         if type.isAccessibilitySize {
             VStack(spacing: 10) {
                 ForEach(all, id: \.1.key) { value, name in
-                    HStack { Text(name).foregroundStyle(.quiet); Spacer(); Text(value).figure() }.accessibilityElement(children: .combine)
+                    HStack { Text(name).foregroundStyle(.quiet); Spacer(); Text(measured: value).figure() }.accessibilityElement(children: .combine)
                 }
             }
         } else { row }
@@ -162,17 +185,20 @@ struct Figures: View {
                 Group {
                     if i < all.count { column(all[i].0, String(localized: all[i].1)).transition(.blurReplace) } else { column("", "").accessibilityHidden(true) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // The last of four ends where the card does.
+                .frame(maxWidth: i == 3 ? nil : .infinity, alignment: .leading)
                 // Its number and its name go together where there come to be more or fewer.
                 .geometryGroup()
             }
         }
+        // What stands beside it in a row is level with all of it.
+        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
     }
 
     private func column(_ value: String, _ name: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).figure().rolls(value)
-            Text(name).font(.subheadline).foregroundStyle(.quiet)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(name).font(.footnote).foregroundStyle(.quiet)
+            Text(measured: value).figure().rolls(value)
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .accessibilityElement(children: .combine)
@@ -198,7 +224,7 @@ struct WeekBars: View {
             .animation(.smooth(duration: 0.2), value: picked)
             .sensoryFeedback(.selection, trigger: picked) { _, new in new != nil }
             .chartXAxis(.hidden)
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(isHours ? String(localized: "\(Format.number(n))h") : Format.number(n)).font(.subheadline) } } } }
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text(isHours ? String(localized: "\(Format.number(n))h") : Format.number(n)).font(.footnote) } } } }
             .frame(height: note == nil ? 100 : 120)
             .accessibilityHidden(true)
             if let note, let first = weeks.first {
@@ -207,7 +233,7 @@ struct WeekBars: View {
                     Spacer()
                     Text(note)
                 }
-                .font(.subheadline).foregroundStyle(.quiet)
+                .font(.footnote).foregroundStyle(.quiet)
             }
         }
         .padding(.top, 16)
@@ -302,7 +328,7 @@ struct Switcher<Value: Hashable>: View {
                     Text(name).fontWeight(isOn ? .medium : .regular).foregroundStyle(isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 38).contentShape(.capsule)
-                        .background { if isOn { CardFill().clipShape(.capsule).shadow(color: .black.opacity(0.08), radius: 3, y: 1).matchedGeometryEffect(id: "on", in: space) } }
+                        .background { if isOn { CardFill().clipShape(.capsule).matchedGeometryEffect(id: "on", in: space) } }
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -327,7 +353,7 @@ struct RecordRow<Preview: View>: View {
             preview
             Named(name, Format.day(day, today: store.now.day))
             Spacer()
-            Text(value).figure()
+            Text(measured: value).figure()
         }
         .accessibilityElement(children: .combine)
     }
@@ -335,7 +361,7 @@ struct RecordRow<Preview: View>: View {
 
 /// On a card that opens something.
 struct Chevron: View {
-    var body: some View { Image(systemName: "chevron.right").font(.subheadline.weight(.medium)).foregroundStyle(.tertiary) }
+    var body: some View { Image(systemName: "chevron.right").font(.footnote.weight(.medium)).foregroundStyle(.tertiary) }
 }
 
 // MARK: - Fields
@@ -447,7 +473,7 @@ struct DateRow: View {
             LabeledContent {
                 HStack(spacing: 5) {
                     Text(date.formatted(date: isTime ? .omitted : .abbreviated, time: isTime ? .shortened : .omitted)).monospacedDigit()
-                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.regular)).accessibilityHidden(true)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote).accessibilityHidden(true)
                 }
                 .foregroundStyle(.tint)
                 .popover(isPresented: $isOpen, arrowEdge: .top) { picker.labelsHidden().padding(12).presentationCompactAdaptation(.popover) }

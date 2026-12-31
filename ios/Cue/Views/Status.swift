@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Quiet by default. It says when Claude is working, when something was just done and
+/// Quiet by default. It says when Claude is planning, when something was just done and
 /// can be taken back, and when there is no connection.
 struct Status: View {
     /// With the page passing under it, where the date would be in the way. Bound, so that only this is drawn again.
@@ -19,56 +19,55 @@ struct Status: View {
                     }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: .capsule)
-                } else if let busy = store.snapshot?.busy {
+                } else if store.snapshot?.busy?.isPlanning == true {
+                    // How far along it is, is where it leads.
                     Button(action: showProgress) {
-                        BusyLabel(busy: busy, isOpening: busy.isPlanning)
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Planning"); Chevron() }.padding(.horizontal, 16).frame(height: 44)
                     }
                     .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(busy.isPlanning), in: .capsule)
-                    .disabled(!busy.isPlanning)
+                    .glassEffect(.regular.interactive(), in: .capsule)
                 } else if store.isOffline {
                     Label("Offline", systemImage: "wifi.slash").padding(.horizontal, 16).frame(height: 44).glassEffect(.regular, in: .capsule)
                 } else if !isOverPage {
-                    Text(Date.now, format: Date.FormatStyle(capitalizationContext: .beginningOfSentence).weekday(.wide).month().day()).font(.strong).frame(height: 44)
+                    Text(Date.now, format: Date.FormatStyle(capitalizationContext: .beginningOfSentence).weekday(.wide).month().day()).font(.strong).lineLimit(1).minimumScaleFactor(0.5).frame(height: 44)
                 }
             }
             .transition(.blurReplace)
         }
-        .font(.subheadline.weight(.regular))
         .animation(.smooth, value: store.snapshot?.busy)
         .animation(.smooth, value: store.justDid)
         .animation(.smooth(duration: 0.25), value: isOverPage)
     }
 }
 
-/// What Claude answered or could not do, under the top of the page until it is swiped away.
-struct NewsCards: View {
-    @Environment(Store.self) private var store
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            if let news = store.news {
-                NewsCard(news: news) { store.dismissNews() }.id(news.id)
-                    .transition(.asymmetric(insertion: .offset(y: -28).combined(with: .scale(scale: 0.96, anchor: .top)).combined(with: .opacity), removal: .opacity))
-            }
-        }
-        .animation(.spring(duration: 0.45, bounce: 0.18), value: store.news?.id)
-    }
+extension View {
+    /// Over the foot of a page things are changed from: what Claude answered or could not do,
+    /// until that is swiped away. Over the page rather than in it, so a long answer does not push it up.
+    func answers(inSheet: Bool = true) -> some View { modifier(Answers(inSheet: inSheet)) }
 }
 
-/// At the top of a sheet things are changed from: that Claude is at it, and then what it says.
-struct Answers: View {
+private struct Answers: ViewModifier {
+    let inSheet: Bool
     @Environment(Store.self) private var store
+    @State private var id = UUID()
 
-    var body: some View {
-        ZStack(alignment: .top) {
-            if let busy = store.snapshot?.busy, store.news == nil {
-                BusyLabel(busy: busy).font(.subheadline.weight(.regular)).glassEffect(.regular, in: .capsule).transition(.blurReplace)
+    private var news: News? { store.answer.flatMap { $0.sheet == (inSheet ? id : nil) ? $0.news : nil } }
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                ZStack {
+                    if let news {
+                        NewsCard(news: news) { store.dismissAnswer() }.id(news.id)
+                            .transition(.asymmetric(insertion: .offset(y: 28).combined(with: .scale(scale: 0.96, anchor: .bottom)).combined(with: .opacity), removal: .opacity))
+                    }
+                }
+                .animation(.spring(duration: 0.45, bounce: 0.18), value: news?.id)
+                .overFoot()
             }
-            NewsCards()
-        }
-        .padding(.horizontal, .margin).padding(.top, 16)
-        .animation(.smooth, value: store.snapshot?.busy)
+            // Of the page, which is there for as long as the sheet is.
+            .onAppear { if inSheet { store.hear(id) } }
+            .onDisappear { if inSheet { store.stopHearing(id) } }
     }
 }
 
@@ -83,9 +82,10 @@ private struct NewsCard: View {
     @State private var isLeaving = false
     @State private var size = CGSize(width: 350, height: 100)
 
-    private var surface: Color { (store.sky.isDark ? Color(store.sky.ground).mix(with: .white, by: 0.15) : .white).opacity(0.97) }
+    /// Not glass, or what is behind would be read through the words, and not the colour of the cards it lies over.
+    private var surface: Color { Color(store.sky.ground).mix(with: Color(store.sky.accent), by: store.sky.isDark ? 0.42 : 0.14) }
     /// 1 where it is, 0 where letting go of it is sure to send it off.
-    private var presence: Double { 1 - min(1, max(abs(offset.width) / size.width, -offset.height / (size.height + 60))) }
+    private var presence: Double { 1 - min(1, max(abs(offset.width) / size.width, offset.height / (size.height + 60))) }
 
     var body: some View {
         HStack(alignment: .firstLine, spacing: 12) {
@@ -96,9 +96,8 @@ private struct NewsCard: View {
         .multilineTextAlignment(.leading)
         .padding(.horizontal, 18).padding(.vertical, 16)
         .fixedSize(horizontal: false, vertical: true)
-        .contentShape(.rect(cornerRadius: 26))
-        // Not glass: the arc would be read through the words.
-        .background { RoundedRectangle(cornerRadius: 26, style: .continuous).fill(surface).shadow(color: .black.opacity(store.sky.isDark ? 0.35 : 0.14), radius: 18, y: 8) }
+        .contentShape(.rect(cornerRadius: .cardRadius))
+        .background(surface, in: .rect(cornerRadius: .cardRadius))
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .opacity(isLeaving ? 0 : 0.35 + 0.65 * presence)
         .offset(offset)
@@ -112,20 +111,20 @@ private struct NewsCard: View {
         .accessibilityAction(.escape) { leave(.vertical) }
     }
 
-    /// Up or to a side, wherever it is held. Down it only gives a little.
+    /// Down or to a side, wherever it is held. Up it only gives a little.
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { drag in
                 let way = axis ?? (abs(drag.translation.width) > abs(drag.translation.height) ? .horizontal : .vertical)
                 axis = way
                 let y = drag.translation.height
-                offset = way == .horizontal ? CGSize(width: drag.translation.width, height: 0) : CGSize(width: 0, height: y < 0 ? y : 24 * (1 - exp(-y / 90)))
+                offset = way == .horizontal ? CGSize(width: drag.translation.width, height: 0) : CGSize(width: 0, height: y > 0 ? y : -24 * (1 - exp(y / 90)))
             }
             .onEnded { drag in
                 let way = axis ?? .vertical, end = drag.predictedEndTranslation
                 axis = nil
                 // Where it would come to rest if it slid on, so a flick is as good as a long pull.
-                if way == .vertical ? end.height < -60 : abs(end.width) > size.width * 0.45 && end.width * drag.translation.width > 0 {
+                if way == .vertical ? end.height > 60 : abs(end.width) > size.width * 0.45 && end.width * drag.translation.width > 0 {
                     leave(way, isRight: end.width > 0, speed: abs(way == .vertical ? drag.velocity.height : drag.velocity.width))
                 } else {
                     withAnimation(.spring(duration: 0.4, bounce: 0.25)) { offset = .zero }
@@ -134,28 +133,12 @@ private struct NewsCard: View {
     }
 
     private func leave(_ way: Axis, isRight: Bool = false, speed: CGFloat = 0) {
-        let end = way == .vertical ? CGSize(width: 0, height: -size.height - 120) : CGSize(width: (size.width + 60) * (isRight ? 1 : -1), height: 0)
+        let end = way == .vertical ? CGSize(width: 0, height: size.height + 120) : CGSize(width: (size.width + 60) * (isRight ? 1 : -1), height: 0)
         let left = way == .vertical ? abs(end.height - offset.height) : abs(end.width - offset.width)
         withAnimation(.interpolatingSpring(duration: 0.4, bounce: 0, initialVelocity: min(20, speed / max(1, left)))) {
             isLeaving = true
             if !reduceMotion { offset = end }
         } completion: { dismiss() }
-    }
-}
-
-/// What Claude is at.
-private struct BusyLabel: View {
-    let busy: Busy
-    /// Leads to how far along it is.
-    var isOpening = false
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ProgressView().controlSize(.small)
-            Text(busy.isPlanning ? String(localized: PlanSteps.names[busy.stage]) : busy.title).contentTransition(.opacity)
-            if isOpening { Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)) }
-        }
-        .padding(.horizontal, 16).frame(height: 44)
     }
 }
 

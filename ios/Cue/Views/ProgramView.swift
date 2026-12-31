@@ -12,7 +12,7 @@ struct ProgramView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(isOn(deload) ? "Deload week" : "Next deload").font(.strong)
                             Prose(isOn(deload) ? "Lighter until \(Format.day(deload.to, today: store.now.day, inSentence: true)), then back to where you were." : "From \(Format.day(deload.from, today: store.now.day, inSentence: true)): 70% of the weight and fewer sets, for a week.")
-                                .font(.subheadline).foregroundStyle(.quiet)
+                                .font(.footnote).foregroundStyle(.quiet)
                         }
                         .padding(.vertical, 4)
                     }

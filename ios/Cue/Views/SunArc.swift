@@ -69,7 +69,7 @@ struct SunArc: View {
             times(size).padding(.top, ground(size) + 18)
             light(size)
         }
-        .font(.system(.subheadline, design: .rounded, weight: .medium).monospacedDigit())
+        .font(.footnote.weight(.medium).monospacedDigit())
         // Any larger and they would be on the card below.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(isDragging || reduceMotion ? nil : .smooth(duration: 0.6), value: minute)

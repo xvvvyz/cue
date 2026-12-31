@@ -64,7 +64,7 @@ struct LiftItem: Codable, Equatable, Identifiable, Hashable {
     var sets: Int { exercises.reduce(0) { $0 + $1.reps.count { $0 > 0 } } }
     var reps: Int { exercises.filter { !$0.isTimed }.reduce(0) { $0 + $1.reps.reduce(0, +) } }
     /// What the workout is about: the weight moved, or without any, the reps.
-    var amount: (value: String, name: String) { moved > 0 ? (Int(moved).formatted(), String(localized: "\(unit) lifted")) : (reps.formatted(), String(localized: "reps")) }
+    var amount: (value: String, name: String) { moved > 0 ? (Format.amount(Int(moved).formatted(), unit), String(localized: "lifted")) : (reps.formatted(), String(localized: "reps")) }
 
     /// As it is sent, to be put right.
     var result: LiftResult {

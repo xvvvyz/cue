@@ -81,8 +81,7 @@ struct NowView: View {
         }
         .runsOut(top: true, bar: 48, isScrolled: $isScrolled)
         .safeAreaBar(edge: .bottom) { bar(shown) }
-        // Over the page rather than in it, so a long answer does not push it down. Outside the bar, touches would go through it.
-        .overlay(alignment: .top) { NewsCards().padding(.horizontal, .margin).padding(.top, 12) }
+        .answers(inSheet: false)
         .safeAreaBar(edge: .top) { top }
         .sensoryFeedback(.success, trigger: taps)
         .sheet(item: $sheet, onDismiss: { session = afterSheet; afterSheet = nil }) { sheet in
@@ -178,7 +177,7 @@ struct NowView: View {
                 } else {
                     Spacer()
                 }
-                RoundButton(symbol: .tell, label: "Tell Cue something") { sheet = .say }
+                TellButton { sheet = .say }
             }
         }
         .atFoot()

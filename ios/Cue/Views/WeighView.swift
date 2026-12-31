@@ -33,7 +33,7 @@ struct WeighView: View {
 
     private func wheel(_ range: Range<Int>, _ value: Binding<Int>, _ text: @escaping (Int) -> String) -> some View {
         Picker("", selection: value) {
-            ForEach(range, id: \.self) { Text(text($0)).numeral(34).monospacedDigit().tag($0) }
+            ForEach(range, id: \.self) { Text(text($0)).numeral().tag($0) }
         }
         .pickerStyle(.wheel)
     }

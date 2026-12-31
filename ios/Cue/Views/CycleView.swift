@@ -166,7 +166,7 @@ private struct CycleBar: View {
                 HStack(alignment: .firstTextBaseline) { now; Spacer(minLength: 12); then }
                 VStack(alignment: .leading, spacing: 2) { now; then }
             }
-            .font(.subheadline)
+            .font(.footnote)
         }
         .accessibilityElement(children: .combine)
     }
@@ -215,7 +215,7 @@ private struct CycleMonth: View {
             }
             // All of it at once: a lazy grid sizes itself again while the list scrolls, and the two never agree.
             VStack(spacing: 4) {
-                HStack(spacing: 0) { ForEach(0..<7, id: \.self) { i in Text(names[(i + calendar.firstWeekday - 1) % 7]).font(.subheadline).foregroundStyle(.quiet).frame(maxWidth: .infinity) } }.accessibilityHidden(true)
+                HStack(spacing: 0) { ForEach(0..<7, id: \.self) { i in Text(names[(i + calendar.firstWeekday - 1) % 7]).font(.footnote).foregroundStyle(.quiet).frame(maxWidth: .infinity) } }.accessibilityHidden(true)
                 ForEach(0..<(blank + days + 6) / 7, id: \.self) { week in
                     HStack(spacing: 0) {
                         ForEach(0..<7, id: \.self) { i in
@@ -309,7 +309,7 @@ struct CycleImport: View {
     }
 
     private func how(_ name: String, _ line: LocalizedStringResource) -> some View {
-        VStack(alignment: .leading, spacing: 2) { Text(name); Prose(line).font(.subheadline).foregroundStyle(.quiet) }.padding(.vertical, 2)
+        VStack(alignment: .leading, spacing: 2) { Text(name); Prose(line).font(.footnote).foregroundStyle(.quiet) }.padding(.vertical, 2)
     }
 
     private func read(_ url: URL) throws {

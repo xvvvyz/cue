@@ -20,7 +20,7 @@ struct MedalSheet: View {
                     ForEach(Array(medals.prefix(6).enumerated()), id: \.element.id) { i, medal in
                         VStack(spacing: 8) {
                             MedalView(medal: medal, size: 96).modifier(Pop(isShown: isShown, delay: Double(i) * 0.08))
-                            Text(medal.label ?? medal.name).font(.subheadline.weight(.regular)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(medal.label ?? medal.name).font(.footnote).lineLimit(1).minimumScaleFactor(0.8)
                         }
                     }
                 }

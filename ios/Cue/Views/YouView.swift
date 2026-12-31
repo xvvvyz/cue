@@ -40,7 +40,7 @@ struct YouView: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { isSetting = true } label: { BarSymbol("gearshape") }.accessibilityLabel("Settings") } }
             .changes(.anything)
         }
-        .overlay(alignment: .top) { Answers() }
+        .answers()
         .over($isSetting) { SettingsView() }
     }
 
@@ -70,7 +70,7 @@ struct YouView: View {
                 bar("Carbs", eaten.carbs, targets.carbs)
                 bar("Fat", eaten.fat, targets.fat)
             }
-            if let line = recovery(store.snapshot?.health) { Prose(line).font(.subheadline).foregroundStyle(.quiet) }
+            if let line = recovery(store.snapshot?.health) { Prose(line).foregroundStyle(.quiet) }
         }
         .padding(.vertical, 6)
     }
@@ -94,7 +94,7 @@ struct YouView: View {
                 .monospacedDigit().lineLimit(1).fixedSize()
                 Text(name).foregroundStyle(.quiet)
             }
-            .font(.subheadline)
+            .font(.footnote)
         }
         .accessibilityElement(children: .combine)
     }
@@ -140,8 +140,8 @@ private struct TrendRow: View {
     var body: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(value).figure().lineLimit(1).minimumScaleFactor(0.6)
-                Text(name).font(.subheadline).foregroundStyle(.quiet)
+                Text(measured: value).figure().lineLimit(1).minimumScaleFactor(0.6)
+                Text(name).font(.footnote).foregroundStyle(.quiet)
             }
             Spacer()
             Chart(points) { p in

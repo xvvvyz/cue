@@ -11,7 +11,7 @@ struct LiftGoalCard: View {
                 Prose(goal.name).font(.strong).frame(maxWidth: .infinity, alignment: .leading)
                 Chevron()
             }
-            Amount(Format.number(goal.weight), "\(goal.unit) for \(Format.reps(goal.reps))").padding(.top, 4)
+            Amount(Format.amount(goal.weight, goal.unit), "for \(Format.reps(goal.reps))").padding(.top, 4)
             if let points = goal.points, points.count > 1 {
                 let low = points.map(\.value).min() ?? 0
                 Chart {
@@ -35,7 +35,7 @@ struct LiftGoalCard: View {
                 Spacer()
                 if let time = goal.time { Text(time) }
             }
-            .font(.subheadline).foregroundStyle(.quiet).padding(.top, 6)
+            .font(.footnote).foregroundStyle(.quiet).padding(.top, 6)
             if goal.isPlanned == false { Prose("It’s not in your lifting program. Ask Cue to add it.").padding(.top, 14) }
         }
         .padding(.vertical, 8)

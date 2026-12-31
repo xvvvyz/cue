@@ -193,9 +193,9 @@ struct RaceWeeks: View {
                     Spacer()
                     Text(Format.date(race.day))
                 }
-                .font(.subheadline).foregroundStyle(.quiet).padding(.top, 6)
+                .font(.footnote).foregroundStyle(.quiet).padding(.top, 6)
             } else {
-                Text(verbatim: "\(Format.date(race.day)), \(Format.length(race.meters, imperial: imperial))").font(.subheadline).foregroundStyle(.quiet).padding(.top, 2)
+                Text(verbatim: "\(Format.date(race.day)), \(Format.length(race.meters, imperial: imperial))").font(.footnote).foregroundStyle(.quiet).padding(.top, 2)
             }
         }
         .accessibilityElement(children: .combine)
@@ -234,7 +234,7 @@ private struct RaceForm: View {
                                 race.meters = meters
                                 showDistance()
                             }
-                            .font(.subheadline.weight(.medium)).buttonStyle(.plain)
+                            .font(.strong).buttonStyle(.plain)
                             .padding(.horizontal, 14).frame(height: 36)
                             .background(isOn ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.primary.opacity(0.07)), in: .capsule)
                         }

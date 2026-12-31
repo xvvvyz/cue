@@ -14,7 +14,7 @@ struct TaskSheet: View {
 
     var body: some View {
         page
-            .overlay(alignment: .top) { Answers() }
+            .answers()
             .asks($topic)
             // What they said can have put something else in its place.
             .onChange(of: store.tasks.contains { $0.id == id }) { _, isThere in if !isThere, past == nil { dismiss() } }
@@ -93,7 +93,7 @@ struct TaskSheet: View {
         GlassEffectContainer(spacing: 12) {
             HStack(spacing: 12) {
                 main(task)
-                RoundButton(symbol: .tell, label: "Tell Cue something") { topic = .about(task) }
+                TellButton { topic = .about(task) }
             }
         }
         .atFoot()
@@ -117,10 +117,27 @@ struct TaskSheet: View {
     }
 }
 
-/// Its name, large. Read out with what kind of thing it is, which is seen from its symbol elsewhere.
+/// Its name, large, under what kind of thing it is and when.
 struct TaskTitle: View {
     let task: CueTask
-    var body: some View { Prose(task.title).display().accessibilityLabel(Text(verbatim: "\(String(localized: task.label)), \(task.title)")) }
+    /// Nothing when it is now.
+    let when: String?
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                HStack(spacing: 6) { Image(systemName: task.symbol).accessibilityHidden(true); Text(task.label) }.fontWeight(.semibold).foregroundStyle(store.accent)
+                Spacer()
+                if let when {
+                    if task.status == .done { Image(systemName: "checkmark.circle.fill").foregroundStyle(store.accent).accessibilityLabel("Done") }
+                    Text(when).monospacedDigit().foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7).rolls(when)
+                }
+            }
+            .font(.footnote)
+            Prose(task.title).display()
+        }
+    }
 }
 
 struct SheetTitle: View {
@@ -137,16 +154,17 @@ struct SheetTitle: View {
         }
     }
 
-    private var isNow: Bool { store.focus.map { $0.isDue && $0.task.id == task.id } ?? false }
+    /// Nothing while it is what there is to do now.
+    private var when: String? {
+        if let focus = store.focus, focus.isDue, focus.task.id == task.id { return nil }
+        let time = Format.clock(task.minute)
+        return task.day == store.now.day ? time : "\(Format.day(task.day, today: store.now.day)), \(time)"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !isNow {
-                Text((task.day == store.now.day ? "" : Format.day(task.day, today: store.now.day) + ", ") + Format.clock(task.minute))
-                    .overTitle()
-            }
-            TaskTitle(task: task)
-            if !line.isEmpty { Prose(line).underTitle() }
+            TaskTitle(task: task, when: when)
+            if !line.isEmpty { Prose(line).foregroundStyle(.quiet).underTitle() }
         }
     }
 }

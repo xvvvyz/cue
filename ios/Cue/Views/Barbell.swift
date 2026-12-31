@@ -77,7 +77,7 @@ struct Barbell: View {
             // Less bright at night, as everything is.
             .overlay { if store.sky.isDark { shape.fill(.black.opacity(0.14)) } }
             .overlay { shape.strokeBorder(p.isWhite && !store.sky.isDark ? .black.opacity(0.12) : .white.opacity(0.28), lineWidth: 1) }
-            .overlay { Text(Format.number(p.weight)).font(.system(.body, design: .rounded, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(p.ink).padding(.horizontal, 3) }
+            .overlay { Text(Format.number(p.weight)).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(p.ink).padding(.horizontal, 3) }
             .frame(width: width, height: height * p.share)
     }
 }

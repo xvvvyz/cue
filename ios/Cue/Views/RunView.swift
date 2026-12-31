@@ -92,13 +92,13 @@ struct RunView: View {
                 Spacer()
                 HStack(alignment: .firstTextBaseline, spacing: Format.gap(to: unit, 8)) {
                     Text(Format.distance(r.meters, imperial: imperial))
-                        .numeral(108, .semibold)
+                        .far()
                         .contentTransition(.numericText(value: r.meters))
                         .animation(.smooth, value: Int(r.meters / 10))
-                    Text(unit).numeral(34)
+                    Text(unit).numeral()
                 }
                 // The space a figure this big has on its left, so it starts where the ones below do.
-                .padding(.leading, -5)
+                .padding(.leading, -3)
                 HStack(alignment: .top, spacing: 0) {
                     figure(Format.timer(r.seconds(at: now)), r.state == .still ? "Waiting for you" : r.points.isEmpty ? "Finding you" : "Time")
                     figure(Format.pace(r.currentPace ?? r.averagePace(at: now), imperial: imperial), "Pace")
@@ -149,7 +149,7 @@ struct RunView: View {
 
     private func figure(_ value: String, _ name: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).numeral(34)
+            Text(value).numeral()
             Text(name)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
