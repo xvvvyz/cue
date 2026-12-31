@@ -9,9 +9,9 @@ import WidgetKit
 final class Store {
     static let shared = Store()
 
-    private(set) var snapshot: Snapshot?
+    private(set) var snapshot: Snapshot? { didSet { relight() } }
     private(set) var tasks: [CueTask] = []
-    private(set) var now = Moment(Date())
+    private(set) var now = Moment(Date()) { didSet { relight() } }
     private(set) var isOffline = false
     /// The last thing done, for a few seconds, so it can be taken back.
     private(set) var justDid: CueTask?
@@ -23,11 +23,16 @@ final class Store {
     /// A failure the person should see, from something they just asked for.
     var problem: String?
     /// The minute being looked at with the sun, instead of now.
-    var glance: Int?
+    var glance: Int? { didSet { relight() } }
+    /// The hour being looked at, which is now unless the sun has been moved. Kept, as much of the page asks for it.
+    private(set) var sky = Sky(minute: 720, daylight: Daylight(wake: 390, bed: 1335))
+    /// By itself, as it stays the same for longer than the rest of the sky.
+    private(set) var tone = Sky(minute: 720, daylight: Daylight(wake: 390, bed: 1335)).tone
     /// Roughly where the phone is, for the sun.
     var place: Place? = Files.read(Place.self, "place.json") {
         didSet {
             guard place != oldValue else { return }
+            relight()
             Files.write(place, "place.json")
             showOnWidgets()
         }
@@ -271,6 +276,13 @@ final class Store {
         newMedals = []
         Files.write((Files.read(Set<String>.self, Self.seenFile) ?? []).union(new.map(\.id)), Self.seenFile)
         return new
+    }
+
+    private func relight() {
+        let minute = glance ?? now.minute
+        let new = Sky(minute: minute, daylight: daylight ?? Daylight(wake: wake, bed: bed), share: share(of: minute))
+        if new != sky { sky = new }
+        if new.tone != tone { tone = new.tone }
     }
 
     private func rebuild() {

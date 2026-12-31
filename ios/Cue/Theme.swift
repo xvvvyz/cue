@@ -3,16 +3,14 @@ import SwiftUI
 extension Store {
     var wake: Int { snapshot?.wake ?? snapshot?.profile?.wake ?? 390 }
     var bed: Int { snapshot?.bed ?? wake + 945 }
-    /// The hour being looked at, which is now unless the sun has been moved.
-    var sky: Sky { Sky(minute: glance ?? now.minute, daylight: daylight ?? Daylight(wake: wake, bed: bed), share: share(of: glance ?? now.minute)) }
     /// How far through the day a time is, from getting up to going to bed.
     func share(of minute: Int) -> Double { min(1, max(0, Double(minute - wake) / Double(max(1, bed - wake)))) }
     /// None until it is known where the phone is.
     var daylight: Daylight? { place.flatMap { Daylight(day: now.day, at: $0) } }
     var course: Course? { daylight.map { Course($0, wake: wake, bed: bed) } }
-    var accent: Color { Color(sky.accent) }
+    var accent: Color { Color(tone.accent) }
     /// The accent with white on it.
-    var fill: Color { Color(sky.fill) }
+    var fill: Color { Color(tone.fill) }
 }
 
 // MARK: - Surfaces
@@ -344,7 +342,7 @@ struct BarSymbol: View {
 
     init(_ name: String) { self.name = name }
 
-    var body: some View { Image(systemName: name).foregroundStyle(store.sky.isDark ? .white : .navy) }
+    var body: some View { Image(systemName: name).foregroundStyle(store.tone.isDark ? .white : .navy) }
 }
 
 // MARK: - Rows
@@ -473,14 +471,14 @@ struct Tick: View {
     let isOn: Bool
     var symbol = "checkmark.circle.fill"
     @Environment(Store.self) private var store
-    private var isNight: Bool { store.sky.isDark }
+    private var isNight: Bool { store.tone.isDark }
 
     var body: some View {
         Image(systemName: isOn ? symbol : "circle")
             .font(.system(size: 24, weight: isOn ? .regular : .light))
             .symbolRenderingMode(isOn ? .palette : .monochrome)
             // White at night, as the moon is: the accent is too near the colour of the card.
-            .foregroundStyle(!isOn ? AnyShapeStyle(.tertiary) : AnyShapeStyle(isNight ? Color(store.sky.ground) : .white), isNight ? .white : store.fill)
+            .foregroundStyle(!isOn ? AnyShapeStyle(.tertiary) : AnyShapeStyle(isNight ? Color(store.tone.ground) : .white), isNight ? .white : store.fill)
             .contentTransition(.symbolEffect(.replace))
             .animation(.smooth(duration: 0.3), value: isOn)
     }

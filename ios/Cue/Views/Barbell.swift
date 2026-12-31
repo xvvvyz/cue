@@ -69,14 +69,14 @@ struct Barbell: View {
         .foregroundStyle(steel)
     }
 
-    private var steel: Color { Color(white: store.sky.isDark ? 0.5 : 0.58) }
+    private var steel: Color { Color(white: store.tone.isDark ? 0.5 : 0.58) }
 
     private func plate(_ p: Plate, _ width: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return shape.fill(p.color)
             // Less bright at night, as everything is.
-            .overlay { if store.sky.isDark { shape.fill(.black.opacity(0.14)) } }
-            .overlay { shape.strokeBorder(p.isWhite && !store.sky.isDark ? .black.opacity(0.12) : .white.opacity(0.28), lineWidth: 1) }
+            .overlay { if store.tone.isDark { shape.fill(.black.opacity(0.14)) } }
+            .overlay { shape.strokeBorder(p.isWhite && !store.tone.isDark ? .black.opacity(0.12) : .white.opacity(0.28), lineWidth: 1) }
             .overlay { Text(Format.number(p.weight)).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(p.ink).padding(.horizontal, 3) }
             .frame(width: width, height: height * p.share)
     }

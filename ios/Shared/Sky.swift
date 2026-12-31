@@ -8,13 +8,24 @@ import SwiftUI
 struct Sky: Equatable {
     /// Deep overhead, bright at the horizon, and pale below it, where the words are: by day just deep enough for a white card to show.
     let top, horizon, ground: Color.Resolved
-    /// The one colour things are pressed, ticked and measured in.
-    let accent: Color.Resolved
-    /// The same, with white on it.
-    let fill: Color.Resolved
-    let isDark: Bool
+    let tone: Tone
     /// Where on the page light comes from, from the left: above the sun or the moon, but never at the very edge.
     let light: Double
+
+    /// What everything on the page takes from the sky. It changes in steps too small to see, so that the page is not
+    /// drawn again for every minute the sun is dragged over.
+    struct Tone: Equatable {
+        /// The one colour things are pressed, ticked and measured in.
+        let accent: Color.Resolved
+        /// The same, with white on it.
+        let fill: Color.Resolved
+        let ground: Color.Resolved
+        let isDark: Bool
+    }
+
+    var accent: Color.Resolved { tone.accent }
+    var fill: Color.Resolved { tone.fill }
+    var isDark: Bool { tone.isDark }
 
     /// `share` is how far the sun is on its way from waking to bed.
     init(minute: Int, daylight: Daylight, share: Double = 0.5) {
@@ -45,11 +56,11 @@ struct Sky: Equatable {
         top = Self.mix(a.colors[0], b.colors[0], f)
         horizon = Self.mix(a.colors[1], b.colors[1], f)
         ground = Self.mix(a.colors[2], b.colors[2], f)
-        isDark = !daylight.isUp(minute)
-        let color = Self.mix(a.colors[3], b.colors[3], f)
+        let isDark = !daylight.isUp(minute), step = (f * 6).rounded() / 6
+        let color = Self.mix(a.colors[3], b.colors[3], step)
         // After dark words on a card have to be lighter than it is, and what has white on it darker.
-        accent = isDark ? color.mixed(with: 1, by: 0.42) : color
-        fill = isDark ? color.mixed(with: 0, by: 0.24) : color
+        tone = Tone(accent: isDark ? color.mixed(with: 1, by: 0.42) : color, fill: isDark ? color.mixed(with: 0, by: 0.24) : color,
+                    ground: Self.mix(a.colors[2], b.colors[2], step), isDark: isDark)
     }
 
     private static func mix(_ a: UInt32, _ b: UInt32, _ f: Double) -> Color.Resolved {
@@ -255,6 +266,27 @@ private struct Dot: Shape {
     }
 }
 
+/// The light around it. As soft as if it were blurred, but only moved along, which costs next to nothing.
+private struct Glow: View, Animatable {
+    var f: Double
+    var radius: CGFloat
+    let color: Color
+    let course: Course?
+    var animatableData: AnimatablePair<Double, CGFloat> {
+        get { .init(f, radius) }
+        set { f = newValue.first; radius = newValue.second }
+    }
+
+    var body: some View {
+        let reach = radius * 7.6, fade = [0.8, 0.75, 0.62, 0.45, 0.27, 0.135, 0.055, 0.015, 0]
+        GeometryReader { geo in
+            RadialGradient(stops: fade.enumerated().map { i, share in .init(color: color.opacity(share), location: Double(i) / 8) }, center: .center, startRadius: 0, endRadius: reach)
+                .frame(width: reach * 2, height: reach * 2)
+                .position(Orbit.point(f, in: geo.size, course: course))
+        }
+    }
+}
+
 /// The line and the light on it, with nothing to touch.
 struct Heavens: View {
     /// How far through the day, from 0 to 1.
@@ -276,7 +308,7 @@ struct Heavens: View {
     var body: some View {
         ZStack {
             // White, or it would turn the evening sky grey.
-            Orb(f: f, radius: radius * 3.2, course: course).fill(isDark ? Color(red: 0.6, green: 0.68, blue: 1).opacity(0.3) : .white.opacity(0.55)).blur(radius: radius * 1.8)
+            Glow(f: f, radius: radius, color: isDark ? Color(red: 0.6, green: 0.68, blue: 1).opacity(0.3) : .white.opacity(0.55), course: course)
             ZStack {
                 ArcLine(course: course).stroke(.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 ArcLine(course: course).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).mask { Passed(f: f) }

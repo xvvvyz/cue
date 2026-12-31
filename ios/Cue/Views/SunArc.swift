@@ -25,7 +25,7 @@ struct SunArc: View {
             let size = geo.size
             ZStack {
                 horizon.position(x: size.width / 2, y: ground(size))
-                Heavens(f: f(minute), isDark: store.sky.isDark, radius: isDragging ? 18 : 14, marks: tasks.map { f($0.minute) }, now: store.glance == nil ? nil : f(store.now.minute), course: store.course, moon: Moon(from: store.place))
+                Heavens(f: f(minute), isDark: store.tone.isDark, radius: isDragging ? 18 : 14, marks: tasks.map { f($0.minute) }, now: store.glance == nil ? nil : f(store.now.minute), course: store.course, moon: Moon(from: store.place))
                     .animation(isDragging || reduceMotion ? nil : .smooth(duration: 0.6), value: store.glance)
                     .animation(.snappy, value: isDragging)
             }

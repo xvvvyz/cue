@@ -28,7 +28,7 @@ struct CueApp: App {
             RootView()
                 .environment(store)
                 .tint(store.accent)
-                .preferredColorScheme(store.sky.isDark ? .dark : .light)
+                .preferredColorScheme(store.tone.isDark ? .dark : .light)
                 .onOpenURL(perform: open)
         }
         .onChange(of: phase, initial: true) { _, phase in
@@ -72,6 +72,14 @@ struct CueApp: App {
     }
 }
 
+/// Apart from what is on it, which stays as it is while the sun is dragged.
+private struct PageSky: View {
+    @Environment(Store.self) private var store
+
+    // Slow by itself, quick under a finger.
+    var body: some View { SkyView(sky: store.sky).animation(.smooth(duration: store.glance == nil ? 1 : 0.2), value: store.sky) }
+}
+
 struct RootView: View {
     @Environment(Store.self) private var store
     /// Looking around while the first week is still being made.
@@ -85,8 +93,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            // Slow by itself, quick under a finger.
-            SkyView(sky: store.sky).animation(.smooth(duration: store.glance == nil ? 1 : 0.2), value: store.sky)
+            PageSky()
             if !store.isPaired {
                 PairView().transition(.blurReplace)
             } else if let snapshot = store.snapshot {

@@ -83,7 +83,7 @@ private struct NewsCard: View {
     @State private var size = CGSize(width: 350, height: 100)
 
     /// Not glass, or what is behind would be read through the words, and not the colour of the cards it lies over.
-    private var surface: Color { Color(store.sky.ground).mix(with: Color(store.sky.accent), by: store.sky.isDark ? 0.42 : 0.14) }
+    private var surface: Color { Color(store.tone.ground).mix(with: store.accent, by: store.tone.isDark ? 0.42 : 0.14) }
     /// 1 where it is, 0 where letting go of it is sure to send it off.
     private var presence: Double { 1 - min(1, max(abs(offset.width) / size.width, offset.height / (size.height + 60))) }
 

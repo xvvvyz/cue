@@ -107,7 +107,7 @@ struct NowView: View {
                 }
             }
             .background { SkyView(sky: store.sky) }
-            .preferredColorScheme(store.sky.isDark ? .dark : .light)
+            .preferredColorScheme(store.tone.isDark ? .dark : .light)
             .showsProblems()
             .tint(store.accent)
         }
