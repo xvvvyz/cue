@@ -24,13 +24,10 @@ struct DayCard: View {
     /// Ticked here a moment ago. They stay until no more are, so that nothing moves under the finger.
     @State private var lingering: Set<String> = []
 
-    private var shown: [CueTask] {
-        guard folds, !isOpen else { return day.tasks }
-        return day.tasks.filter { $0.status == .todo && $0.id != above || lingering.contains($0.id) }
-    }
+    private func shows(_ task: CueTask) -> Bool { !folds || isOpen || task.status == .todo && task.id != above || lingering.contains(task.id) }
 
     var body: some View {
-        let shown = shown
+        let first = day.tasks.first(where: shows)?.id
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(Format.day(day.id, today: store.now.day)).font(.strong)
@@ -38,14 +35,14 @@ struct DayCard: View {
                 if day.id <= store.now.day { count }
             }
             .padding(.horizontal, 8)
-            if !shown.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(shown) { task in
-                        TaskRow(task: task, isFirst: task.id == shown.first?.id, open: { open(task) }, toggle: done.map { done in { if folds { lingering.insert(task.id) }; done(task) } })
-                    }
+            VStack(spacing: 0) {
+                ForEach(day.tasks) { task in
+                    TaskRow(task: task, isFirst: task.id == first, open: { open(task) }, toggle: done.map { done in { if folds { lingering.insert(task.id) }; done(task) } })
+                        .folded(!shows(task))
                 }
-                .card()
             }
+            .clipShape(.rect(cornerRadius: .cardRadius))
+            .card()
         }
         .geometryGroup()
         .task(id: lingering) {
@@ -73,6 +70,19 @@ struct DayCard: View {
         }
         .monospacedDigit().foregroundStyle(.quiet)
         .accessibilityLabel("\(done) of \(day.tasks.count) done")
+    }
+}
+
+private extension View {
+    /// Closes up to nothing where it is, for those under it to follow. Taken out, it would fade behind them as they pass.
+    func folded(_ isFolded: Bool) -> some View {
+        fixedSize(horizontal: false, vertical: true)
+            .frame(height: isFolded ? 0 : nil, alignment: .top)
+            .clipped()
+            .opacity(isFolded ? 0 : 1)
+            .geometryGroup()
+            .allowsHitTesting(!isFolded)
+            .accessibilityHidden(isFolded)
     }
 }
 

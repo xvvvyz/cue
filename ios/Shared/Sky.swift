@@ -287,6 +287,11 @@ private struct Glow: View, Animatable {
     }
 }
 
+private extension View {
+    /// Fades in or out, whatever moves it at the time.
+    func shown(_ isShown: Bool) -> some View { animation(.smooth(duration: 0.45)) { $0.opacity(isShown ? 1 : 0) } }
+}
+
 /// The line and the light on it, with nothing to touch.
 struct Heavens: View {
     /// How far through the day, from 0 to 1.
@@ -318,14 +323,15 @@ struct Heavens: View {
             .compositingGroup()
             ForEach(marks.indices, id: \.self) { Dot(at: marks[$0], radius: 3.75, sun: f, clearance: clearance, course: course).fill(.white) }
             if let now { Dot(at: now, radius: 6.5, sun: f, clearance: clearance, course: course).fill(.white) }
-            if isDark {
+            // Both are there and one is seen, so that they change places while they move.
+            Orb(f: f, radius: radius, course: course).fill(.white).shown(!isDark)
+            ZStack {
                 // The rest of it is there too, barely.
                 Orb(f: f, radius: radius, course: course).fill(.white.opacity(0.16))
                 Orb(f: f, radius: radius, part: .lit(moon), course: course).fill(.white)
                 Orb(f: f, radius: radius, part: .seas, course: course).fill(Color(red: 0.45, green: 0.5, blue: 0.72).opacity(0.22)).mask { Orb(f: f, radius: radius, part: .lit(moon), course: course) }
-            } else {
-                Orb(f: f, radius: radius, course: course).fill(.white)
             }
+            .shown(isDark)
         }
         .accessibilityHidden(true)
     }

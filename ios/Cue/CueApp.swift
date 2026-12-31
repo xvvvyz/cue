@@ -28,6 +28,9 @@ struct CueApp: App {
             RootView()
                 .environment(store)
                 .tint(store.accent)
+                // Set here as well, because what the window is told, it does at once. This way day fades into night, also under a finger.
+                .environment(\.colorScheme, store.tone.isDark ? .dark : .light)
+                .animation(.smooth(duration: 0.45), value: store.tone.isDark)
                 .preferredColorScheme(store.tone.isDark ? .dark : .light)
                 .onOpenURL(perform: open)
         }
@@ -76,8 +79,8 @@ struct CueApp: App {
 private struct PageSky: View {
     @Environment(Store.self) private var store
 
-    // Slow by itself, quick under a finger.
-    var body: some View { SkyView(sky: store.sky).animation(.smooth(duration: store.glance == nil ? 1 : 0.2), value: store.sky) }
+    // Slow by itself, and under a finger along with the words on it.
+    var body: some View { SkyView(sky: store.sky).animation(.smooth(duration: store.glance == nil ? 1 : 0.45), value: store.sky) }
 }
 
 struct RootView: View {
