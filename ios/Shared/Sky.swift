@@ -13,8 +13,12 @@ struct Sky: Equatable {
     /// The same, with white on it.
     let fill: Color.Resolved
     let isDark: Bool
+    /// Where on the page light comes from, from the left: above the sun or the moon, but never at the very edge.
+    let light: Double
 
-    init(minute: Int, daylight: Daylight) {
+    /// `share` is how far the sun is on its way from waking to bed.
+    init(minute: Int, daylight: Daylight, share: Double = 0.5) {
+        light = min(0.84, max(0.16, 0.06 + 0.88 * share))
         // Minutes from sunrise, up to a day.
         let t = Double(daylight.since(minute))
         let dusk = Double(daylight.length)
@@ -57,36 +61,88 @@ struct Sky: Equatable {
 
 private extension Color.Resolved {
     /// Toward white, which is 1, or black.
-    func mixed(with end: Float, by f: Float) -> Self {
-        // As the numbers of a colour are written, not as light adds up.
-        func part(_ c: Float) -> Float { c + (end - c) * f }
-        return .init(colorSpace: .sRGB, red: part(red), green: part(green), blue: part(blue))
+    func mixed(with end: Float, by f: Float) -> Self { mixed(with: .init(colorSpace: .sRGB, red: end, green: end, blue: end), by: f) }
+
+    /// As the numbers of a colour are written, not as light adds up.
+    func mixed(with other: Self, by f: Float) -> Self {
+        .init(colorSpace: .sRGB, red: red + (other.red - red) * f, green: green + (other.green - green) * f, blue: blue + (other.blue - blue) * f)
     }
 }
 
+/// Light comes from where the sun is. Around it the sky is paler and the horizon hangs lower, and away
+/// from it both turn to the next hue, as they do outside.
 struct SkyView: View {
     let sky: Sky
 
     var body: some View {
-        // Mixed the way the eye does it, so that no two colours meet in grey.
-        Rectangle().fill(.linearGradient(Gradient(stops: [
-            .init(color: Color(sky.top), location: 0), .init(color: Color(sky.horizon), location: 0.42), .init(color: Color(sky.ground), location: 0.7),
-        ]).colorSpace(.perceptual), startPoint: .top, endPoint: .bottom))
-        .overlay { Stars().opacity(sky.isDark ? 1 : 0) }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+        MeshGradient(width: 3, height: 5, points: points, colors: colors, colorSpace: .perceptual)
+            .overlay { Grain() }
+            .overlay { Stars().opacity(sky.isDark ? 1 : 0) }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
+
+    /// How far down each row is, and how much further under the sun.
+    private static let rows: [(y: Float, sag: Float)] = [(0, 0), (0.24, 0.03), (0.47, 0.06), (0.74, 0.03), (1, 0)]
+
+    private var points: [SIMD2<Float>] {
+        Self.rows.flatMap { [SIMD2(0, $0.y), SIMD2(Float(sky.light), $0.y + $0.sag), SIMD2(1, $0.y)] }
+    }
+
+    private var colors: [Color] {
+        let next = sky.isDark ? Color.Resolved(colorSpace: .sRGB, red: 0.29, green: 0.23, blue: 0.55) : Color.Resolved(colorSpace: .sRGB, red: 0.73, green: 0.71, blue: 0.98)
+        let glow = sky.isDark ? Color.Resolved(colorSpace: .sRGB, red: 0.35, green: 0.42, blue: 0.82) : Color.Resolved(colorSpace: .sRGB, red: 1, green: 1, blue: 1)
+        let middle = sky.top.mixed(with: sky.horizon, by: 0.5)
+        let columns = [0, sky.light, 1].map { x -> [Color.Resolved] in
+            let near = Float(exp(-pow((x - sky.light) / 0.42, 2))), far = 1 - near
+            return [
+                sky.top.mixed(with: next, by: 0.24 * far).mixed(with: sky.horizon, by: 0.08 * near),
+                middle.mixed(with: next, by: 0.34 * far).mixed(with: glow, by: (sky.isDark ? 0.16 : 0.32) * near),
+                sky.horizon.mixed(with: next, by: 0.26 * far).mixed(with: glow, by: (sky.isDark ? 0.06 : 0.18) * near),
+                sky.ground.mixed(with: sky.horizon, by: 0.3),
+                sky.ground,
+            ]
+        }
+        return Self.rows.indices.flatMap { i in columns.map { Color($0[i]) } }
+    }
+}
+
+/// Barely there, like that of film. It keeps wide, slow changes of colour from showing as bands.
+struct Grain: View {
+    var body: some View {
+        if let tile = Self.tile { Image(decorative: tile, scale: 2).resizable(resizingMode: .tile).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
+    }
+
+    /// Specks of black and white that let nearly everything through, always the same ones.
+    private static let tile: CGImage? = {
+        let side = 256
+        var random = Drawn(seed: 11), bytes: [UInt8] = []
+        bytes.reserveCapacity(side * side * 4)
+        for _ in 0..<(side * side) {
+            // Mostly near nothing, seldom much.
+            let n = random.next() + random.next() - 1, alpha = UInt8(abs(n) * 13)
+            let shade = n > 0 ? alpha : 0
+            bytes += [shade, shade, shade, alpha]
+        }
+        guard let data = CGDataProvider(data: Data(bytes) as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4, space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }()
+}
+
+/// Numbers from 0 to 1 that look like chance and are the same every time.
+private struct Drawn {
+    var seed: UInt64
+    mutating func next() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 40) / Double(1 << 24) }
 }
 
 /// Always the same few, brighter toward the top.
 private struct Stars: View {
     var body: some View {
         Canvas { context, size in
-            var seed: UInt64 = 7
-            func next() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 40) / Double(1 << 24) }
+            var random = Drawn(seed: 7)
             for _ in 0..<70 {
-                let x = next() * size.width, y = pow(next(), 1.4) * size.height * 0.42, r = 0.4 + next() * 0.7
-                context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white.opacity((0.15 + next() * 0.5) * (1 - y / size.height * 2))))
+                let x = random.next() * size.width, y = pow(random.next(), 1.4) * size.height * 0.42, r = 0.4 + random.next() * 0.7
+                context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white.opacity((0.15 + random.next() * 0.5) * (1 - y / size.height * 2))))
             }
         }
     }

@@ -18,7 +18,7 @@ struct SunArc: View {
 
     /// Where the sun is, moved or not.
     private var minute: Int { store.glance ?? store.now.minute }
-    private func f(_ minute: Int) -> Double { min(1, max(0, Double(minute - store.wake) / Double(max(1, store.bed - store.wake)))) }
+    private func f(_ minute: Int) -> Double { store.share(of: minute) }
 
     var body: some View {
         GeometryReader { geo in

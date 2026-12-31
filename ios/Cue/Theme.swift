@@ -4,7 +4,9 @@ extension Store {
     var wake: Int { snapshot?.wake ?? snapshot?.profile?.wake ?? 390 }
     var bed: Int { snapshot?.bed ?? wake + 945 }
     /// The hour being looked at, which is now unless the sun has been moved.
-    var sky: Sky { Sky(minute: glance ?? now.minute, daylight: daylight ?? Daylight(wake: wake, bed: bed)) }
+    var sky: Sky { Sky(minute: glance ?? now.minute, daylight: daylight ?? Daylight(wake: wake, bed: bed), share: share(of: glance ?? now.minute)) }
+    /// How far through the day a time is, from getting up to going to bed.
+    func share(of minute: Int) -> Double { min(1, max(0, Double(minute - wake) / Double(max(1, bed - wake)))) }
     /// None until it is known where the phone is.
     var daylight: Daylight? { place.flatMap { Daylight(day: now.day, at: $0) } }
     var course: Course? { daylight.map { Course($0, wake: wake, bed: bed) } }
@@ -53,7 +55,9 @@ extension View {
                     Color(sky.ground)
                     // At night the page beneath is as dark as it gets, so what is nearer is lighter.
                     if sky.isDark { Color.white.opacity(0.09) }
-                    LinearGradient(colors: [Color(sky.horizon).opacity(sky.isDark ? 0.5 : 0.42), .clear], startPoint: .top, endPoint: .center)
+                    // The light of the page, coming in from the top.
+                    EllipticalGradient(stops: [1, 0.8, 0.42, 0.12, 0].enumerated().map { i, share in .init(color: Color(sky.horizon).opacity(0.6 * share), location: Double(i) / 4) }, center: .init(x: sky.light, y: 0), endRadiusFraction: 0.75)
+                    Grain()
                 }
             }
     }
