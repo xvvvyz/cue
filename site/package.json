@@ -1,0 +1,12 @@
+{
+  "name": "cue-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "brand": "bun scripts/render-brand.ts"
+  },
+  "devDependencies": {
+    "inter-ui": "^4.1.1",
+    "playwright": "1.66.0"
+  }
+}
