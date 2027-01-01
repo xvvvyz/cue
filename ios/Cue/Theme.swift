@@ -462,7 +462,7 @@ extension View {
     /// A wheel in place of a symbol, in the room it had, so that nothing beside it moves.
     func turning(_ isBusy: Bool) -> some View {
         opacity(isBusy ? 0 : 1).scaleEffect(isBusy ? 0.6 : 1)
-            .overlay { if isBusy { ProgressView().controlSize(.small).tint(Color.ink).transition(.scale(scale: 0.6).combined(with: .opacity)) } }
+            .overlay { if isBusy { ProgressView().tint(Color.ink).transition(.scale(scale: 0.6).combined(with: .opacity)) } }
     }
 }
 

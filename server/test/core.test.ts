@@ -34,7 +34,7 @@ const { langOf, words } = await import('../src/words.ts');
 const { advance, afterBreak, assume, deloadWeek, defaultProgram, easeBack, nextLift, planTraining, warmups, runDetail } = await import('../src/training.ts');
 import { history } from '../src/state.ts';
 import { tweakedLift, tweakedRun } from '../src/tweaks.ts';
-import type { Food, LiftDetail, Plan, Profile } from '../src/types.ts';
+import type { Food, LiftDetail, Plan, Profile, Warmup } from '../src/types.ts';
 
 const person: Profile = {
   sex: 'male', birthYear: 1992, heightCm: 180, weightKg: 80, units: 'imperial', goal: 'recomp', wake: 390, sleepNeed: 480,
@@ -221,6 +221,19 @@ describe('lifting', () => {
     const w = warmups(defaultProgram('lb'), 225);
     expect(w[0]).toEqual({ weight: 45, reps: 5 });
     expect(w.at(-1)!.weight).toBeLessThan(225);
+  });
+  test('a warm-up of their own', () => {
+    const own = (warmup: Warmup[]) => ({ ...defaultProgram('kg'), warmup });
+    const fives = own([0, 55, 75, 90].map((percent) => ({ percent, reps: 5 })));
+    expect(warmups(fives, 90)).toEqual([20, 50, 65, 80].map((weight) => ({ weight, reps: 5 })));
+    expect(warmups(fives, 90, true).map((s) => s.weight)).toEqual([50, 65, 80]);
+    expect(warmups(own([]), 90)).toEqual([]);
+    // The same one twice is twice, but not one that is hardly heavier.
+    expect(warmups(own([0, 0, 50, 50, 52].map((percent) => ({ percent, reps: 5 }))), 100).map((s) => s.weight)).toEqual([20, 20, 50, 50]);
+    const { lifts, ...rest } = defaultProgram('kg');
+    const raw = { ...rest, lifts: Object.entries(lifts).map(([name, l]) => ({ name, ...l })) };
+    expect(cleanProgram({ ...raw, warmup: [{ percent: 300, reps: 0 }, { percent: 0, reps: 5 }] }).warmup).toEqual([{ percent: 0, reps: 5 }, { percent: 95, reps: 1 }]);
+    expect(cleanProgram({ ...raw, warmup: null }).warmup).toBeUndefined();
   });
   const result = (reps: number[], weight = 45) => ({ startedAt: 0, endedAt: 1, exercises: [{ name: 'Squat', weight, target: 5, reps }] });
   test('success adds, three misses deload, untouched stays', () => {

@@ -420,11 +420,14 @@ private struct ExercisePage: View {
                 }
                 if isRecord {
                     Button(action: showRecord) {
-                        Label("New record", systemImage: "medal.fill").fontWeight(.medium).foregroundStyle(.tint).frame(minHeight: 44).contentShape(.rect)
+                        // As high as the switch beside it, and coloured like it.
+                        Image(systemName: "medal.fill").font(.system(size: 17)).foregroundStyle(.tint).frame(width: 44, height: 44)
+                            .background(.primary.opacity(0.07), in: .circle).contentShape(.circle)
                     }
                     .buttonStyle(.plain)
-                    // Easy to hit, without moving the circles down.
+                    // Without that switch, it would move the circles down.
                     .padding(.vertical, -12)
+                    .accessibilityLabel("New record")
                     .accessibilityHint("Shows what it beat")
                     .transition(.blurReplace)
                 } else if entry.warmups.isEmpty, entry.weight > 0, entry.loads == nil {

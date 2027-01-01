@@ -57,6 +57,7 @@ struct LiftSession: Codable, Equatable {
     var hold: Hold?
     var bar: Double
     var gear: Gear?
+    var warmup: [Rack.Warmup]?
     var isDeload: Bool
     /// The workout at full weight, while it is made a deload here.
     var full: [Entry]?
@@ -69,11 +70,12 @@ struct LiftSession: Codable, Equatable {
         let rack = rack ?? .standard(detail.unit)
         bar = rack.bar
         gear = rack.gear
+        warmup = rack.warmup
         isDeload = detail.deload ?? false
         entries = detail.exercises.map { Entry(plan: $0, weight: $0.weight, warmups: $0.warmups, sets: Array(repeating: nil, count: $0.sets), loads: $0.loads(at: $0.weight, rack)) }
     }
 
-    var rack: Rack { Rack(bar: bar, unit: unit, gear: gear) }
+    var rack: Rack { Rack(bar: bar, unit: unit, gear: gear, warmup: warmup) }
     var isDone: Bool { entries.allSatisfy(\.isDone) }
     var hasAny: Bool { entries.contains { $0.sets.contains { ($0 ?? 0) > 0 } } }
     var isStarted: Bool { entries.contains { $0.isStarted || $0.warmed > 0 } }

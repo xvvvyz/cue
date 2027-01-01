@@ -4,7 +4,7 @@ import { clamp } from './numbers.ts';
 import { bool, list, maybe, num, obj, pick, str } from './schema.ts';
 import { addDays } from './time.ts';
 import { DELOAD_EVERY, defaultProgram, plateStep } from './training.ts';
-import type { Exercise, Gear, Program, WorkSet } from './types.ts';
+import type { Exercise, Gear, Program, Warmup, WorkSet } from './types.ts';
 import { words } from './words.ts';
 
 // The lifting program, as Claude reads it from what someone says or sends.
@@ -38,6 +38,11 @@ export const PROGRAM = obj({
   lifts: {
     ...list(obj({ name: str, weight: num, increment: num })),
     description: 'One for every distinct exercise name: its next working weight (the total on the bar; one dumbbell; 0 for bodyweight) and what a success adds: 5 lb or 2.5 kg, half that for a woman pressing or rowing, and up to twice that for deadlifts and for squats of a beginner. A weight they gave without saying for how many reps may be their best: start at 85% of it.',
+  },
+  warmup: {
+    type: ['array', 'null'],
+    items: obj({ percent: { ...num, description: 'Of the first working set. 0 is the empty bar.' }, reps: num }),
+    description: 'The warm-up sets of the barbell lifts, lightest first, when they want their own. null for the usual: 0x5, 55x5, 75x3, 90x2. Straight fives: 0x5, 55x5, 75x5, 90x5. Empty for none.',
   },
   next: { ...num, description: 'Index of the workout to do next. 0 unless they say.' },
   isSlow: { ...bool, description: 'True when they can no longer add weight every single time: they have lifted for more than a year, their weights are heavy for their size, they are over 50, or they lift to stay fit through a pregnancy or an illness. False for a beginner, or someone coming back.' },
@@ -75,7 +80,7 @@ export function setGear({ bar, ...raw }: RawGear & { bar?: number | null }) {
 /** For Claude, wherever it may be given a program to read. */
 export const LOGS = 'Their program may be a file: a plan, or the export of an app that logs workouts (StrongLifts, Strong, Hevy and others). From a log, work out the program from the last few weeks: which exercises go together, in what rotation, the sets and reps they aim for, and which workout comes next. The next working weight is what they lifted last, plus the usual step if they made every rep, never an old best and never a warm-up set. Mind the units and the order of the dates.';
 
-export type RawProgram = Omit<Program, 'lifts'> & { lifts: { name: string; weight: number; increment: number }[] };
+export type RawProgram = Omit<Program, 'lifts' | 'warmup'> & { warmup?: Warmup[] | null; lifts: { name: string; weight: number; increment: number }[] };
 
 /** The sets of an exercise one by one, or nothing when they are all alike. */
 function cleanWork(work: WorkSet[] | null | undefined): WorkSet[] | undefined {
@@ -85,6 +90,10 @@ function cleanWork(work: WorkSet[] | null | undefined): WorkSet[] | undefined {
   }));
   return new Set(sets.map((s) => JSON.stringify(s))).size > 1 || sets[0]?.plus || (sets[0] && sets[0].percent !== 100) ? sets : undefined;
 }
+
+/** Lightest first, and all of it lighter than the work. */
+const cleanWarmup = (sets: Warmup[]) =>
+  sets.slice(0, 8).map((s) => ({ percent: clamp(Math.round(s.percent), 0, 95), reps: clamp(Math.round(s.reps), 1, 30) })).sort((a, b) => a.percent - b.percent);
 
 function cleanExercise({ work: raw, raises, ...e }: Exercise): Exercise {
   const work = cleanWork(raw);
@@ -116,6 +125,7 @@ export function cleanProgram(raw: RawProgram): Program {
   for (const w of workouts) for (const e of w.exercises) lifts[e.name] ??= { weight: e.equipment === 'barbell' ? raw.bar : 0, increment: e.equipment === 'bodyweight' ? 0 : plateStep(raw.unit), fails: 0 };
   return {
     name: raw.name.replace(/(\d) ?x ?(?=\d)/gi, '$1×'), unit: raw.unit, bar: raw.bar, workouts, lifts, next: Math.max(0, Math.round(raw.next)) % workouts.length, ...(raw.isSlow && { isSlow: true }),
+    ...(raw.warmup && { warmup: cleanWarmup(raw.warmup) }),
     deloadEvery: clamp(Math.round(raw.deloadEvery ?? DELOAD_EVERY), 0, 16), deloadFrom: old?.deloadFrom ?? null, ...(old?.gear && { gear: old.gear }),
   };
 }

@@ -22,7 +22,7 @@ struct Status: View {
                 } else if store.snapshot?.busy?.isPlanning == true {
                     // How far along it is, is where it leads.
                     Button(action: showProgress) {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Planning"); Chevron() }.padding(.horizontal, 16).frame(height: 44)
+                        HStack(spacing: 8) { ProgressView(); Text("Planning"); Chevron() }.padding(.horizontal, 16).frame(height: 44)
                     }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -82,8 +82,8 @@ private struct NewsCard: View {
     @State private var isLeaving = false
     @State private var size = CGSize(width: 350, height: 100)
 
-    /// Not glass, or what is behind would be read through the words, and not the colour of the cards it lies over.
-    private var surface: Color { Color(store.tone.ground).mix(with: store.accent, by: store.tone.isDark ? 0.42 : 0.14) }
+    /// The glass of the buttons under it, with so much of the colour of a card in it that nothing behind is read through the words.
+    private var surface: Color { (store.tone.isDark ? Color(store.tone.ground).mix(with: .white, by: 0.2) : .white).opacity(0.94) }
     /// 1 where it is, 0 where letting go of it is sure to send it off.
     private var presence: Double { 1 - min(1, max(abs(offset.width) / size.width, offset.height / (size.height + 60))) }
 
@@ -97,7 +97,7 @@ private struct NewsCard: View {
         .padding(.horizontal, 18).padding(.vertical, 16)
         .fixedSize(horizontal: false, vertical: true)
         .contentShape(.rect(cornerRadius: .cardRadius))
-        .background(surface, in: .rect(cornerRadius: .cardRadius))
+        .glassEffect(.regular.tint(surface), in: .rect(cornerRadius: .cardRadius))
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .opacity(isLeaving ? 0 : 0.35 + 0.65 * presence)
         .offset(offset)

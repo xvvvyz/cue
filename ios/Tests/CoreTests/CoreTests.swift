@@ -422,6 +422,8 @@ func heavy(sets: Int = 5, weight: Double = 225) -> LiftDetail {
     let t = Date(timeIntervalSince1970: 0)
     #expect(lb.warmups(to: 225) == [.init(weight: 45, reps: 5), .init(weight: 125, reps: 5), .init(weight: 170, reps: 3), .init(weight: 205, reps: 2)])
     #expect(lb.warmups(to: 50).isEmpty)
+    let fives = Rack(bar: 20, unit: "kg", warmup: [0, 55, 75, 90].map { .init(percent: $0, reps: 5) })
+    #expect(fives.warmups(to: 90) == [20, 50, 65, 80].map { .init(weight: $0, reps: 5) } && fives.warmups(to: 90, isWarm: true).first?.weight == 50)
     var s = LiftSession(task: "x", detail: heavy(), rack: lb, now: t)
     #expect(s.entries[0].isWarming && s.entries[0].loaded == 45)
     s.log(now: t)

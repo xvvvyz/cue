@@ -385,8 +385,9 @@ struct Program: Codable, Equatable {
     var next: Int
     var deloadEvery: Int?
     var gear: Gear?
+    var warmup: [Rack.Warmup]?
 
-    var rack: Rack { Rack(bar: bar, unit: unit, gear: gear) }
+    var rack: Rack { Rack(bar: bar, unit: unit, gear: gear, warmup: warmup) }
     func exercise(_ name: String) -> Exercise? { workouts.flatMap(\.exercises).first { $0.name == name } }
 }
 

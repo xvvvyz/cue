@@ -228,6 +228,8 @@ export type Program = {
   unit: 'lb' | 'kg';
   bar: number;
   gear?: Gear;
+  /** Their own, for every barbell lift, or nothing for the usual. */
+  warmup?: Warmup[];
   workouts: { name: string; exercises: Exercise[] }[];
   lifts: Record<string, Lift>;
   /** Index of the workout to do next. */
@@ -239,6 +241,9 @@ export type Program = {
   /** The first day of an easy week they asked for. */
   deloadFrom?: string | null;
 };
+
+/** By percent of the first working set, 0 being the empty bar. */
+export type Warmup = { percent: number; reps: number };
 
 export type LiftSet = { weight: number; reps: number };
 

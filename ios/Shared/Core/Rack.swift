@@ -10,9 +10,13 @@ struct Gear: Codable, Equatable {
 
 /// The bar and what can go on it. The weights it finds are the ones the server does.
 struct Rack: Equatable {
+    /// By percent of the first working set, 0 being the empty bar.
+    struct Warmup: Codable, Equatable { var percent: Double; var reps: Int }
     var bar: Double
     var unit: String
     var gear: Gear?
+    /// Their own, or nil for the usual.
+    var warmup: [Warmup]?
 
     /// The bar of any gym, with all the plates it takes.
     static func standard(_ unit: String) -> Rack { Rack(bar: unit == "lb" ? 45 : 20, unit: unit) }
@@ -76,19 +80,23 @@ struct Rack: Equatable {
     }
 
     /// The bar, then up to three climbing sets.
-    func warmups(to weight: Double) -> [LiftSet] {
+    private static let usual = [Warmup(percent: 0, reps: 5), Warmup(percent: 55, reps: 5), Warmup(percent: 75, reps: 3), Warmup(percent: 90, reps: 2)]
+
+    /// Without the sets that are hardly heavier than the one before. Muscles already warm skip the empty bar.
+    func warmups(to weight: Double, isWarm: Bool = false) -> [LiftSet] {
         guard weight > bar * 1.2 else { return [] }
-        var sets = [LiftSet(weight: bar, reps: 5)]
-        for (share, reps) in [(0.55, 5), (0.75, 3), (0.9, 2)] {
-            let w = fit(weight * share, "barbell")
-            if w >= sets.last!.weight + plateStep * 2, w < weight { sets.append(.init(weight: w, reps: reps)) }
+        var last = (percent: 0.0, weight: bar)
+        return (warmup ?? Self.usual).compactMap { set in
+            let w = set.percent > 0 ? fit(weight * set.percent / 100, "barbell") : bar
+            guard w < weight, set.percent == last.percent || w >= last.weight + plateStep * 2 else { return nil }
+            last = (set.percent, w)
+            return set.percent == 0 && isWarm ? nil : LiftSet(weight: w, reps: set.reps)
         }
-        return sets
     }
 
-    /// The warm-up of one exercise. Later ones start on muscles already warm, so they skip the empty bar.
+    /// The warm-up of one exercise. Later ones start on muscles already warm.
     func leadUp(_ e: LiftDetail.Entry, to weight: Double, at index: Int) -> [LiftSet] {
-        e.equipment == "barbell" && !e.timed ? Array(warmups(to: weight).dropFirst(index == 0 ? 0 : 1)) : []
+        e.equipment == "barbell" && !e.timed ? warmups(to: weight, isWarm: index > 0) : []
     }
 
     /// Plates for one side of the bar, heaviest first.

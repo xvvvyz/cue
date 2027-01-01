@@ -1,4 +1,4 @@
-import type { Exercise, LiftDetail, LiftResult, LiftSet, Program, Profile, RunDetail, RunType, WorkSet } from './types.ts';
+import type { Exercise, LiftDetail, LiftResult, LiftSet, Program, Profile, RunDetail, RunType, Warmup, WorkSet } from './types.ts';
 import type { Asked, Workout } from './db.ts';
 import { hasHeart, isFrail } from './body.ts';
 import { clamp, distanceUnit } from './numbers.ts';
@@ -116,14 +116,18 @@ function fit(p: Program, equipment: Exercise['equipment'], weight: number, step 
 }
 
 /** The bar, then up to three climbing sets. */
-export function warmups(p: Program, weight: number): LiftSet[] {
+const WARMUP: Warmup[] = [{ percent: 0, reps: 5 }, { percent: 55, reps: 5 }, { percent: 75, reps: 3 }, { percent: 90, reps: 2 }];
+
+/** Without the sets that are hardly heavier than the one before. Muscles already warm skip the empty bar. */
+export function warmups(p: Program, weight: number, isWarm = false): LiftSet[] {
   if (weight <= p.bar * 1.2) return [];
-  const sets: LiftSet[] = [{ weight: p.bar, reps: 5 }];
-  for (const [share, reps] of [[0.55, 5], [0.75, 3], [0.9, 2]] as const) {
-    const w = fit(p, 'barbell', weight * share);
-    if (w >= sets.at(-1)!.weight + plateStep(p.unit) * 2 && w < weight) sets.push({ weight: w, reps });
-  }
-  return sets;
+  let last = { percent: 0, weight: p.bar };
+  return (p.warmup ?? WARMUP).flatMap(({ percent, reps }) => {
+    const w = percent ? fit(p, 'barbell', (weight * percent) / 100) : p.bar;
+    if (w >= weight || (percent !== last.percent && w < last.weight + plateStep(p.unit) * 2)) return [];
+    last = { percent, weight: w };
+    return percent || !isWarm ? [{ weight: w, reps }] : [];
+  });
 }
 
 /** What a set at a share of the working weight is loaded with. */
@@ -133,9 +137,9 @@ const loadOf = (p: Program, ex: Exercise, weight: number, percent: number) => (p
 export const setsOf = (p: Program, ex: Exercise, weight: number): LiftSet[] =>
   (ex.work?.map((s) => ({ weight: s.weight ?? loadOf(p, ex, weight, s.percent), reps: s.reps })) ?? Array.from({ length: ex.sets }, () => ({ weight, reps: ex.reps })));
 
-/** The warm-up of one exercise. Later ones start on muscles already warm, so they skip the empty bar. */
+/** The warm-up of one exercise. Later ones start on muscles already warm. */
 export const leadUp = (p: Program, ex: Exercise, weight: number, index: number) =>
-  (ex.equipment === 'barbell' && !ex.timed ? warmups(p, setsOf(p, ex, weight)[0]?.weight ?? weight).slice(index ? 1 : 0) : []);
+  (ex.equipment === 'barbell' && !ex.timed ? warmups(p, setsOf(p, ex, weight)[0]?.weight ?? weight, index > 0) : []);
 
 /** Nothing heavier can be put together. */
 const isAll = (p: Program, ex: Exercise, weight: number) => weight > 0 && !ex.timed && weight === weights(p, ex.equipment)?.at(-1);
