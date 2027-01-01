@@ -116,6 +116,10 @@ struct LiftView: View {
                     PartBar(done: session.entries[i].share)
                         .frame(height: 44).contentShape(.rect)
                         .onTapGesture { withAnimation(.smooth) { session.current = i } }
+                        .accessibilityElement()
+                        .accessibilityLabel(session.entries[i].plan.name)
+                        .accessibilityValue("\(i + 1) of \(session.entries.count)")
+                        .accessibilityAddTraits(i == session.current ? [.isButton, .isSelected] : .isButton)
                 }
             }
             Text(session.startedAt, style: .timer)
@@ -125,6 +129,7 @@ struct LiftView: View {
         }
         .padding(.horizontal, .margin)
         .padding(.top, 6)
+        .inColumn()
     }
 
     /// For the days it does not go as planned.
@@ -305,6 +310,7 @@ private struct ExercisePage: View {
                 .padding(.bottom, 16)
         }
         .padding(.horizontal, .margin)
+        .inColumn()
     }
 
     /// The warm-up, then the work: one of them at a time, with the other a tap away. A circle is a set, with its reps inside.

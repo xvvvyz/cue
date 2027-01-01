@@ -80,6 +80,7 @@ struct SetupView: View {
             }
             .atFoot()
         }
+        .inColumn()
         .onChange(of: form) { form.save() }
         .asking("Cue plans with Claude", "What you tell and show Cue, and any health data you allow, goes to your own server. It sends what a plan needs to Claude, an AI made by Anthropic.\n\nCue isn’t medical advice. Ask your doctor before big changes to how you eat or train.", isPresented: $isTelling, Choice("Agree") { UserDefaults.standard.set(true, forKey: Self.agreed); forward() }, .cancel)
         .onAppear { if let error = store.snapshot?.error { store.problem = error; page = pages.last ?? .parts } }

@@ -34,10 +34,10 @@ final class AppleHealth {
     private nonisolated static let steps = HKQuantityType(.stepCount)
     private nonisolated static let weight = HKQuantityType(.bodyMass)
     private nonisolated static let distance = HKQuantityType(.distanceWalkingRunning)
-    private nonisolated static let heart = HKQuantityType(.heartRate)
+    nonisolated static let heart = HKQuantityType(.heartRate)
     private nonisolated static let energy = HKQuantityType(.activeEnergyBurned)
     private nonisolated static let kilograms = HKUnit.gramUnit(with: .kilo)
-    private nonisolated static let beats = HKUnit.count().unitDivided(by: .minute())
+    nonisolated static let beats = HKUnit.count().unitDivided(by: .minute())
 
     // MARK: On and off
 

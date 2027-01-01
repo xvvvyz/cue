@@ -8,6 +8,8 @@ struct BeltView: View {
     let title: String
     /// How long it was thought to take, in seconds.
     let expected: Double?
+    /// Their heart rate, if they wear something that measures it.
+    let bpm: Double?
     let imperial: Bool
     /// They set the treadmill to something else.
     let set: (Belt) -> Void
@@ -39,6 +41,10 @@ struct BeltView: View {
                     .far()
                     .rolls(number, countsDown: part?.seconds != nil)
                 if let line { Text(line).font(.strong).foregroundStyle(.quiet).multilineTextAlignment(.center) }
+                if let bpm {
+                    Text("\(Image(systemName: "heart.fill")) \(Format.bpm(bpm))").font(.strong).monospacedDigit().foregroundStyle(.quiet)
+                        .accessibilityLabel("Heart rate").accessibilityValue(Format.bpm(bpm))
+                }
             }
             Spacer(minLength: 16)
             if let belt = recorder.belt { controls(belt).padding(.bottom, 16) }

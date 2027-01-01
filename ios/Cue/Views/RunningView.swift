@@ -94,8 +94,11 @@ struct RunPage: View {
             RunReport(run: run).padding(.horizontal, .margin).padding(.top, 8)
             // Last, once there is no more to come above it.
             if isLoaded {
-                Button("Delete run", role: .destructive) { isDeleting = true }
-                    .font(.strong).foregroundStyle(.red).buttonStyle(.plain).frame(minHeight: 44).padding(.vertical, 20)
+                Button(role: .destructive) { isDeleting = true } label: {
+                    Text("Delete run").font(.strong).foregroundStyle(.red).frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, 20)
             }
         }
         .containerBackground(.clear, for: .navigation)

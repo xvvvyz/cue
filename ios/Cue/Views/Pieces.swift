@@ -61,6 +61,7 @@ struct Summary<Content: View>: View {
                 content
             }
             .padding(EdgeInsets(top: 20, leading: .margin, bottom: 24, trailing: .margin))
+            .inColumn()
         }
         .scrollIndicators(.hidden)
         .runsOut(top: true)
@@ -338,7 +339,7 @@ struct Switcher<Value: Hashable>: View {
                 let isOn = option == value
                 Button { withAnimation(.snappy) { value = option } } label: {
                     Text(name).fontWeight(isOn ? .medium : .regular).foregroundStyle(isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8)
                         .frame(maxWidth: .infinity, minHeight: 38).contentShape(.capsule)
                         .background { if isOn { CardFill().clipShape(.capsule).matchedGeometryEffect(id: "on", in: space) } }
                 }

@@ -31,6 +31,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private let live = LiveSession(kind: "run")
     @ObservationIgnored private let voice = Voice()
+    @ObservationIgnored private let workout = LiveWorkout()
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var savedAt = Date.distantPast
     @ObservationIgnored private var shownAt = Date.distantPast
@@ -38,6 +39,11 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     /// What begins as soon as the phone may say where it is.
     @ObservationIgnored private var coming: (task: CueTask, detail: RunDetail)?
     @ObservationIgnored private var isOpen = false
+
+    /// The heart rate, if they wear something that measures it: now, and over all of the run.
+    var bpm: Double? { workout.bpm(at: now) }
+    var averageBpm: Double? { workout.average?.rounded() }
+
     /// Only roughly where the phone is, to within kilometers, which makes no run.
     private var isVague: Bool { manager.accuracyAuthorization == .reducedAccuracy }
 
@@ -66,10 +72,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
             coming = (task, detail)
         }
         // The belt went on without the app, and so did the clock.
-        if isOnTreadmill {
-            if Voice.isOn { voice.stayAwake() }
-            return keepGoing()
-        }
+        if isOnTreadmill { return keepGoing() }
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .denied, .restricted: signal = .denied
@@ -95,7 +98,6 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         self.task = task.id
         name = task.title
         recorder = RunRecorder(steps: detail.steps, splitMeters: Format.unitMeters(imperial), half: .init(of: detail, minutes: task.minutes, onTreadmill: isOnTreadmill), onBelt: isOnTreadmill && detail.hasBelt)
-        if isOnTreadmill, Voice.isOn { voice.stayAwake() }
         if detail.steps.count > 1 || recorder?.belt != nil { handle([.step(0)]) } else { haptic += 1 }
         keepGoing()
         alert()
@@ -108,6 +110,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
             manager.showsBackgroundLocationIndicator = true
             manager.startUpdatingLocation()
         }
+        workout.start(indoors: isOnTreadmill)
         save()
         ticker?.cancel()
         ticker = Task { [weak self] in
@@ -154,7 +157,8 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
     /// Ends the run and hands over what was recorded.
     func finish() -> RunResult? {
         recorder?.pause()
-        let result = recorder.map { $0.result(now: $0.lastSeen) }
+        var result = recorder.map { $0.result(now: $0.lastSeen) }
+        result?.hr = averageBpm
         stop()
         return result
     }
@@ -168,6 +172,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         isOnTreadmill = false
         Files.delete(Self.file)
         live.end()
+        workout.end()
         voice.stop()
         Notifications.sessionAlerts([])
     }
@@ -211,7 +216,7 @@ final class RunTracker: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    /// The same as alerts, for if the app was put to sleep after all, by a call for one. A moment late: awake, it has said it by then and takes them back.
+    /// The same as alerts, for if the app was put to sleep, as it is without Health. A moment late: awake, it has said it by then and takes them back.
     private func alert() {
         guard isOnTreadmill, Voice.isOn, let recorder else { return }
         Notifications.sessionAlerts(recorder.ahead(from: .now).enumerated().compactMap { i, next in
@@ -281,43 +286,11 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 
     private let synthesizer = AVSpeechSynthesizer()
-    /// Silence under the music, while the app has to go on with the phone locked and there is no position to keep it going.
-    private var hush: AVAudioPlayer?
-    private var calls: Task<Void, Never>?
 
     override init() {
         super.init()
         synthesizer.delegate = self
     }
-
-    /// Until `stop`.
-    func stayAwake() {
-        guard hush == nil else { return }
-        hush = try? AVAudioPlayer(data: Self.silence)
-        hush?.numberOfLoops = -1
-        keepQuiet()
-        // After a phone call it is up to the app to go on.
-        calls = Task { [weak self] in
-            for await note in NotificationCenter.default.notifications(named: AVAudioSession.interruptionNotification).map({ $0.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt }) where note == AVAudioSession.InterruptionType.ended.rawValue {
-                self?.keepQuiet()
-            }
-        }
-    }
-
-    private func keepQuiet() {
-        guard let hush else { return }
-        let audio = AVAudioSession.sharedInstance()
-        try? audio.setCategory(.playback, options: .mixWithOthers)
-        try? audio.setActive(true)
-        hush.play()
-    }
-
-    /// A second of nothing, as a sound file: 8000 samples of one byte, where 128 is the middle.
-    private static let silence: Data = {
-        func bytes(_ n: UInt32, _ count: Int = 4) -> [UInt8] { (0..<count).map { UInt8(n >> (8 * $0) & 255) } }
-        let count: UInt32 = 8000
-        return Data(Array("RIFF".utf8) + bytes(36 + count) + Array("WAVEfmt ".utf8) + bytes(16) + bytes(1, 2) + bytes(1, 2) + bytes(count) + bytes(count) + bytes(1, 2) + bytes(8, 2) + Array("data".utf8) + bytes(count)) + Data(repeating: 128, count: Int(count))
-    }()
 
     func say(_ text: String) {
         let audio = AVAudioSession.sharedInstance()
@@ -326,13 +299,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.speak(AVSpeechUtterance(string: text))
     }
 
-    func stop() {
-        calls?.cancel()
-        hush?.stop()
-        let wasAwake = hush != nil
-        hush = nil
-        if !synthesizer.stopSpeaking(at: .word), wasAwake { letMusicBack() }
-    }
+    func stop() { synthesizer.stopSpeaking(at: .word) }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         Task { @MainActor in if !self.synthesizer.isSpeaking { self.letMusicBack() } }
@@ -340,9 +307,5 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { Task { @MainActor in self.letMusicBack() } }
 
-    private func letMusicBack() {
-        hush?.pause()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        keepQuiet()
-    }
+    private func letMusicBack() { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
 }

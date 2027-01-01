@@ -9,6 +9,8 @@ struct Timed: Identifiable {
     /// What it came to at the speeds it was set to, and those. Nothing when nobody said.
     let meters: Double
     let laps: [Lap]
+    /// The average, if something measured it.
+    let hr: Double?
     var id: Date { to }
 
     /// The average, by time.
@@ -62,7 +64,7 @@ struct TreadmillView: View {
         }
         .onAppear {
             guard screen == Screen() else { return }
-            screen = Screen(seconds: timed.seconds, incline: timed.incline)
+            screen = Screen(seconds: timed.seconds, incline: timed.incline, hr: timed.hr)
             if timed.meters >= 50 { distance = Format.distance(timed.meters, imperial: imperial) }
         }
         .fullScreenCover(isPresented: $isShooting) { Camera { read($0) }.ignoresSafeArea() }
@@ -115,6 +117,7 @@ struct TreadmillView: View {
                 screen = new
                 screen.seconds = new.seconds ?? timed.seconds
                 screen.incline = new.incline ?? timed.incline
+                screen.hr = new.hr ?? timed.hr
                 distance = (new.meters ?? (timed.meters >= 50 ? timed.meters : nil)).map { Format.distance($0, imperial: imperial) } ?? ""
             }
         }

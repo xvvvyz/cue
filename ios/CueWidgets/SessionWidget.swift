@@ -9,7 +9,7 @@ struct SessionWidget: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SessionActivity.self) { context in
-            SessionCard(state: context.state, symbol: context.attributes.symbol, isRun: context.attributes.isRun)
+            SessionView(state: context.state, symbol: context.attributes.symbol, isRun: context.attributes.isRun)
                 .activityBackgroundTint(Color(red: 0.07, green: 0.08, blue: 0.2).opacity(0.85))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
@@ -47,6 +47,42 @@ struct SessionWidget: Widget {
             }
             .keylineTint(Self.light)
         }
+        // Made for a watch and the screen of a car, which otherwise make do with the two ends of the island.
+        .supplementalActivityFamilies([.small])
+    }
+}
+
+private struct SessionView: View {
+    let state: SessionActivity.ContentState
+    let symbol: String
+    let isRun: Bool
+    @Environment(\.activityFamily) private var family
+
+    var body: some View {
+        if family == .small { SessionGlance(state: state) } else { SessionCard(state: state, symbol: symbol, isRun: isRun) }
+    }
+}
+
+/// On a wrist or a dashboard: what it is, the clock, and one thing beside it. There is nothing to press.
+struct SessionGlance: View {
+    let state: SessionActivity.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(state.distance ?? state.title).font(.strong).monospacedDigit().minimumScaleFactor(0.7)
+            HStack(spacing: 8) {
+                // A clock that runs takes all the width there is, and this one starts at the left.
+                SessionClock(state: state).font(.title.weight(.semibold)).foregroundStyle(SessionWidget.light).multilineTextAlignment(.leading).fixedSize()
+                Spacer(minLength: 0)
+                // "Set 3 of 5, 165lb" breaks where it says something else.
+                Text(state.line.replacing(", ", with: "\n")).font(.footnote).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.trailing)
+            }
+        }
+        .lineLimit(1)
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(.white)
     }
 }
 
@@ -65,13 +101,15 @@ struct SessionCard: View {
                     Text(state.distance == nil ? state.line : "\(state.title), \(state.line)").font(.footnote).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SessionClock(state: state).font(.system(size: 28, weight: .semibold)).frame(maxWidth: 116, alignment: .trailing)
+                SessionClock(state: state).font(.title.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 116, alignment: .trailing)
             }
             if let progress = state.progress { SessionBar(progress: progress) }
             SessionButtons(state: state, isRun: isRun)
         }
         .padding(16)
         .foregroundStyle(.white)
+        // The system cuts off what is higher than this leaves room for.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 

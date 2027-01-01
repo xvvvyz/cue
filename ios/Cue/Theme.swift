@@ -31,11 +31,14 @@ extension View {
     /// How high a sheet opens. With large text it takes all there is.
     func opens(at height: CGFloat) -> some View { modifier(Opening(height: height)) }
 
+    /// No wider than is easy to read and reach, in the middle of a phone that is folded open or a window that is pulled wide. The sky goes on beside it.
+    func inColumn() -> some View { frame(maxWidth: 600).frame(maxWidth: .infinity) }
+
     /// The buttons along the bottom, level with each other on every page.
-    func atFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, .foot) }
+    func atFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, .foot).inColumn() }
 
     /// Clear of those buttons, on any page.
-    func overFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, .foot + .button + 12) }
+    func overFoot() -> some View { padding(.horizontal, .margin).padding(.bottom, .foot + .button + 12).inColumn() }
 
     /// The note over them, about the button it is nearest to: why to press it, or what comes after.
     func overButton() -> some View { multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.bottom, 12) }
@@ -396,7 +399,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.strong)
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .minimumScaleFactor(0.6)
             .foregroundStyle(isSolid ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: .button)

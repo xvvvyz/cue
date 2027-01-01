@@ -66,6 +66,7 @@ struct StretchView: View {
         .padding(.horizontal, .margin)
         .padding(.top, 6)
         .padding(.bottom, 8)
+        .inColumn()
         .sensoryFeedback(.impact(weight: .heavy), trigger: ticks)
         .onChange(of: ticks) { Chime.play() }
         .over($form) { FormSheet(shown: $0) }

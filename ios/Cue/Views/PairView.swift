@@ -39,8 +39,10 @@ struct PairView: View {
             Button(action: connect) { if isTrying { ProgressView() } else { Text("Connect") } }
                 .buttonStyle(.primary)
                 .disabled(!isReady)
-            Button("Try the demo") { store.startDemo() }
-                .font(.strong).buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: 50)
+            Button { store.startDemo() } label: {
+                Text("Try the demo").font(.strong).frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
+            }
+                .buttonStyle(.plain)
                 .disabled(isTrying)
         }
         .atFoot()

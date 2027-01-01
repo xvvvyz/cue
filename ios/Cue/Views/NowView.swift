@@ -72,6 +72,7 @@ struct NowView: View {
                 .padding(.horizontal, .margin)
                 .padding(.bottom, 24)
             }
+            .inColumn()
         }
         .scrollIndicators(.hidden)
         .scrollPosition($position)
@@ -149,8 +150,11 @@ struct NowView: View {
             .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("You")
         }
+        // Like the system's own bars, it grows less than the page does.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, .margin)
         .padding(.top, 4)
+        .inColumn()
     }
 
     private func bar(_ shown: Focus?) -> some View {

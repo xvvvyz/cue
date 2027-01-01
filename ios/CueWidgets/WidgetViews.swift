@@ -60,7 +60,7 @@ struct DayEntry: TimelineEntry {
 private struct Head: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.system(size: 17, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true).widgetAccentable().contentTransition(.opacity) }
+    var body: some View { Text(text).font(.strong).lineLimit(2).fixedSize(horizontal: false, vertical: true).widgetAccentable().contentTransition(.opacity) }
 }
 
 /// "18:30", "6:30 PM", "1h 10m" or "12 days".
@@ -69,7 +69,7 @@ private struct Big: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.system(size: 28, weight: .semibold)).tracking(-0.56).contentTransition(.numericText())
+        Text(text).font(.title.weight(.semibold)).tracking(-0.56).contentTransition(.numericText())
             .lineLimit(1).minimumScaleFactor(0.6)
             // Up to the line above it, past the room a font leaves over its digits.
             .padding(.vertical, -2)
@@ -102,12 +102,12 @@ private struct Foot: View {
         VStack(alignment: .leading, spacing: 2) {
             Image(systemName: symbol).font(.system(size: 14, weight: .regular)).foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(lines, id: \.self) { Text($0).monospacedDigit().lineLimit(1) }
+                ForEach(lines, id: \.self) { Text($0).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7) }
                 let rest = rest.map { $0.prefix(1).uppercased() + $0.dropFirst() }
                 if let all = rest.first { if lines.isEmpty { Text(Format.glued(all)).monospacedDigit().lineLimit(2) } else { Brief("", rest) } }
             }
         }
-        .font(.system(size: 13, weight: .regular))
+        .font(.footnote)
     }
 }
 
@@ -123,7 +123,20 @@ private struct Backdrop: View {
 
 private extension View {
     func onSky(_ entry: DayEntry, link: CueTask?) -> some View {
-        modifier(OnSky(sky: entry.sky)).widgetURL(URL(string: "cue://task?id=\(link?.id ?? "")"))
+        modifier(Fitting()).modifier(OnSky(sky: entry.sky)).widgetURL(URL(string: "cue://task?id=\(link?.id ?? "")"))
+    }
+}
+
+/// As large as the text is set to on the phone, or as near to it as there is room for.
+private struct Fitting: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var type
+
+    func body(content: Content) -> some View {
+        if type > .large {
+            ViewThatFits(in: .vertical) {
+                ForEach(DynamicTypeSize.allCases.filter { $0 >= .large && $0 <= type }.reversed(), id: \.self) { content.dynamicTypeSize($0) }
+            }
+        } else { content }
     }
 }
 
@@ -154,7 +167,7 @@ private struct DoneButton: View {
         Button(intent: DoneIntent(task.id)) {
             HStack(spacing: 5) {
                 Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold))
-                Text("Done").font(.system(size: 17, weight: .medium))
+                Text("Done").font(.strong)
             }
             .foregroundStyle(mode == .fullColor && !sky.isDark ? AnyShapeStyle(Color(sky.fill)) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity).frame(height: 34)
@@ -248,8 +261,8 @@ struct NowViews: View {
                 ForEach(next) { task in
                     if task.id != next.first?.id { Spacer(minLength: 4).frame(maxHeight: next.count == 3 ? .infinity : 10) }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(entry.when(task)).font(.system(size: 13, weight: .regular)).monospacedDigit()
-                        Text(task.title).font(.system(size: 17, weight: .medium))
+                        Text(entry.when(task)).font(.footnote).monospacedDigit()
+                        Text(task.title).font(.strong)
                     }
                     .lineLimit(1)
                 }
@@ -264,12 +277,12 @@ struct NowViews: View {
                 Heavens(f: entry.share(entry.now.minute), isDark: entry.sky.isDark, radius: 11, course: entry.course, moon: Moon(at: entry.date, from: entry.board?.place))
                     .frame(width: geo.size.width, height: geo.size.height)
             }
-            .frame(maxHeight: 170).padding(.horizontal, -24).padding(.top, -10)
+            .frame(minHeight: 60, maxHeight: 170).padding(.horizontal, -24).padding(.top, -10)
             Spacer(minLength: 0)
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     words(focus)
-                    if let task = focus?.task { Brief(when(task), task.gist.rest).font(.system(size: 13, weight: .regular)) }
+                    if let task = focus?.task { Brief(when(task), task.gist.rest).font(.footnote) }
                 }
                 if let task = focus?.task, task.isQuick, focus?.isDue == true { DoneButton(task: task, sky: entry.sky).frame(width: 92) }
             }
@@ -278,9 +291,9 @@ struct NowViews: View {
                 ForEach(entry.next(4)) { task in
                     Rectangle().fill(.primary.opacity(0.14)).frame(height: 0.5)
                     HStack(spacing: 12) {
-                        Text(task.title).font(.system(size: 17, weight: .medium))
+                        Text(task.title).font(.strong)
                         Spacer(minLength: 0)
-                        Text(entry.when(task)).font(.system(size: 17, weight: .regular)).monospacedDigit().layoutPriority(1)
+                        Text(entry.when(task)).font(.body).monospacedDigit().layoutPriority(1)
                     }
                     .lineLimit(1)
                 }
@@ -303,7 +316,7 @@ struct StreakViews: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    Image(systemName: "flame.fill").font(.system(size: 17, weight: .medium)).widgetAccentable()
+                    Image(systemName: "flame.fill").font(.strong).widgetAccentable()
                     Text("\(days)").font(.system(size: 17, weight: .semibold)).minimumScaleFactor(0.6)
                 }
             }
@@ -318,12 +331,14 @@ struct StreakViews: View {
                     ForEach(entry.board?.streak?.week ?? []) { day in
                         VStack(spacing: 5) {
                             dot(day.state).frame(width: 13, height: 13)
-                            Text(Moment.date(day: day.day, minute: 720) ?? .now, format: .dateTime.weekday(.narrow)).font(.system(size: 13, weight: day.day == entry.now.day ? .semibold : .regular))
+                            Text(Moment.date(day: day.day, minute: 720) ?? .now, format: .dateTime.weekday(.narrow)).font(.footnote.weight(day.day == entry.now.day ? .semibold : .regular))
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
                 .padding(.horizontal, -3)
+                // Seven beside each other have no room to grow.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -387,7 +402,7 @@ struct FoodViews: View {
             Big(Format.amount(left, "kcal"))
             bar(share).padding(.top, 8)
             Spacer(minLength: 0)
-            Text("\(protein) protein").font(.system(size: 13, weight: .regular)).monospacedDigit().lineLimit(1)
+            Text("\(protein) protein").font(.footnote).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             bar(target.protein > 0 ? entry.eaten.protein / target.protein : 0).padding(.top, 4).padding(.bottom, 5)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -77,6 +77,7 @@ struct RunView: View {
         .padding(.horizontal, .margin)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .inColumn()
     }
 
     // MARK: During
@@ -86,7 +87,7 @@ struct RunView: View {
         let isPaused = r.state == .paused
         return VStack(alignment: .leading, spacing: 0) {
             if tracker.isOnTreadmill {
-                BeltView(recorder: r, now: now, title: tracker.name, expected: planned.map { Double($0.minutes * 60) }, imperial: imperial) { tracker.set($0) }
+                BeltView(recorder: r, now: now, title: tracker.name, expected: planned.map { Double($0.minutes * 60) }, bpm: tracker.bpm, imperial: imperial) { tracker.set($0) }
             } else {
                 if r.steps.count > 1 { coach(r, now) }
                 Spacer()
@@ -102,7 +103,7 @@ struct RunView: View {
                 HStack(alignment: .top, spacing: 0) {
                     figure(Format.timer(r.seconds(at: now)), r.state == .still ? "Waiting for you" : r.points.isEmpty ? "Finding you" : "Time")
                     figure(Format.pace(r.currentPace ?? r.averagePace(at: now), imperial: imperial), "Pace")
-                    figure(Format.pace(r.averagePace(at: now), imperial: imperial), "Average")
+                    if let bpm = tracker.bpm { figure("\(Int(bpm.rounded()))", "Heart rate") } else { figure(Format.pace(r.averagePace(at: now), imperial: imperial), "Average") }
                 }
                 .padding(.top, 6).padding(.bottom, 32)
             }
@@ -122,6 +123,7 @@ struct RunView: View {
         }
         .padding(.horizontal, .margin)
         .padding(.vertical, 8)
+        .inColumn()
     }
 
     private func coach(_ r: RunRecorder, _ now: Date) -> some View {
@@ -150,8 +152,9 @@ struct RunView: View {
     private func figure(_ value: String, _ name: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).numeral()
-            Text(name)
+            Text(name).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
+        .lineLimit(1).minimumScaleFactor(0.6)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -166,7 +169,7 @@ struct RunView: View {
             let laps = recorder.laps ?? []
             // Without the time that they took to come here after it was over.
             let seconds = (recorder.step == nil && !laps.isEmpty ? laps.reduce(0) { $0 + $1.seconds } : recorder.seconds(at: .now)).rounded()
-            timed = Timed(from: recorder.startedAt, to: .now, seconds: seconds < 30 ? nil : seconds, meters: recorder.meters, laps: laps)
+            timed = Timed(from: recorder.startedAt, to: .now, seconds: seconds < 30 ? nil : seconds, meters: recorder.meters, laps: laps, hr: tracker.averageBpm)
             return
         }
         // Too short to be one, which they should know before it is gone.
@@ -182,7 +185,7 @@ struct RunView: View {
         Summary(title: honors?.title ?? tracker.name, done: { dismiss() }) {
             RunReport(run: RunItem(
                 id: "", day: store.now.day, name: tracker.name, startedAt: run.startedAt, endedAt: run.endedAt, meters: run.meters, seconds: run.seconds,
-                treadmill: false, climb: run.climb, points: run.points, efforts: run.efforts
+                treadmill: false, climb: run.climb, hr: run.hr, points: run.points, efforts: run.efforts
             ), records: honors?.keys ?? [])
         }
         .sensoryFeedback(.success, trigger: finished != nil, condition: { _, _ in honors?.title != nil })
