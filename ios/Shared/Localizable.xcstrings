@@ -2309,6 +2309,16 @@
         }
       }
     },
+    "Eat, train and sleep on cue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come, entrena y duerme a tiempo"
+          }
+        }
+      }
+    },
     "Eaten" : {
       "localizations" : {
         "es" : {
@@ -4689,16 +4699,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En este iPhone"
-          }
-        }
-      }
-    },
-    "One thing at a time" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una cosa a la vez"
           }
         }
       }

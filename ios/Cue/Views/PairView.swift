@@ -18,7 +18,7 @@ struct PairView: View {
         VStack(alignment: .leading, spacing: 0) {
             SunLoop().frame(maxHeight: 230).padding(.horizontal, -.margin).padding(.top, 30)
             Spacer(minLength: 12)
-            Prose(code == nil ? "One thing at a time" : "Enter the code").display()
+            Prose(code == nil ? "Eat, train and sleep on cue" : "Enter the code").display()
             Prose(code == nil ? "Where is your Cue server?" : "On a paired phone, it’s in You → Settings → Devices → Add a phone. No phone? Run “bun src/pair.ts” on the server.").underTitle()
             TextField("cue.example.com", text: Binding { host } set: { if $0 != host { code = nil }; host = $0 }) // Another server may not want a code.
                 .font(.body.weight(.regular))
