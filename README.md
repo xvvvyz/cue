@@ -1,7 +1,7 @@
 # Cue
 
-One thing at a time, to eat, train and sleep well. A server you host and an
-iPhone app, [on TestFlight](https://testflight.apple.com/join/qGTGgtZ4).
+Cue plans your meals, workouts and sleep, then tells you what to do now. A server
+you host and an iPhone app, [on TestFlight](https://testflight.apple.com/join/qGTGgtZ4).
 
 ## Server Setup
 

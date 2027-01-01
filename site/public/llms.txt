@@ -1,6 +1,6 @@
 # Cue
 
-> Cue tells you the one thing to do now, to eat, train and sleep well. It is a server you host and an iPhone app.
+> Cue plans your meals, workouts and sleep, then tells you what to do now. It is a server you host and an iPhone app.
 
 You set it up once in plain words. From then on it plans meals to hit your macros, writes the shopping list with exact products from your store, and says when to shop, cook, lift, run, stretch and go to bed. It keeps track by what you finish, so there is nothing to log.
 

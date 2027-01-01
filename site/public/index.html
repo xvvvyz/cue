@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cue – eat, train, sleep</title>
-<meta name="description" content="Cue tells you what to do now, to eat, train and sleep well.">
+<meta name="description" content="Cue plans your meals, workouts and sleep, then tells you what to do now.">
 <meta name="theme-color" content="#14175c">
 <link rel="canonical" href="https://cuefor.me/">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cue">
 <meta property="og:title" content="Cue – eat, train, sleep">
-<meta property="og:description" content="Cue tells you what to do now, to eat, train and sleep well.">
+<meta property="og:description" content="Cue plans your meals, workouts and sleep, then tells you what to do now.">
 <meta property="og:url" content="https://cuefor.me/">
 <meta property="og:image" content="https://cuefor.me/card.jpg">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Cue",
-  "description": "Plans your meals, shopping, workouts, runs and sleep, and tells you the one thing to do now. A server you host and an iPhone app.",
+  "description": "Cue plans your meals, workouts and sleep, then tells you what to do now. A server you host and an iPhone app.",
   "url": "https://cuefor.me/",
   "image": "https://cuefor.me/card.jpg",
   "applicationCategory": "HealthApplication",
@@ -99,7 +99,7 @@
   @keyframes lift { from { opacity: 0; transform: translateY(10px); } }
   @keyframes dusk { from { --top: #070817; --mid: #0f0f30; --low: #241b4a; --glow: #a78fff00; } }
 
-  h1 { position: relative; margin: min(6.5svh, 56px) 0 min(4.5svh, 36px); font-size: clamp(26px, min(8.3vw, 9svh), 92px); line-height: 1.1; letter-spacing: -.035em; font-weight: 600; white-space: nowrap; animation: lift .9s .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+  h1 { position: relative; margin: min(6.5svh, 56px) 0 min(4.5svh, 36px); font-size: clamp(32px, min(6.4vw, 9svh), 84px); line-height: 1.1; letter-spacing: -.035em; font-weight: 600; text-wrap: balance; animation: lift .9s .5s cubic-bezier(.2, .7, .2, 1) backwards; }
   a { position: relative; text-decoration: none; }
   a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 99px; }
   /* The two halves of it: the app, and the server it needs. Side by side as wide as they are, and on lines of their own all the way across. */
@@ -121,6 +121,9 @@
   }
 
   @media (max-width: 760px) { header { padding-inline: 24px; font-size: 17px; } }
+  /* On two lines, so it can be larger, and the sun gives it the room. */
+  @media (max-width: 760px) and (orientation: portrait) { h1 { font-size: clamp(32px, min(10.8vw, 7svh), 64px); } .page { --r: min(28vw, 15svh); } }
+  @media (max-height: 600px) and (orientation: portrait) { .page { --r: min(28vw, 12.6svh); } }
   @media (max-height: 460px) { header { padding-top: 20px; } main { padding-top: 0; } .get a { padding-block: 9px; } }
   /* Zoomed in so far that it cannot fit, it scrolls after all. */
   @media (max-height: 320px) { .page { position: relative; height: auto; min-height: 100svh; } main { height: auto; } }
@@ -131,7 +134,7 @@
 <header><b>Cue</b><a href="/privacy">Privacy</a></header>
 <main>
   <div class="discs"><i class="later"></i><i class="next"></i><i class="now"></i></div>
-  <h1>Cue – eat, train, sleep</h1>
+  <h1>Eat, train and sleep on cue</h1>
   <div class="get">
     <a href="https://testflight.apple.com/join/qGTGgtZ4">Get the beta</a>
     <a class="server" href="https://github.com/xvvvyz/cue#server-setup">Set up a server</a>
