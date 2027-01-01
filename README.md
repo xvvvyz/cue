@@ -1,7 +1,7 @@
 # Cue
 
 One thing at a time, to eat, train and sleep well. A server you host and an
-iPhone app.
+iPhone app, [on TestFlight](https://testflight.apple.com/join/qGTGgtZ4).
 
 ## Setup
 
