@@ -13,5 +13,6 @@ Needs an iPhone on iOS 26, a computer that can run Docker or Bun, and a Claude t
 
 ## Docs
 
+- [TestFlight](https://testflight.apple.com/join/qGTGgtZ4): the iPhone app, in beta
 - [README](https://github.com/xvvvyz/cue#readme): how to set up and update the server
 - [Privacy](https://cuefor.me/privacy): where the data is, and what Claude sees
