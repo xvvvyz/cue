@@ -99,7 +99,7 @@
   @keyframes lift { from { opacity: 0; transform: translateY(10px); } }
   @keyframes dusk { from { --top: #070817; --mid: #0f0f30; --low: #241b4a; --glow: #a78fff00; } }
 
-  h1 { position: relative; margin: min(6.5svh, 56px) 0 min(4.5svh, 36px); font-size: clamp(32px, min(6.4vw, 9svh), 84px); line-height: 1.1; letter-spacing: -.035em; font-weight: 600; text-wrap: balance; animation: lift .9s .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+  h1 { position: relative; margin: min(5.5svh, 46px) 0; font-size: clamp(32px, min(6.4vw, 9svh), 84px); line-height: 1.1; letter-spacing: -.035em; font-weight: 600; text-wrap: balance; animation: lift .9s .5s cubic-bezier(.2, .7, .2, 1) backwards; }
   a { position: relative; text-decoration: none; }
   a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 99px; }
   /* The two halves of it: the app, and the server it needs. Side by side as wide as they are, and on lines of their own all the way across. */
@@ -121,6 +121,8 @@
   }
 
   @media (max-width: 760px) { header { padding-inline: 24px; font-size: 17px; } }
+  /* Less above the words than below: the discs rise to the right, which leaves more sky there. */
+  @media (min-width: 761px) and (min-height: 601px) { main { padding-top: 0; } h1 { margin-block: min(6.5svh, 64px) min(8svh, 80px); } }
   /* On two lines, so it can be larger, and the sun gives it the room. */
   @media (max-width: 760px) and (orientation: portrait) { h1 { font-size: clamp(32px, min(10.8vw, 7svh), 64px); } .page { --r: min(28vw, 15svh); } }
   @media (max-height: 600px) and (orientation: portrait) { .page { --r: min(28vw, 12.6svh); } }
